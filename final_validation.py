@@ -12,7 +12,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from backtest_engine import load_data, run_momentum_strategy, run_benchmark, ETF_TICKERS
 
-OUT_DIR = "/Users/eliz.kotadia/.gemini/antigravity/scratch/indian_algo_backtest/output"
+OUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "output")
 os.makedirs(OUT_DIR, exist_ok=True)
 
 

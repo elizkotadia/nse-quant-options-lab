@@ -13,7 +13,7 @@ from backtest_engine import (
     ETF_TICKERS, NIFTY50_TICKERS, DATA_DIR
 )
 
-OUT_DIR = "/Users/eliz.kotadia/.gemini/antigravity/scratch/indian_algo_backtest/output"
+OUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "output")
 os.makedirs(OUT_DIR, exist_ok=True)
 
 

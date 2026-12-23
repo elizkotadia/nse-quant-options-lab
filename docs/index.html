@@ -3,802 +3,386 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>NSE Quant &amp; Options Research Terminal — Indian Markets (₹2L)</title>
+<title>₹2 Lakh Indian Trading Plan — Simple Quant &amp; Options Guide</title>
 <style>
-  /* ===== LIGHT MODE (DEFAULT — Crisp Institutional Financial Terminal) ===== */
   :root, [data-theme="light"] {
-    --bg: #f4f6fa;
-    --bg-grad: #f4f6fa;
-    --ticker-bg: #ffffff;
+    --bg: #f6f8fb;
     --surface: #ffffff;
     --surface-2: #f8fafc;
-    --surface-3: #eef2f7;
     --border: #e2e8f0;
     --border-hi: #cbd5e1;
-    --shadow: 0 1px 3px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
+    --shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
     --text: #0f172a;
-    --text-dim: #475569;
-    --text-mute: #64748b;
+    --dim: #475569;
+    --mute: #64748b;
     --green: #059669;
-    --green-soft: #ecfdf5;
-    --green-border: #a7f3d0;
-    --green-text: #065f46;
-    --red: #dc2626;
-    --red-soft: #fef2f2;
-    --red-border: #fecaca;
-    --red-text: #991b1b;
+    --green-bg: #ecfdf5;
+    --green-bd: #a7f3d0;
+    --green-tx: #065f46;
     --blue: #2563eb;
-    --blue-soft: #eff6ff;
-    --blue-border: #bfdbfe;
-    --blue-text: #1e40af;
+    --blue-bg: #eff6ff;
+    --blue-bd: #bfdbfe;
+    --blue-tx: #1e40af;
     --amber: #d97706;
-    --amber-soft: #fffbeb;
-    --amber-border: #fde68a;
-    --amber-text: #92400e;
-    --violet: #7c3aed;
-    --violet-soft: #f5f3ff;
-    --violet-border: #ddd6fe;
-    --violet-text: #5b21b6;
-    --canvas-bg: #fafbfd;
+    --amber-bg: #fffbeb;
+    --amber-bd: #fde68a;
+    --amber-tx: #92400e;
+    --red: #dc2626;
+    --red-bg: #fef2f2;
+    --red-bd: #fecaca;
+    --red-tx: #991b1b;
+    --canvas: #fafbfd;
     --code-bg: #0f172a;
-    --code-text: #e2e8f0;
-    --tooltip-bg: rgba(255, 255, 255, 0.98);
-    --th-bg: #f8fafc;
-    --hover-row: #f1f5f9;
-    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+    --code-tx: #e2e8f0;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
     --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
   }
-
-  /* ===== DARK MODE ===== */
   [data-theme="dark"] {
-    --bg: #070b14;
-    --bg-grad: radial-gradient(circle at 12% 0%, #111c36 0%, #070b14 45%);
-    --ticker-bg: #050810;
-    --surface: #0e1525;
-    --surface-2: #151f33;
-    --surface-3: #1c2942;
-    --border: #23314d;
-    --border-hi: #33486e;
-    --shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+    --bg: #0b1120;
+    --surface: #111827;
+    --surface-2: #172033;
+    --border: #243047;
+    --border-hi: #364766;
+    --shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
     --text: #f1f5f9;
-    --text-dim: #94a3b8;
-    --text-mute: #64748b;
+    --dim: #94a3b8;
+    --mute: #64748b;
     --green: #10b981;
-    --green-soft: rgba(16, 185, 129, 0.14);
-    --green-border: rgba(16, 185, 129, 0.35);
-    --green-text: #6ee7b7;
-    --red: #f43f5e;
-    --red-soft: rgba(244, 63, 94, 0.14);
-    --red-border: rgba(244, 63, 94, 0.35);
-    --red-text: #fda4af;
+    --green-bg: rgba(16, 185, 129, 0.14);
+    --green-bd: rgba(16, 185, 129, 0.35);
+    --green-tx: #6ee7b7;
     --blue: #38bdf8;
-    --blue-soft: rgba(56, 189, 248, 0.14);
-    --blue-border: rgba(56, 189, 248, 0.35);
-    --blue-text: #7dd3fc;
+    --blue-bg: rgba(56, 189, 248, 0.14);
+    --blue-bd: rgba(56, 189, 248, 0.35);
+    --blue-tx: #7dd3fc;
     --amber: #f59e0b;
-    --amber-soft: rgba(245, 158, 11, 0.14);
-    --amber-border: rgba(245, 158, 11, 0.35);
-    --amber-text: #fcd34d;
-    --violet: #a855f7;
-    --violet-soft: rgba(168, 85, 247, 0.14);
-    --violet-border: rgba(168, 85, 247, 0.35);
-    --violet-text: #d8b4fe;
-    --canvas-bg: #080e1a;
-    --code-bg: #04070e;
-    --code-text: #cbd5e1;
-    --tooltip-bg: rgba(14, 21, 37, 0.97);
-    --th-bg: rgba(21, 31, 51, 0.6);
-    --hover-row: rgba(56, 189, 248, 0.05);
+    --amber-bg: rgba(245, 158, 11, 0.14);
+    --amber-bd: rgba(245, 158, 11, 0.35);
+    --amber-tx: #fcd34d;
+    --red: #f43f5e;
+    --red-bg: rgba(244, 63, 94, 0.14);
+    --red-bd: rgba(244, 63, 94, 0.35);
+    --red-tx: #fda4af;
+    --canvas: #090f1d;
+    --code-bg: #050811;
+    --code-tx: #cbd5e1;
   }
-
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
-    font-family: var(--sans);
-    background: var(--bg-grad);
-    color: var(--text);
-    min-height: 100vh;
-    line-height: 1.5;
-    -webkit-font-smoothing: antialiased;
-    transition: background 0.2s, color 0.2s;
+    font-family: var(--sans); background: var(--bg); color: var(--text);
+    line-height: 1.55; -webkit-font-smoothing: antialiased;
   }
   .num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
   .pos { color: var(--green); }
   .neg { color: var(--red); }
-  .accent { color: var(--blue); }
 
-  /* Ticker Bar */
-  .ticker-bar {
-    background: var(--ticker-bg);
-    border-bottom: 1px solid var(--border);
-    padding: 9px 22px;
-    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-    gap: 12px; font-size: 0.78rem;
-    position: sticky; top: 0; z-index: 50;
+  /* Top Bar */
+  .topbar {
+    background: var(--surface); border-bottom: 1px solid var(--border);
+    padding: 10px 20px; display: flex; flex-wrap: wrap; justify-content: space-between;
+    align-items: center; gap: 12px; position: sticky; top: 0; z-index: 40; font-size: 0.8rem;
   }
-  .ticker-items { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; }
-  .tick-item { display: flex; align-items: center; gap: 6px; }
-  .tick-lbl { color: var(--text-mute); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; font-size: 0.69rem; }
-  .tick-val { font-family: var(--mono); font-weight: 700; color: var(--text); }
-  .live-dot {
-    width: 8px; height: 8px; border-radius: 50%; background: var(--green);
-    box-shadow: 0 0 8px var(--green); display: inline-block; animation: pulse 2.2s infinite;
-  }
-  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
-  .bar-actions { display: flex; align-items: center; gap: 8px; }
-  .action-btn {
+  .ticks { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; }
+  .tick { display: flex; align-items: center; gap: 6px; }
+  .tick span:first-child { color: var(--mute); font-weight: 700; font-size: 0.7rem; text-transform: uppercase; }
+  .tick b { font-family: var(--mono); }
+  .dot-live { width: 8px; height: 8px; border-radius: 50%; background: var(--green); display: inline-block; }
+  .btn {
     background: var(--surface-2); border: 1px solid var(--border-hi); color: var(--text);
-    padding: 5px 11px; border-radius: 7px; font-size: 0.75rem; font-weight: 600;
-    cursor: pointer; transition: all 0.15s; display: inline-flex; align-items: center; gap: 5px;
+    padding: 6px 12px; border-radius: 7px; font-size: 0.78rem; font-weight: 600; cursor: pointer;
   }
-  .action-btn:hover { background: var(--surface-3); border-color: var(--blue); }
+  .btn:hover { border-color: var(--blue); }
+  .btn.primary { background: #2563eb; border-color: #2563eb; color: #fff; }
 
-  .container { max-width: 1440px; margin: 0 auto; padding: 22px; }
+  .wrap { max-width: 1140px; margin: 0 auto; padding: 26px 20px 60px; }
 
-  header {
-    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end;
-    gap: 16px; margin-bottom: 18px;
-  }
-  header h1 { font-size: 1.55rem; font-weight: 800; letter-spacing: -0.025em; }
-  header p { color: var(--text-dim); font-size: 0.87rem; margin-top: 3px; }
-  .status-pills { display: flex; flex-wrap: wrap; gap: 8px; }
-  .pill {
-    padding: 5px 11px; border-radius: 999px; font-size: 0.75rem; font-weight: 600;
-    border: 1px solid var(--border); background: var(--surface); color: var(--text-dim);
-  }
-  .pill.bull { background: var(--green-soft); border-color: var(--green-border); color: var(--green-text); }
-  .pill.bear { background: var(--red-soft); border-color: var(--red-border); color: var(--red-text); }
-  .pill.vix { background: var(--violet-soft); border-color: var(--violet-border); color: var(--violet-text); }
+  .hero { margin-bottom: 24px; }
+  .hero h1 { font-size: 1.75rem; font-weight: 800; letter-spacing: -0.025em; }
+  .hero p { color: var(--dim); font-size: 0.95rem; margin-top: 6px; max-width: 780px; }
 
-  /* Nav Tabs */
-  .nav-tabs {
-    display: flex; gap: 6px; flex-wrap: wrap;
-    background: var(--surface); padding: 6px; border-radius: 11px;
-    border: 1px solid var(--border); box-shadow: var(--shadow); margin-bottom: 20px;
-  }
-  .tab-btn {
-    background: transparent; border: 1px solid transparent; color: var(--text-dim);
-    padding: 9px 15px; border-radius: 8px; font-size: 0.84rem; font-weight: 600;
-    cursor: pointer; transition: all 0.15s;
-  }
-  .tab-btn:hover { color: var(--text); background: var(--surface-2); }
-  .tab-btn.active {
-    background: #2563eb; color: #ffffff;
-    box-shadow: 0 2px 8px rgba(37, 99, 235, 0.25);
-  }
-  .tab-panel { display: none; }
-  .tab-panel.active { display: block; animation: fadeIn 0.18s ease; }
-  @keyframes fadeIn { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
+  .section-title { font-size: 1.15rem; font-weight: 800; margin: 28px 0 12px; letter-spacing: -0.015em; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+  .section-sub { font-size: 0.84rem; color: var(--dim); font-weight: 400; }
 
-  /* KPI Strip */
-  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 18px; }
-  .kpi {
-    background: var(--surface); border: 1px solid var(--border); border-radius: 11px;
-    padding: 15px 16px; position: relative; overflow: hidden; box-shadow: var(--shadow);
+  /* Plan Cards */
+  .plan-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+  .plan-card {
+    background: var(--surface); border: 2px solid var(--border); border-radius: 14px;
+    padding: 20px; box-shadow: var(--shadow); cursor: pointer; transition: all 0.15s;
+    display: flex; flex-direction: column; justify-content: space-between;
   }
-  .kpi::before {
-    content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3px;
-    background: var(--kpi-accent, var(--blue));
+  .plan-card:hover { border-color: var(--blue); transform: translateY(-1px); }
+  .plan-card.selected { border-color: var(--blue); box-shadow: 0 0 0 3px var(--blue-bg); }
+  .tag {
+    display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 0.72rem;
+    font-weight: 700; margin-bottom: 10px;
   }
-  .kpi .k-lbl { font-size: 0.71rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-dim); font-weight: 700; }
-  .kpi .k-val { font-size: 1.55rem; font-weight: 800; margin: 5px 0 3px; font-family: var(--mono); }
-  .kpi .k-sub { font-size: 0.77rem; color: var(--text-mute); }
+  .tag-green { background: var(--green-bg); color: var(--green-tx); border: 1px solid var(--green-bd); }
+  .tag-blue { background: var(--blue-bg); color: var(--blue-tx); border: 1px solid var(--blue-bd); }
+  .tag-amber { background: var(--amber-bg); color: var(--amber-tx); border: 1px solid var(--amber-bd); }
+  .plan-card h3 { font-size: 1.08rem; font-weight: 800; margin-bottom: 6px; }
+  .plan-desc { font-size: 0.86rem; color: var(--dim); margin-bottom: 14px; }
+  .plan-stats {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px;
+  }
+  .ps-lbl { font-size: 0.69rem; text-transform: uppercase; color: var(--mute); font-weight: 700; }
+  .ps-val { font-size: 1.15rem; font-weight: 800; font-family: var(--mono); margin-top: 2px; }
+  .plan-foot { margin-top: 12px; font-size: 0.79rem; color: var(--mute); }
 
-  /* Cards */
+  /* Card */
   .card {
-    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
-    padding: 18px; margin-bottom: 18px; box-shadow: var(--shadow);
+    background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+    padding: 20px; box-shadow: var(--shadow); margin-bottom: 18px;
   }
-  .card-hd {
-    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
-    gap: 10px; margin-bottom: 14px;
-  }
-  .card-title { font-size: 1.03rem; font-weight: 700; letter-spacing: -0.01em; }
-  .card-sub { font-size: 0.8rem; color: var(--text-dim); margin-top: 2px; }
-  .btn-group { display: flex; flex-wrap: wrap; gap: 6px; }
-  .btn-sm {
-    background: var(--surface-2); border: 1px solid var(--border); color: var(--text-dim);
-    padding: 5px 11px; border-radius: 6px; font-size: 0.75rem; font-weight: 600; cursor: pointer;
-    transition: all 0.15s;
-  }
-  .btn-sm:hover { color: var(--text); border-color: var(--border-hi); }
-  .btn-sm.active { background: #2563eb; border-color: #2563eb; color: #fff; }
 
-  .legend { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 12px; }
-  .chip {
-    display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 6px;
-    background: var(--surface-2); border: 1px solid var(--border); font-size: 0.75rem;
-    cursor: pointer; user-select: none; transition: opacity 0.15s, border-color 0.15s; color: var(--text);
+  /* Action Bar */
+  .action-bar {
+    display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end;
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
+    padding: 14px 16px; margin-bottom: 16px;
   }
-  .chip:hover { border-color: var(--border-hi); }
-  .chip.off { opacity: 0.35; }
-  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
-
-  canvas { width: 100%; display: block; background: var(--canvas-bg); border-radius: 8px; border: 1px solid var(--border); }
-  #mainChart { height: 360px; }
-  #payoffChart { height: 300px; }
-  #edgeChart { height: 270px; }
-  #vixChart { height: 185px; }
-
-  #tooltip {
-    position: fixed; pointer-events: none; background: var(--tooltip-bg);
-    border: 1px solid var(--border-hi); padding: 10px 12px; border-radius: 8px;
-    font-size: 0.76rem; display: none; z-index: 999; box-shadow: 0 10px 26px rgba(15,23,42,0.18);
-    min-width: 230px; color: var(--text);
+  .field label { display: block; font-size: 0.72rem; text-transform: uppercase; font-weight: 700; color: var(--dim); margin-bottom: 5px; }
+  .field input, .field select {
+    background: var(--surface); border: 1px solid var(--border-hi); color: var(--text);
+    padding: 8px 12px; border-radius: 7px; font-size: 0.92rem; font-weight: 700; font-family: var(--mono);
   }
+  .verdict-box {
+    border-radius: 10px; padding: 14px 16px; margin-bottom: 16px; font-size: 0.9rem;
+    border: 1px solid var(--green-bd); background: var(--green-bg); color: var(--green-tx);
+  }
+  .verdict-box.wait { border-color: var(--amber-bd); background: var(--amber-bg); color: var(--amber-tx); }
 
   /* Tables */
   .table-wrap { overflow-x: auto; }
-  table { width: 100%; border-collapse: collapse; font-size: 0.83rem; }
-  th, td { padding: 10px 11px; text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+  th, td { padding: 10px 12px; text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
   th.left, td.left { text-align: left; }
-  th {
-    color: var(--text-dim); font-size: 0.71rem; font-weight: 700; text-transform: uppercase;
-    letter-spacing: 0.05em; cursor: pointer; user-select: none; background: var(--th-bg);
-  }
-  th:hover { color: var(--text); }
-  tbody tr:hover td { background: var(--hover-row); }
-  .sub-note { display: block; font-size: 0.73rem; color: var(--text-mute); white-space: normal; max-width: 400px; margin-top: 2px; font-weight: 400; }
+  th { font-size: 0.72rem; text-transform: uppercase; color: var(--mute); background: var(--surface-2); font-weight: 700; }
 
-  .badge {
-    display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 0.7rem; font-weight: 700;
-  }
-  .b-green { background: var(--green-soft); color: var(--green-text); border: 1px solid var(--green-border); }
-  .b-blue { background: var(--blue-soft); color: var(--blue-text); border: 1px solid var(--blue-border); }
-  .b-violet { background: var(--violet-soft); color: var(--violet-text); border: 1px solid var(--violet-border); }
-  .b-amber { background: var(--amber-soft); color: var(--amber-text); border: 1px solid var(--amber-border); }
-  .b-red { background: var(--red-soft); color: var(--red-text); border: 1px solid var(--red-border); }
-  .b-gray { background: var(--surface-3); color: var(--text-dim); border: 1px solid var(--border-hi); }
-
-  /* Grids & Inputs */
-  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(430px, 1fr)); gap: 18px; }
-  .ctrl-grid {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 12px;
-    background: var(--surface-2); padding: 14px; border-radius: 10px; border: 1px solid var(--border);
-    margin-bottom: 14px;
-  }
-  .ctrl-item label { display: block; font-size: 0.71rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 5px; font-weight: 700; }
-  .ctrl-item input[type="number"], .ctrl-item select {
-    width: 100%; background: var(--surface); border: 1px solid var(--border-hi); color: var(--text);
-    padding: 7px 10px; border-radius: 6px; font-size: 0.87rem; font-weight: 600; font-family: var(--mono);
-  }
-  .ctrl-item input[type="range"] { width: 100%; accent-color: var(--blue); cursor: pointer; }
-  .range-val { float: right; color: var(--blue); font-family: var(--mono); font-weight: 700; }
-
-  .metric-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 10px; margin-top: 12px; }
-  .m-box { background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
-  .m-box .ml { font-size: 0.69rem; color: var(--text-mute); text-transform: uppercase; font-weight: 700; }
-  .m-box .mv { font-size: 1.05rem; font-weight: 700; font-family: var(--mono); margin-top: 2px; }
-
-  .callout {
-    background: var(--blue-soft); border: 1px solid var(--blue-border);
-    border-radius: 9px; padding: 12px 15px; font-size: 0.83rem; color: var(--blue-text); margin-top: 14px;
-  }
-  .callout.warn { background: var(--amber-soft); border-color: var(--amber-border); color: var(--amber-text); }
-  .callout.good { background: var(--green-soft); border-color: var(--green-border); color: var(--green-text); }
-  .callout.bad { background: var(--red-soft); border-color: var(--red-border); color: var(--red-text); }
-
-  .step-box {
-    background: var(--surface-2); border-left: 3px solid var(--blue);
-    padding: 12px 14px; border-radius: 0 8px 8px 0; margin-bottom: 12px;
-    border-top: 1px solid var(--border); border-right: 1px solid var(--border); border-bottom: 1px solid var(--border);
-  }
-  .step-box h4 { font-size: 0.9rem; margin-bottom: 4px; color: var(--text); }
-  .step-box p { font-size: 0.82rem; color: var(--text-dim); }
-  .audit-card {
-    background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
-    padding: 14px 16px; margin-bottom: 12px; display: flex; gap: 12px; align-items: flex-start;
-  }
-  .audit-badge {
-    padding: 4px 10px; border-radius: 6px; font-weight: 800; font-size: 0.74rem; font-family: var(--mono); flex-shrink: 0;
-  }
-  .audit-pass { background: var(--green-soft); color: var(--green-text); border: 1px solid var(--green-border); }
-  .audit-fail { background: var(--red-soft); color: var(--red-text); border: 1px solid var(--red-border); }
-
+  /* Broker Tabs */
+  .seg-tabs { display: inline-flex; background: var(--surface-2); padding: 4px; border-radius: 9px; border: 1px solid var(--border); margin-bottom: 14px; }
+  .seg-btn { background: transparent; border: none; color: var(--dim); padding: 7px 14px; border-radius: 6px; font-weight: 700; font-size: 0.83rem; cursor: pointer; }
+  .seg-btn.active { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+  .step-list { display: grid; gap: 10px; }
+  .step { background: var(--surface-2); border: 1px solid var(--border); border-left: 4px solid var(--blue); border-radius: 0 9px 9px 0; padding: 12px 14px; font-size: 0.86rem; }
+  .step b { display: block; margin-bottom: 3px; color: var(--text); }
   pre {
-    background: var(--code-bg); border: 1px solid var(--border); border-radius: 8px;
-    padding: 13px; overflow-x: auto; font-size: 0.78rem; color: var(--code-text);
-    font-family: var(--mono); line-height: 1.5; margin-top: 8px;
+    background: var(--code-bg); color: var(--code-tx); padding: 12px 14px; border-radius: 8px;
+    font-family: var(--mono); font-size: 0.78rem; overflow-x: auto; margin-top: 10px;
   }
-  .hm-cell { text-align: center !important; font-family: var(--mono); font-weight: 700; font-size: 0.78rem; }
 
-  @media (max-width: 768px) {
-    .grid-2 { grid-template-columns: 1fr; }
-    .container { padding: 12px; }
+  /* Chart */
+  canvas { width: 100%; height: 310px; display: block; background: var(--canvas); border: 1px solid var(--border); border-radius: 10px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 10px; font-size: 0.82rem; }
+  .leg-item { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+  .swatch { width: 12px; height: 4px; border-radius: 2px; display: inline-block; }
+  #tooltip {
+    position: fixed; pointer-events: none; background: var(--surface); border: 1px solid var(--border-hi);
+    padding: 9px 12px; border-radius: 8px; font-size: 0.78rem; display: none; z-index: 99;
+    box-shadow: 0 8px 24px rgba(15,23,42,0.15);
   }
+
+  /* Accordion for Deep Proof */
+  details {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    padding: 14px 18px; margin-bottom: 12px; box-shadow: var(--shadow);
+  }
+  summary { font-weight: 700; font-size: 0.94rem; cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+  summary::after { content: "Show details ▾"; font-size: 0.78rem; color: var(--blue); font-weight: 600; }
+  details[open] summary::after { content: "Hide ▴"; }
+  details .det-body { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 14px; }
+  .audit-row { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 0.84rem; }
+  .pass-pill { background: var(--green-bg); color: var(--green-tx); border: 1px solid var(--green-bd); padding: 2px 8px; border-radius: 5px; font-family: var(--mono); font-weight: 800; font-size: 0.72rem; }
 </style>
 </head>
 <body>
 
-<!-- STICKY LIVE TICKER BAR -->
-<div class="ticker-bar">
-  <div class="ticker-items">
-    <div class="tick-item"><span class="live-dot"></span><span class="tick-lbl" id="data-mode">SNAPSHOT</span></div>
-    <div class="tick-item"><span class="tick-lbl">NIFTY 50</span><span class="tick-val" id="tk-nifty">—</span></div>
-    <div class="tick-item"><span class="tick-lbl">BANKNIFTY</span><span class="tick-val" id="tk-bn">—</span></div>
-    <div class="tick-item"><span class="tick-lbl">INDIA VIX</span><span class="tick-val" id="tk-vix">—</span></div>
-    <div class="tick-item"><span class="tick-lbl">GOLDBEES</span><span class="tick-val" id="tk-gold">—</span></div>
-    <div class="tick-item"><span class="tick-lbl">UPDATED</span><span class="tick-val" id="tk-time" style="color:var(--text-dim);font-weight:500">—</span></div>
+<div class="topbar">
+  <div class="ticks">
+    <div class="tick"><span class="dot-live"></span><span id="data-mode">LIVE SNAPSHOT</span></div>
+    <div class="tick"><span>NIFTY</span><b id="tk-nifty">—</b></div>
+    <div class="tick"><span>BANKNIFTY</span><b id="tk-bn">—</b></div>
+    <div class="tick"><span>INDIA VIX</span><b id="tk-vix">—</b></div>
+    <div class="tick"><span>UPDATED</span><b id="tk-time" style="color:var(--dim);font-weight:500">—</b></div>
   </div>
-  <div class="bar-actions">
-    <button class="action-btn" id="theme-btn" onclick="toggleTheme()">🌙 Dark Mode</button>
-    <button class="action-btn" id="refresh-live-btn" onclick="fetchLiveQuotes()">&#x21bb; Refresh Live Quotes</button>
+  <div style="display:flex;gap:8px">
+    <button class="btn" id="theme-btn" onclick="toggleTheme()">🌙 Dark Mode</button>
+    <button class="btn" id="refresh-btn" onclick="fetchLiveQuotes()">&#x21bb; Refresh Live Prices</button>
   </div>
 </div>
 
-<div class="container">
-  <header>
-    <div>
-      <h1>NSE Quant &amp; 51,072-Options Research Terminal</h1>
-      <p>25 Unified Strategies + 51,072-Options Grid Search + 5-Point Independent Audit &bull; ₹2,00,000 Capital (2016–2026) &bull; Post-Cost &amp; Post-Tax</p>
-    </div>
-    <div class="status-pills">
-      <span class="pill bull" id="pill-regime">Regime: Loading...</span>
-      <span class="pill vix" id="pill-vix">VIX Regime: Loading...</span>
-      <span class="pill" id="pill-breadth">Breadth: Loading...</span>
-    </div>
-  </header>
-
-  <nav class="nav-tabs">
-    <button class="tab-btn active" onclick="switchTab('overview', this)">1. All 25 Strategies</button>
-    <button class="tab-btn" onclick="switchTab('options', this)">2. 51,072 Options Grid &amp; Lab</button>
-    <button class="tab-btn" onclick="switchTab('signals', this)">3. Live Signal Terminal</button>
-    <button class="tab-btn" onclick="switchTab('audit', this)">4. Independent Audit (5/5 PASS)</button>
-    <button class="tab-btn" onclick="switchTab('stress', this)">5. Risk, VIX &amp; Pledge Lab</button>
-    <button class="tab-btn" onclick="switchTab('deploy', this)">6. Broker API &amp; Deploy</button>
-  </nav>
-
-  <!-- ==================== TAB 1: MASTER LEADERBOARD (ALL 25 STRATEGIES) ==================== -->
-  <div id="tab-overview" class="tab-panel active">
-    <div class="kpi-grid">
-      <div class="kpi" style="--kpi-accent:#059669">
-        <div class="k-lbl">30%+ Pledged Hybrid</div>
-        <div class="k-val pos">31.68%</div>
-        <div class="k-sub">Dual Mom Top 8 + Pledged Opt 1 &bull; ₹38.27L</div>
-      </div>
-      <div class="kpi" style="--kpi-accent:#2563eb">
-        <div class="k-lbl">Top Audited Option (51k Grid)</div>
-        <div class="k-val accent">28.57%</div>
-        <div class="k-sub">BN 22-DTE Bull Put (IS 26.8% / OOS 26.4%)</div>
-      </div>
-      <div class="kpi" style="--kpi-accent:#16a34a">
-        <div class="k-lbl">Best Unleveraged Equity</div>
-        <div class="k-val pos">25.20%</div>
-        <div class="k-sub">FIP + Breadth (Top 5, 2W) &bull; Sharpe 0.81</div>
-      </div>
-      <div class="kpi" style="--kpi-accent:#0ea5e9">
-        <div class="k-lbl">Most Audited All-Weather</div>
-        <div class="k-val accent">23.19%</div>
-        <div class="k-sub">NSE 260 Top 8 (p=0.004 vs 500 Random)</div>
-      </div>
-      <div class="kpi" style="--kpi-accent:#64748b">
-        <div class="k-lbl">Nifty 50 Benchmark</div>
-        <div class="k-val">11.07%</div>
-        <div class="k-sub">Post-LTCG Value: ₹6.17L &bull; Max DD -38.4%</div>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="card-hd">
-        <div>
-          <div class="card-title">Interactive Post-Tax Equity &amp; Drawdown Curves (₹2,00,000 Start)</div>
-          <div class="card-sub">Toggle any strategy chip below. Hover chart for exact monthly portfolio values.</div>
-        </div>
-        <div class="btn-group">
-          <button class="btn-sm active" id="cm-eq" onclick="setChartMode('eq')">Equity (₹ Lakhs)</button>
-          <button class="btn-sm" id="cm-log" onclick="setChartMode('log')">Log Scale</button>
-          <button class="btn-sm" id="cm-dd" onclick="setChartMode('dd')">Drawdown (%)</button>
-        </div>
-      </div>
-      <div class="legend" id="main-legend"></div>
-      <canvas id="mainChart"></canvas>
-    </div>
-
-    <div class="card">
-      <div class="card-hd">
-        <div>
-          <div class="card-title">Unified Master Leaderboard — All 25 Equity, Swing, VCP, ETF, MCX, Intraday &amp; Audited Options Strategies</div>
-          <div class="card-sub">Click column headers to sort. Filter by segment on the right.</div>
-        </div>
-        <div class="btn-group" id="cat-filters"></div>
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th class="left" onclick="sortTable('name')">Strategy</th>
-              <th class="left" onclick="sortTable('cat')">Segment</th>
-              <th class="left" onclick="sortTable('verdict')">Verdict</th>
-              <th onclick="sortTable('cagr')">Post-Tax CAGR</th>
-              <th onclick="sortTable('p1')">2016–21</th>
-              <th onclick="sortTable('p2')">2021–26</th>
-              <th onclick="sortTable('final_val')">Final Value</th>
-              <th onclick="sortTable('max_dd')">Max DD</th>
-              <th onclick="sortTable('sharpe')">Sharpe</th>
-              <th onclick="sortTable('win_rate')">Win %</th>
-              <th onclick="sortTable('trades')">Trades</th>
-              <th onclick="sortTable('costs_tax')">Costs + Tax</th>
-            </tr>
-          </thead>
-          <tbody id="master-tbody"></tbody>
-        </table>
-      </div>
-      <div class="callout warn">
-        <b>Regulatory &amp; Margin Blocks on ₹2L in India:</b>
-        (1) <b>Currencies (NSE CDS USDINR):</b> RBI April 2024 circular restricts exchange currency derivatives strictly to participants with underlying FX exposure.
-        (2) <b>Nifty/Stock Futures:</b> SEBI ₹15L–₹20L lot size requires ~₹1.8L–₹2.4L margin for 1 lot — impossible to size safely on ₹2L.
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="card-hd"><div class="card-title">Calendar-Year Post-Tax Returns Heatmap (2016–2026)</div></div>
-      <div class="table-wrap"><table id="heatmap-table"></table></div>
-    </div>
+<div class="wrap">
+  <div class="hero">
+    <h1>Your ₹2,00,000 Indian Trading Plan — Simplified</h1>
+    <p>We tested <b>25 strategies + 51,072 options combinations</b> over 10.7 years (2016–2026) after real Indian taxes (20% STCG / 30% F&amp;O), brokerage, STT, DP charges, and slippage. Here are the <b>only 3 strategies worth running</b>, what to do today, and how to execute them on <b>Upstox</b> &amp; <b>Zerodha</b>.</p>
   </div>
 
-  <!-- ==================== TAB 2: 51,072 OPTIONS GRID & INTERACTIVE LAB ==================== -->
-  <div id="tab-options" class="tab-panel">
-    <div class="kpi-grid" id="grid-kpis"></div>
+  <!-- 1. THE 3 SIMPLE PLANS -->
+  <div class="section-title">
+    <span>1. Pick Your Strategy (Click a card to see today's exact orders)</span>
+    <span class="section-sub">All returns are <b>post-tax, post-brokerage</b> estimates</span>
+  </div>
 
-    <div class="callout bad" id="grid-overfit-banner" style="margin-top:0;margin-bottom:18px"></div>
-
-    <div class="grid-2">
-      <div class="card">
-        <div class="card-hd">
-          <div>
-            <div class="card-title">12 Option Structure Families — Averages Across All 51,072 Tests</div>
-            <div class="card-sub">Exposes which structures have genuine structural edge vs lottery traps.</div>
-          </div>
-        </div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th class="left">Structure Family</th>
-                <th>Tests</th>
-                <th>Median CAGR</th>
-                <th>90th Pct</th>
-                <th>Max CAGR</th>
-                <th>Med DD</th>
-                <th>% Beat Nifty</th>
-              </tr>
-            </thead>
-            <tbody id="grid-fam-tbody"></tbody>
-          </table>
-        </div>
+  <div class="plan-grid">
+    <div class="plan-card selected" id="card-top8" onclick="selectPlan('top8')">
+      <div>
+        <span class="tag tag-green">RECOMMENDED — START HERE</span>
+        <h3>Plan A: Monthly Top-8 Momentum Stocks</h3>
+        <p class="plan-desc">Once a month, own the 8 strongest uptrending NSE stocks (~₹24,500 each). If Nifty falls below its 200-day average, move safely to Gold ETF (<code>GOLDBEES</code>).</p>
       </div>
-
-      <div class="card">
-        <div class="card-hd">
-          <div>
-            <div class="card-title">Top Audited Winners (True Max-Loss Margin &amp; Integer NSE Lots)</div>
-            <div class="card-sub">Re-simulated independently in Audit #5 to eliminate fixed-margin distortion.</div>
-          </div>
+      <div>
+        <div class="plan-stats">
+          <div><div class="ps-lbl">Probable Live Return</div><div class="ps-val pos">~21% / yr</div></div>
+          <div><div class="ps-lbl">5-Yr Est. on ₹2L</div><div class="ps-val">~₹5.2L</div></div>
+          <div><div class="ps-lbl">Backtest (10.7Y)</div><div class="ps-val num">23.2%</div></div>
+          <div><div class="ps-lbl">Worst Drop</div><div class="ps-val neg">-37%</div></div>
         </div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th class="left">Audited Strategy</th>
-                <th>Full CAGR</th>
-                <th>IS 16–21</th>
-                <th>OOS 22–26</th>
-                <th>Max DD</th>
-                <th>Win %</th>
-                <th>Trades</th>
-              </tr>
-            </thead>
-            <tbody id="audit-opt-mini"></tbody>
-          </table>
-        </div>
-        <div class="callout good">
-          <b>Why Bull Put Credit Spreads Dominated All 51,072 Tests:</b> Never shorts India (Bear Call Spreads averaged <b>-11.84%</b>!). Harvests 3 tailwinds simultaneously: <b>(1) Uptrend Direction + (2) Theta Decay + (3) Rich Indian OTM Put Skew</b> (especially when VIX &gt; 15), while sitting in 5.5% LiquidBees during bear markets.
-        </div>
+        <div class="plan-foot">Effort: <b>5 mins/month</b> (Zerodha Basket ₹0 fee or Upstox Free API) &bull; Zero leverage.</div>
       </div>
     </div>
 
-    <div class="card">
-      <div class="card-hd">
-        <div>
-          <div class="card-title">Top 15 Most Robust Strategies From 51,072 Options Grid (Ranked by Worst Half: min(IS, OOS))</div>
-          <div class="card-sub">Require &ge;10 trades in BOTH In-Sample (2016–21) AND Blind Out-of-Sample (2022–26).</div>
-        </div>
+    <div class="plan-card" id="card-fip5" onclick="selectPlan('fip5')">
+      <div>
+        <span class="tag tag-blue">HIGHER GROWTH (BI-WEEKLY)</span>
+        <h3>Plan B: Top-5 Smooth Momentum + Crash Shield</h3>
+        <p class="plan-desc">Holds the 5 smoothest uptrending stocks (~₹39,000 each), updated every 2 weeks, plus a daily market-breadth crash shield into Gold.</p>
       </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th class="left">Index</th>
-              <th class="left">Structure</th>
-              <th>DTE</th>
-              <th class="left">Exit</th>
-              <th class="left">Signal</th>
-              <th class="left">VIX Filter</th>
-              <th>Alloc</th>
-              <th>Full CAGR</th>
-              <th>IS 16–21</th>
-              <th>OOS 22–26</th>
-              <th>Max DD</th>
-              <th>Win %</th>
-              <th>Trades</th>
-            </tr>
-          </thead>
-          <tbody id="grid-top15-tbody"></tbody>
-        </table>
+      <div>
+        <div class="plan-stats">
+          <div><div class="ps-lbl">Probable Live Return</div><div class="ps-val pos">~22–23% / yr</div></div>
+          <div><div class="ps-lbl">5-Yr Est. on ₹2L</div><div class="ps-val">~₹5.6L</div></div>
+          <div><div class="ps-lbl">Backtest (10.7Y)</div><div class="ps-val num">25.2%</div></div>
+          <div><div class="ps-lbl">Worst Drop</div><div class="ps-val neg">-39%</div></div>
+        </div>
+        <div class="plan-foot">Effort: <b>Automated</b> via Upstox Free API &bull; Best risk-adjusted score (Sharpe 0.81).</div>
       </div>
     </div>
 
-    <div class="grid-2">
-      <!-- INTERACTIVE PAYOFF & GREEKS -->
-      <div class="card">
-        <div class="card-hd">
-          <div>
-            <div class="card-title">Interactive Nifty Option Payoff &amp; Black-Scholes Greeks Lab</div>
-            <div class="card-sub">Pre-loaded with live Nifty Spot &amp; India VIX. Solid = Expiry Payoff, Dashed = T+35% Curve.</div>
-          </div>
-        </div>
-        <div class="ctrl-grid">
-          <div class="ctrl-item">
-            <label>Structure</label>
-            <select id="po-struct" onchange="renderPayoff()">
-              <option value="bull_put">Bull Put Credit Spread (Grid Winner #1)</option>
-              <option value="itm_call">Deep-ITM Call Buy (0.70Δ — Opt 1)</option>
-              <option value="itm_put">Deep-ITM Put Buy (0.70Δ — Bear)</option>
-              <option value="bull_call">Bull Call Debit Spread (ATM/OTM)</option>
-              <option value="bear_call">Bear Call Credit Spread (20Δ/8Δ)</option>
-              <option value="ic">Iron Condor (16Δ Short Wings)</option>
-              <option value="ratio">1x2 Bull Ratio Call Backspread</option>
-            </select>
-          </div>
-          <div class="ctrl-item">
-            <label>Nifty Spot <span class="range-val" id="po-spot-lbl">25450</span></label>
-            <input type="number" id="po-spot" value="25450" step="50" oninput="renderPayoff()" />
-          </div>
-          <div class="ctrl-item">
-            <label>India VIX (%) <span class="range-val" id="po-vix-lbl">13.1%</span></label>
-            <input type="range" id="po-vix" min="9" max="45" step="0.5" value="13.1" oninput="renderPayoff()" />
-          </div>
-          <div class="ctrl-item">
-            <label>Days to Expiry <span class="range-val" id="po-dte-lbl">22d</span></label>
-            <input type="range" id="po-dte" min="2" max="45" step="1" value="22" oninput="renderPayoff()" />
-          </div>
-        </div>
-        <canvas id="payoffChart"></canvas>
-        <div class="metric-row" id="po-metrics"></div>
+    <div class="plan-card" id="card-opt" onclick="selectPlan('opt')">
+      <div>
+        <span class="tag tag-amber">OPTIONS (ADD AFTER 3 MONTHS)</span>
+        <h3>Plan C: Nifty 10-DTE Bull Put Spread</h3>
+        <p class="plan-desc">Only when Nifty is trending up AND India VIX &ge; 15, sell a defined-risk Nifty Put Credit Spread (~89% win rate). Otherwise sit safely in LiquidBees.</p>
       </div>
-
-      <!-- INTERACTIVE DIRECTIONAL EDGE SIMULATOR -->
-      <div class="card">
-        <div class="card-hd">
-          <div>
-            <div class="card-title">"If You Know Direction" — Post-Tax CAGR Edge Simulator</div>
-            <div class="card-sub">Simulate your directional accuracy to see what hits 30%–40% post-tax on ₹2L.</div>
-          </div>
+      <div>
+        <div class="plan-stats">
+          <div><div class="ps-lbl">Probable Live Return</div><div class="ps-val pos">~20–24% / yr</div></div>
+          <div><div class="ps-lbl">Win Rate</div><div class="ps-val">89.3%</div></div>
+          <div><div class="ps-lbl">Audited Backtest</div><div class="ps-val num">27.9%</div></div>
+          <div><div class="ps-lbl">Worst Drop</div><div class="ps-val neg">-39%</div></div>
         </div>
-        <div class="ctrl-grid">
-          <div class="ctrl-item">
-            <label>Directional Accuracy <span class="range-val" id="ed-acc-lbl">58%</span></label>
-            <input type="range" id="ed-acc" min="45" max="75" step="1" value="58" oninput="renderEdgeSim()" />
-          </div>
-          <div class="ctrl-item">
-            <label>Capital (₹) <span class="range-val" id="ed-cap-lbl">₹2.0L</span></label>
-            <input type="range" id="ed-cap" min="100000" max="1000000" step="50000" value="200000" oninput="renderEdgeSim()" />
-          </div>
-          <div class="ctrl-item">
-            <label>Trades / Year <span class="range-val" id="ed-trd-lbl">36</span></label>
-            <input type="range" id="ed-trd" min="12" max="96" step="4" value="36" oninput="renderEdgeSim()" />
-          </div>
-          <div class="ctrl-item">
-            <label>Risk / Trade (%) <span class="range-val" id="ed-rsk-lbl">3.0%</span></label>
-            <input type="range" id="ed-rsk" min="1" max="6" step="0.5" value="3" oninput="renderEdgeSim()" />
-          </div>
-        </div>
-        <canvas id="edgeChart"></canvas>
-        <div class="metric-row" id="edge-metrics"></div>
-        <div class="callout" id="edge-verdict" style="margin-top:10px"></div>
+        <div class="plan-foot">Effort: <b>Upstox Free API</b> (₹0/mo API, ₹20/order). Can also run via Demat Pledge on top of Plan A!</div>
       </div>
     </div>
   </div>
 
-  <!-- ==================== TAB 3: LIVE SIGNAL TERMINAL ==================== -->
-  <div id="tab-signals" class="tab-panel">
-    <div class="grid-2">
-      <div class="card">
-        <div class="card-hd">
-          <div>
-            <div class="card-title">Live Equity Momentum Orders</div>
-            <div class="card-sub" id="sig-eq-date">Signal Date: —</div>
-          </div>
-        </div>
-        <div class="ctrl-grid">
-          <div class="ctrl-item">
-            <label>Equity Strategy</label>
-            <select id="sig-strat" onchange="renderLiveSignals()">
-              <option value="top8">Top 8 Dual Momentum (Monthly — 23.2% CAGR)</option>
-              <option value="fip5">Top 5 FIP + Breadth (Bi-Weekly — 25.2% CAGR)</option>
-            </select>
-          </div>
-          <div class="ctrl-item">
-            <label>Deployable Capital (₹)</label>
-            <input type="number" id="sig-cap" value="200000" step="25000" min="50000" oninput="renderLiveSignals()" />
-          </div>
-        </div>
-        <div id="sig-eq-regime" style="margin-bottom:12px;font-size:0.84rem"></div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr><th>#</th><th class="left">NSE Ticker</th><th>Score</th><th>6M%</th><th>12M%</th><th>Close</th><th>Qty</th><th>Alloc ₹</th></tr>
-            </thead>
-            <tbody id="sig-eq-tbody"></tbody>
-          </table>
-        </div>
-        <div id="sig-eq-buffer" style="margin-top:12px;font-size:0.8rem;color:var(--text-dim)"></div>
-      </div>
-
-      <div class="card">
-        <div class="card-hd">
-          <div>
-            <div class="card-title">Live Audited Options Signals (VIX-Calibrated)</div>
-            <div class="card-sub" id="sig-opt-date">Based on latest Nifty, BankNifty &amp; India VIX</div>
-          </div>
-        </div>
-        <div id="sig-opt-cards"></div>
-        <div class="callout warn">
-          <b>Options Execution Hygiene:</b> Always use <b>LIMIT orders</b> (never market orders on options), close expiring spreads 15–30 minutes before 3:30 PM on expiry day to avoid 0.125% ITM exercise STT, and verify exact NSE lot sizes before firing live orders.
-        </div>
-      </div>
-    </div>
+  <!-- 2. WHAT TO DO TODAY -->
+  <div class="section-title">
+    <span id="today-heading">2. What To Do Today — Plan A (Monthly Top-8 Stocks)</span>
+    <span class="section-sub" id="today-date">Signal date: —</span>
   </div>
 
-  <!-- ==================== TAB 4: INDEPENDENT AUDIT & VALIDATION ==================== -->
-  <div id="tab-audit" class="tab-panel">
-    <div class="card">
-      <div class="card-hd">
-        <div>
-          <div class="card-title">5-Point Independent Quantitative Verification &amp; Bias Audit</div>
-          <div class="card-sub">Audited via separate verification engine (independent_audit.py) checking look-ahead bias, FIFO tax math, data splits, Monte Carlo p-values, and true option margin.</div>
-        </div>
-        <span class="badge b-green" style="font-size:0.8rem;padding:5px 12px">5 / 5 AUDITS PASSED</span>
+  <div class="card">
+    <div class="action-bar">
+      <div class="field">
+        <label>Your Capital (₹)</label>
+        <input type="number" id="cap-input" value="200000" step="25000" min="50000" oninput="renderToday()" />
       </div>
-      <div id="audit-checks-list"></div>
+      <div class="field">
+        <label>Selected Plan</label>
+        <select id="plan-select" onchange="selectPlan(this.value)">
+          <option value="top8">Plan A: Monthly Top-8 Momentum Stocks</option>
+          <option value="fip5">Plan B: Bi-Weekly Top-5 Smooth Momentum</option>
+          <option value="opt">Plan C: Nifty 10-DTE Bull Put Credit Spread</option>
+        </select>
+      </div>
+      <div style="font-size:0.84rem;color:var(--dim)" id="proj-summary"></div>
     </div>
 
-    <div class="grid-2">
-      <div class="card">
-        <div class="card-hd">
-          <div>
-            <div class="card-title">Audit #3: Top Closed Equity Trades (Corporate-Action Verification)</div>
-            <div class="card-sub">0 suspicious split glitches across 294 trades — all top winners are authentic multi-month NSE bull runs.</div>
-          </div>
-        </div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr><th class="left">Ticker</th><th class="left">Entry &rarr; Exit</th><th>Days</th><th>Buy &rarr; Sell</th><th>Return</th><th>Net PnL</th></tr>
-            </thead>
-            <tbody id="audit-trades-tbody"></tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-hd">
-          <div>
-            <div class="card-title">Honest Real-World Model Limitations &amp; Live Haircuts</div>
-            <div class="card-sub">Critical review of where live execution can differ from any backtest.</div>
-          </div>
-        </div>
-        <div class="step-box" style="border-left-color:var(--amber)">
-          <h4>1. Equity Survivorship Haircut (~2.0%/yr)</h4>
-          <p>Our 500-portfolio Monte Carlo placebo test proved Dual Momentum beats <b>99.6% of random portfolios (p = 0.0040)</b> with <b>+7.73%/yr pure selection alpha</b>. Subtracting ~2.0% for survivorship bias leaves a realistic live expectation of <b>~21.2% post-tax CAGR</b>.</p>
-        </div>
-        <div class="step-box" style="border-left-color:var(--red)">
-          <h4>2. Options Pricing &amp; Gap-Risk Haircut (~3%–5%/yr)</h4>
-          <p>Because free NSE historical tick-level option chains aren't on Yahoo Finance, options are priced via <b>real daily India VIX + volatility skew</b>. In live NSE execution, overnight circuit-breaker gaps (e.g., Election Day June 4, 2024) and wide bid-ask spreads on deep-OTM wings can shave <b>3%–5%/yr</b> off theoretical credit-spread CAGR &rarr; realistic live target for audited Bull Put Spreads is <b>~20%–24% post-tax CAGR</b> (not a risk-free 28%).</p>
-        </div>
-        <div class="step-box" style="border-left-color:var(--green)">
-          <h4>3. Recommended Live Capital Plan for ₹2,00,000</h4>
-          <p>Start with <b>NSE 260 Dual Momentum (Top 8, Monthly)</b> for 3–6 months (zero leverage, ₹0 brokerage, ~21% live expected post-tax CAGR). Once comfortable, optionally pledge your Demat holdings to overlay <b>1 conservative lot</b> of the Audited Nifty 10-DTE Bull Put Spread (VIX &gt; 15).</p>
-        </div>
-      </div>
-    </div>
+    <div class="verdict-box" id="today-verdict">Loading today's live market action...</div>
+    <div id="today-content"></div>
   </div>
 
-  <!-- ==================== TAB 5: RISK, VIX & PLEDGE ==================== -->
-  <div id="tab-stress" class="tab-panel">
-    <div class="card">
-      <div class="card-hd">
-        <div>
-          <div class="card-title">India VIX (180-Day Live Regime History)</div>
-          <div class="card-sub">VIX &lt; 13 = cheap options; VIX &gt; 15 in uptrend = prime zone for Audited Bull Put Credit Spreads; VIX &gt; 28 = crash protection.</div>
-        </div>
-      </div>
-      <canvas id="vixChart"></canvas>
-    </div>
-
-    <div class="grid-2">
-      <div class="card">
-        <div class="card-hd"><div class="card-title">Slippage &amp; Impact Cost Stress Test (Post-Tax CAGR)</div></div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr><th class="left">Strategy</th><th>0.05% Slip</th><th>0.15% Base</th><th>0.30% Stress</th><th>Max DD @ 0.30%</th></tr>
-            </thead>
-            <tbody id="stress-tbody"></tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-hd"><div class="card-title">Collateral-Pledge Capital Efficiency Calculator (₹2L)</div></div>
-        <div class="ctrl-grid">
-          <div class="ctrl-item"><label>Base Capital (₹)</label><input type="number" id="pl-cap" value="200000" step="50000" oninput="renderPledgeCalc()" /></div>
-          <div class="ctrl-item"><label>Base Equity CAGR (%)</label><input type="number" id="pl-base" value="21.2" step="0.5" oninput="renderPledgeCalc()" /></div>
-          <div class="ctrl-item"><label>Pledged Option Overlay (%)</label><input type="number" id="pl-opt" value="12.0" step="0.5" oninput="renderPledgeCalc()" /></div>
-        </div>
-        <div class="metric-row" id="pl-metrics"></div>
-      </div>
-    </div>
+  <!-- 3. HOW TO EXECUTE ON UPSTOX & ZERODHA -->
+  <div class="section-title">
+    <span>3. How to Execute on Your Brokers (Upstox &amp; Zerodha)</span>
+    <span class="section-sub">Zero monthly API fees — keep 100% of your returns</span>
   </div>
 
-  <!-- ==================== TAB 6: DEPLOY & BROKER API ==================== -->
-  <div id="tab-deploy" class="tab-panel">
-    <div class="grid-2">
-      <div class="card">
-        <div class="card-hd"><div class="card-title">GitHub Pages Live Deployment (Active on elizkotadia)</div></div>
-        <div class="step-box" style="border-left-color:var(--green)">
-          <h4>Live Hosted URL &amp; Auto-Refresh</h4>
-          <p><b>Live Site:</b> <a href="https://elizkotadia.github.io/nse-quant-options-lab/" target="_blank" style="color:var(--blue)">https://elizkotadia.github.io/nse-quant-options-lab/</a><br/>
-          <b>Repository:</b> <a href="https://github.com/elizkotadia/nse-quant-options-lab" target="_blank" style="color:var(--blue)">github.com/elizkotadia/nse-quant-options-lab</a><br/>
-          <b>Daily Cron:</b> <code>.github/workflows/update-data.yml</code> runs automatically Mon–Fri at <b>4:00 PM IST</b> to pull fresh NSE, smallcap, and India VIX quotes and commit updated <code>docs/data.json</code>.</p>
-        </div>
-        <div class="step-box">
-          <h4>Manual Local Refresh &amp; Push</h4>
+  <div class="card">
+    <div class="seg-tabs">
+      <button class="seg-btn active" id="br-upstox" onclick="setBroker('upstox')">Upstox (100% Automated — ₹0/mo Free API)</button>
+      <button class="seg-btn" id="br-zerodha" onclick="setBroker('zerodha')">Zerodha Kite (5-Min Monthly Basket — ₹0 Fee)</button>
+    </div>
+
+    <div id="broker-upstox">
+      <div class="step-list">
+        <div class="step"><b>Step 1: Get Your Free Upstox API Token (Takes 2 Minutes)</b>Go to <code>account.upstox.com/developer/apps</code> &rarr; Create an app (₹0/month free) &rarr; Copy your daily Access Token.</div>
+        <div class="step"><b>Step 2: Test Safely in Paper/Dry-Run Mode First</b>Run our built-in bot <code>execute_upstox.py</code>. By default it simulates every order and logs to <code>trade_journal.csv</code> without spending a rupee:
           <pre>cd /Users/eliz.kotadia/.gemini/antigravity/scratch/indian_algo_backtest
-.venv/bin/python update_github_pages.py
-git add docs/data.json docs/data.js && git commit -m "refresh live signals" && git push</pre>
+.venv/bin/python execute_upstox.py --strategy top8 --capital 200000</pre>
+        </div>
+        <div class="step"><b>Step 3: Go Live (9:20 AM IST on Rebalance Day)</b>Export your token and add <code>--live</code>. The bot automatically sells exited stocks first, waits 10 seconds for cash, and places safe <b>Marketable Limit Orders</b> (±0.3% buffer):
+          <pre>export UPSTOX_ACCESS_TOKEN="paste_your_token_here"
+.venv/bin/python execute_upstox.py --strategy top8 --capital 200000 --live</pre>
         </div>
       </div>
+    </div>
 
-      <div class="card">
-        <div class="card-hd">
-          <div class="card-title">Programmatic Broker Execution (DhanHQ ₹0/mo Free API)</div>
-          <button class="action-btn" onclick="copyCode('broker-code')">Copy Code</button>
-        </div>
-        <div class="callout warn" style="margin-top:0;margin-bottom:10px">
-          <b>₹2L Cost Rule:</b> Use <b>DhanHQ API (₹0/mo)</b>, <b>Fyers API (₹0/mo)</b>, or <b>Angel One SmartAPI (₹0/mo)</b>. Avoid ₹2,000/mo paid APIs on ₹2L capital (₹24k/yr = 12% instant drag).
-        </div>
-        <pre id="broker-code">import os, json
-from dhanhq import dhanhq
-
-dhan = dhanhq(os.environ["DHAN_CLIENT_ID"], os.environ["DHAN_ACCESS_TOKEN"])
-
-def place_limit_order(sec_id, qty, side, ltp, segment="NSE_EQ", product="CNC", dry_run=True):
-    # Marketable limit order: 0.3% buffer for equity, Rs 2 buffer for options
-    buf = (ltp * 0.003) if segment == "NSE_EQ" else 2.0
-    limit_px = round(ltp + buf if side == "BUY" else max(0.5, ltp - buf), 1)
-    if dry_run:
-        print(f"[DRY RUN] {segment} {product} {side} {qty} x {sec_id} @ Rs {limit_px}")
-        return
-    resp = dhan.place_order(
-        security_id=sec_id,
-        exchange_segment=dhan.NSE if segment == "NSE_EQ" else dhan.NSE_FNO,
-        transaction_type=dhan.BUY if side == "BUY" else dhan.SELL,
-        quantity=qty,
-        order_type=dhan.LIMIT,
-        product_type=dhan.CNC if product == "CNC" else dhan.MARGIN,
-        price=limit_px,
-    )
-    print(f"[LIVE] {side} {sec_id} -> {resp}")
-
-with open("docs/data.json") as f:
-    sig = json.load(f)["live"]
-
-print("Top-8 Equity Picks:", [p["ticker"] for p in sig["top8"]["picks"]])
-print("Audited Nifty 10-DTE Bull Put:", sig["options"]["grid_bp10"]["status"])
-print("Audited BankNifty 22-DTE Bull Put:", sig["options"]["grid_bn22"]["status"])</pre>
+    <div id="broker-zerodha" style="display:none">
+      <div class="step-list">
+        <div class="step" style="border-left-color:var(--amber)"><b>Why NOT Kite Connect API at ₹2L?</b>Zerodha Kite Connect costs ₹500–₹2,000/month (up to ₹24,000/year = 12% drag on ₹2L!). Instead, use <b>Zerodha Kite Baskets (₹0 brokerage on CNC equity delivery!)</b> for Plan A — it only takes <b>5 minutes once a month</b>.</div>
+        <div class="step"><b>Step 1 (Last Trading Day of Month, 4:15 PM IST):</b>Open this live dashboard &rarr; check Section 2 ("What To Do Today"). Note any stock you hold that dropped out of the Hold Buffer (Rank &gt; 18).</div>
+        <div class="step"><b>Step 2 (1st Trading Day of Next Month, 9:20 AM IST):</b>In Zerodha Kite, sell exited stocks first (using Limit Orders slightly below LTP). Then open <b>Orders &rarr; Baskets</b>, add the new stocks &amp; exact share quantities shown above as CNC Limit Orders, and click <b>Execute</b>.</div>
+        <div class="step"><b>Step 3 (Optional Margin Pledge for Plan C Options):</b>In Zerodha Console &rarr; Portfolio &rarr; Holdings, pledge your equity holdings (~70% collateral) to get ~₹1.4L free F&amp;O margin for 1 lot of Nifty Bull Put Spreads when VIX &ge; 15.</div>
       </div>
     </div>
   </div>
+
+  <!-- 4. CLEAN GROWTH CHART -->
+  <div class="section-title">
+    <span>4. Proof: How ₹2,00,000 Grew (2016–2026, After Taxes &amp; Charges)</span>
+    <span class="section-sub">Hover anywhere on the chart to compare exact values</span>
+  </div>
+  <div class="card">
+    <div class="legend">
+      <div class="leg-item"><span class="swatch" style="background:#2563eb"></span>Plan C: Nifty 10-DTE Bull Put (27.9% backtest / ₹28.1L)</div>
+      <div class="leg-item"><span class="swatch" style="background:#16a34a"></span>Plan B: Top-5 Smooth Momentum (25.2% / ₹22.3L)</div>
+      <div class="leg-item"><span class="swatch" style="background:#0ea5e9"></span>Plan A: Top-8 Monthly Momentum (23.2% / ₹18.7L)</div>
+      <div class="leg-item"><span class="swatch" style="background:#64748b"></span>Nifty 50 Buy &amp; Hold (11.1% / ₹6.2L)</div>
+    </div>
+    <canvas id="growthChart"></canvas>
+  </div>
+
+  <!-- 5. EXPANDABLE DEEP PROOF (OPTIONAL) -->
+  <div class="section-title">
+    <span>5. Full Research Proof &amp; Independent Audit (Optional Deep Dive)</span>
+    <span class="section-sub">Click any section to inspect the underlying data</span>
+  </div>
+
+  <details>
+    <summary>Independent Accuracy Audit — 5 / 5 Checks Passed (Zero Look-Ahead Bias, p = 0.004)</summary>
+    <div class="det-body" id="audit-body"></div>
+  </details>
+
+  <details>
+    <summary>All 25 Tested Strategies (Why Intraday, MCX, Currencies &amp; Option Buying Lost Money on ₹2L)</summary>
+    <div class="det-body">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th class="left">Strategy</th><th class="left">Type</th><th>Post-Tax CAGR</th><th>Final Value</th><th>Max DD</th><th>Trades</th><th>Verdict</th></tr>
+          </thead>
+          <tbody id="all25-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </details>
+
+  <details>
+    <summary>51,072 Options Grid Search Summary (Overfitting Proof &amp; Structure Family Averages)</summary>
+    <div class="det-body" id="grid-body"></div>
+  </details>
 </div>
 
 <div id="tooltip"></div>
@@ -806,633 +390,257 @@ print("Audited BankNifty 22-DTE Bull Put:", sig["options"]["grid_bn22"]["status"
 <script src="data.js"></script>
 <script>
 let DATA = window.__PRELOADED_DATA__ || null;
-let chartMode = 'eq';
-let activeSeries = new Set(['opt10', 'grid_bn22', 'grid_n10', 'fip5', 'top8', 'swing', 'bench']);
-let currentCat = 'All';
-let sortKey = 'cagr';
-let sortAsc = false;
+let currentPlan = 'top8';
 let chartMeta = null;
 
-/* ===== THEME ENGINE (LIGHT MODE DEFAULT) ===== */
 function applyTheme(t) {
   document.documentElement.setAttribute('data-theme', t);
   localStorage.setItem('quant_theme', t);
   document.getElementById('theme-btn').textContent = t === 'light' ? '🌙 Dark Mode' : '☀️ Light Mode';
-  if (DATA) {
-    drawMainChart();
-    renderPayoff();
-    renderEdgeSim();
-    drawVixChart();
-    renderHeatmap();
-  }
+  if (DATA) drawGrowthChart();
 }
-function toggleTheme() {
-  const cur = document.documentElement.getAttribute('data-theme') || 'light';
-  applyTheme(cur === 'light' ? 'dark' : 'light');
-}
-function themeColors() {
-  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
-  return {
-    grid: dark ? 'rgba(148,163,184,0.14)' : 'rgba(15,23,42,0.08)',
-    axis: dark ? '#94a3b8' : '#475569',
-    zero: dark ? '#64748b' : '#94a3b8',
-    greenFill: dark ? 'rgba(16,185,129,0.20)' : 'rgba(5,150,105,0.14)',
-    redFill: dark ? 'rgba(244,63,94,0.20)' : 'rgba(220,38,38,0.12)',
-    targetBand: dark ? 'rgba(16,185,129,0.12)' : 'rgba(5,150,105,0.10)',
-    greenLine: dark ? '#10b981' : '#059669',
-    blueLine: dark ? '#38bdf8' : '#2563eb',
-    vixLine: dark ? '#a855f7' : '#7c3aed',
-  };
-}
-(function initTheme() {
-  const saved = localStorage.getItem('quant_theme') || 'light';
-  document.documentElement.setAttribute('data-theme', saved);
-  document.getElementById('theme-btn').textContent = saved === 'light' ? '🌙 Dark Mode' : '☀️ Light Mode';
+function toggleTheme() { applyTheme((document.documentElement.getAttribute('data-theme') || 'light') === 'light' ? 'dark' : 'light'); }
+(function() {
+  const t = localStorage.getItem('quant_theme') || 'light';
+  document.documentElement.setAttribute('data-theme', t);
+  document.getElementById('theme-btn').textContent = t === 'light' ? '🌙 Dark Mode' : '☀️ Light Mode';
 })();
 
 async function bootstrap() {
   if (location.protocol.startsWith('http')) {
     try {
-      const res = await fetch('data.json?t=' + Date.now(), { cache: 'no-store' });
-      if (res.ok) {
-        DATA = await res.json();
-        document.getElementById('data-mode').textContent = 'GITHUB PAGES LIVE';
-      }
+      const r = await fetch('data.json?t=' + Date.now(), { cache: 'no-store' });
+      if (r.ok) { DATA = await r.json(); document.getElementById('data-mode').textContent = 'GITHUB PAGES LIVE'; }
     } catch (e) {}
   }
   if (!DATA) return;
-  initAll();
+  updateTicker();
+  renderToday();
+  drawGrowthChart();
+  renderDeepProof();
 }
 
 async function fetchLiveQuotes() {
-  const btn = document.getElementById('refresh-live-btn');
-  btn.textContent = 'Fetching...'; btn.disabled = true;
-  const syms = ['^NSEI', '^NSEBANK', '^INDIAVIX', 'GOLDBEES.NS'];
+  const btn = document.getElementById('refresh-btn');
+  btn.textContent = 'Updating...'; btn.disabled = true;
+  const syms = ['^NSEI', '^NSEBANK', '^INDIAVIX'];
   const urls = syms.map(s => `https://api.allorigins.win/raw?url=${encodeURIComponent('https://query1.finance.yahoo.com/v8/finance/chart/' + s + '?interval=1d&range=2d')}`);
-  let updated = 0;
   try {
-    const results = await Promise.allSettled(urls.map(u => fetch(u).then(r => r.json())));
-    results.forEach((r, idx) => {
-      if (r.status === 'fulfilled' && r.value?.chart?.result?.[0]?.meta?.regularMarketPrice) {
-        const px = r.value.chart.result[0].meta.regularMarketPrice;
-        if (idx === 0) { DATA.live.options.nifty = +px.toFixed(1); DATA.live.top8.nifty = +px.toFixed(1); }
-        if (idx === 1) DATA.live.options.banknifty = +px.toFixed(1);
-        if (idx === 2) DATA.live.options.vix = +px.toFixed(2);
-        if (idx === 3) DATA.live.top8.gold = +px.toFixed(2);
-        updated++;
+    const res = await Promise.allSettled(urls.map(u => fetch(u).then(r => r.json())));
+    let ok = 0;
+    res.forEach((r, i) => {
+      const px = r.status === 'fulfilled' ? r.value?.chart?.result?.[0]?.meta?.regularMarketPrice : null;
+      if (px) {
+        if (i === 0) { DATA.live.options.nifty = +px.toFixed(1); DATA.live.top8.nifty = +px.toFixed(1); }
+        if (i === 1) DATA.live.options.banknifty = +px.toFixed(1);
+        if (i === 2) DATA.live.options.vix = +px.toFixed(2);
+        ok++;
       }
     });
-    if (updated > 0) {
+    if (ok) {
       document.getElementById('data-mode').textContent = 'LIVE QUOTES';
       document.getElementById('tk-time').textContent = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) + ' IST';
-      updateTickerAndPills(); syncPayoffInputs(); renderPayoff(); renderLiveSignals();
-    } else {
-      alert('Live CORS quote proxy unavailable right now — showing latest GitHub Actions snapshot.');
-    }
-  } catch (e) {
-    alert('Could not reach live quote endpoint — using latest snapshot.');
-  }
-  btn.innerHTML = '&#x21bb; Refresh Live Quotes'; btn.disabled = false;
+      updateTicker(); renderToday();
+    } else alert('Live quote proxy unavailable — showing latest daily GitHub Actions snapshot.');
+  } catch (e) { alert('Offline — showing latest snapshot.'); }
+  btn.innerHTML = '&#x21bb; Refresh Live Prices'; btn.disabled = false;
 }
 
-function initAll() {
-  updateTickerAndPills();
-  initLegend();
-  initCatFilters();
-  renderMasterTable();
-  renderHeatmap();
-  renderGrid5000();
-  renderAuditTab();
-  syncPayoffInputs();
-  renderPayoff();
-  renderEdgeSim();
-  renderLiveSignals();
-  renderStressTable();
-  renderPledgeCalc();
-  drawMainChart();
-  drawVixChart();
-}
-
-function updateTickerAndPills() {
-  const opt = DATA.live.options, top8 = DATA.live.top8;
-  document.getElementById('tk-nifty').textContent = opt.nifty.toLocaleString('en-IN');
-  document.getElementById('tk-bn').textContent = opt.banknifty.toLocaleString('en-IN');
-  document.getElementById('tk-vix').textContent = opt.vix.toFixed(2);
-  document.getElementById('tk-gold').textContent = '₹' + top8.gold.toFixed(2);
+function updateTicker() {
+  const o = DATA.live.options;
+  document.getElementById('tk-nifty').textContent = o.nifty.toLocaleString('en-IN');
+  document.getElementById('tk-bn').textContent = o.banknifty.toLocaleString('en-IN');
+  document.getElementById('tk-vix').textContent = o.vix.toFixed(2);
   document.getElementById('tk-time').textContent = DATA.generated_at_ist;
-
-  const bull = opt.nifty > opt.dma200;
-  const pr = document.getElementById('pill-regime');
-  pr.textContent = `Nifty ${opt.nifty} vs 200D ${opt.dma200} (${bull ? 'BULL' : 'BEAR'})`;
-  pr.className = 'pill ' + (bull ? 'bull' : 'bear');
-  document.getElementById('pill-vix').textContent = `India VIX ${opt.vix} — ${opt.vix_regime.split('(')[0].trim()}`;
-  document.getElementById('pill-breadth').textContent = `Breadth (>50-DMA): ${top8.breadth50}%`;
 }
 
-function switchTab(id, btn) {
-  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
-  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-  document.getElementById('tab-' + id).classList.add('active');
-  btn.classList.add('active');
-  setTimeout(() => {
-    if (id === 'overview') drawMainChart();
-    if (id === 'options') { renderPayoff(); renderEdgeSim(); }
-    if (id === 'stress') drawVixChart();
-  }, 20);
+function selectPlan(p) {
+  currentPlan = p;
+  document.getElementById('plan-select').value = p;
+  ['top8', 'fip5', 'opt'].forEach(k => document.getElementById('card-' + k).classList.toggle('selected', k === p));
+  renderToday();
 }
 
-/* ==================== TAB 1: MASTER CHART & TABLE ==================== */
-function setChartMode(m) {
-  chartMode = m;
-  ['eq', 'log', 'dd'].forEach(k => document.getElementById('cm-' + k).classList.toggle('active', k === m));
-  drawMainChart();
+function setBroker(b) {
+  document.getElementById('br-upstox').classList.toggle('active', b === 'upstox');
+  document.getElementById('br-zerodha').classList.toggle('active', b === 'zerodha');
+  document.getElementById('broker-upstox').style.display = b === 'upstox' ? 'block' : 'none';
+  document.getElementById('broker-zerodha').style.display = b === 'zerodha' ? 'block' : 'none';
 }
 
-function initLegend() {
-  const w = document.getElementById('main-legend'); w.innerHTML = '';
-  const show = ['opt10', 'grid_bn22', 'grid_n10', 'fip5', 'top8', 'mtf', 'nse150', 'swing', 'vcp', 'opt1', 'bench', 'etf'];
-  const rmap = Object.fromEntries(DATA.rows.map(r => [r.id, r]));
-  show.filter(id => rmap[id]).forEach(id => {
-    const r = rmap[id];
-    const c = document.createElement('div');
-    c.className = 'chip' + (activeSeries.has(id) ? '' : ' off');
-    c.innerHTML = `<span class="dot" style="background:${r.color}"></span><span>${r.name.split('(')[0].trim()} <b>(${r.cagr > 0 ? '+' : ''}${r.cagr}%)</b></span>`;
-    c.onclick = () => {
-      if (activeSeries.has(id)) activeSeries.delete(id); else activeSeries.add(id);
-      c.classList.toggle('off', !activeSeries.has(id));
-      drawMainChart();
-    };
-    w.appendChild(c);
-  });
+function renderToday() {
+  const cap = Math.max(50000, parseFloat(document.getElementById('cap-input').value) || 200000);
+  const titles = {
+    top8: '2. What To Do Today — Plan A (Monthly Top-8 Momentum Stocks)',
+    fip5: '2. What To Do Today — Plan B (Bi-Weekly Top-5 Smooth Momentum)',
+    opt:  '2. What To Do Today — Plan C (Nifty 10-DTE Bull Put Credit Spread)',
+  };
+  const expRate = { top8: 0.212, fip5: 0.225, opt: 0.22 }[currentPlan];
+  const yr5 = cap * Math.pow(1 + expRate, 5);
+  document.getElementById('today-heading').textContent = titles[currentPlan];
+  document.getElementById('proj-summary').innerHTML = `At probable live <b>${(expRate*100).toFixed(1)}%/yr</b> post-tax: <b>₹${(cap/1e5).toFixed(1)}L &rarr; ~₹${(yr5/1e5).toFixed(1)}L</b> in 5 years`;
+
+  const vBox = document.getElementById('today-verdict');
+  const body = document.getElementById('today-content');
+
+  if (currentPlan === 'opt') {
+    const o = DATA.live.options;
+    document.getElementById('today-date').textContent = `Signal date: ${o.as_of}`;
+    const active = o.grid_bp10.active;
+    vBox.className = 'verdict-box' + (active ? '' : ' wait');
+    vBox.innerHTML = active
+      ? `<b>ACTION TODAY: SELL 1 LOT NIFTY BULL PUT SPREAD</b> — ${o.grid_bp10.legs} (10-DTE). Nifty is in uptrend and India VIX (${o.vix}) &ge; 15.`
+      : `<b>ACTION TODAY: WAIT IN LIQUIDBEES (NO TRADE)</b> — India VIX is currently <b>${o.vix}</b> (strategy only sells Put Spreads when VIX &ge; 15 and EMA10 &gt; EMA50 so premiums are rich enough to beat costs).`;
+    const lots = Math.max(1, Math.floor((cap * 0.85) / 65000));
+    body.innerHTML = `
+      <div class="table-wrap"><table>
+        <thead><tr><th class="left">Options Strategy</th><th class="left">Today's Live Status</th><th class="left">Strikes (if active)</th><th>Suggested Lots</th></tr></thead>
+        <tbody>
+          <tr><td class="left"><b>Plan C: Nifty 10-DTE Bull Put (VIX &ge; 15)</b></td><td class="left">${o.grid_bp10.status}</td><td class="left num">${o.grid_bp10.legs}</td><td class="num"><b>${lots} lot</b> (~₹${(lots*65000).toLocaleString('en-IN')} margin)</td></tr>
+          <tr><td class="left"><b>Alt: BankNifty 22-DTE Bull Put (10D-High)</b></td><td class="left">${o.grid_bn22.status}</td><td class="left num">${o.grid_bn22.legs}</td><td class="num"><b>${Math.max(1, Math.floor((cap*0.85)/85000))} lot</b></td></tr>
+          <tr><td class="left"><b>Alt: Nifty Pullback Put Spread (RSI3 &lt; 35)</b></td><td class="left">${o.opt3b.status}</td><td class="left num">15-DTE 25Δ/8Δ PE</td><td class="num"><b>${lots} lot</b></td></tr>
+        </tbody>
+      </table></div>`;
+    return;
+  }
+
+  const sig = DATA.live[currentPlan];
+  document.getElementById('today-date').textContent = `Signal date: ${sig.as_of}`;
+  const slot = (cap * 0.98) / sig.top_n;
+
+  if (!sig.nifty_bull) {
+    vBox.className = 'verdict-box wait';
+    vBox.innerHTML = `<b>DEFENSIVE MODE (Nifty below 200-day average):</b> Do NOT hold stocks. Park ₹${Math.round(cap*0.98).toLocaleString('en-IN')} in <b>${sig.gold_bull ? 'GOLDBEES' : 'LIQUIDBEES'}</b> until Nifty closes back above ${sig.nifty_200}.`;
+    body.innerHTML = '';
+    return;
+  }
+
+  vBox.className = 'verdict-box';
+  vBox.innerHTML = `<b>MARKET IS BULLISH (Nifty ${sig.nifty} &gt; 200-DMA ${sig.nifty_200}):</b> Split ₹${cap.toLocaleString('en-IN')} across these <b>${sig.top_n} stocks</b> (~₹${Math.round(slot).toLocaleString('en-IN')} each). Execute at 9:20 AM IST on your rebalance day using Limit Orders.`;
+
+  let tot = 0;
+  const rows = sig.picks.map(p => {
+    const qty = Math.floor(slot / p.price), amt = qty * p.price; tot += amt;
+    return `<tr>
+      <td class="num">#${p.rank}</td>
+      <td class="left"><b>${p.ticker}</b></td>
+      <td class="num">₹${p.price.toLocaleString('en-IN')}</td>
+      <td class="num pos">+${p.ret6m}%</td>
+      <td class="num"><b>${qty} shares</b></td>
+      <td class="num">₹${Math.round(amt).toLocaleString('en-IN')}</td>
+    </tr>`;
+  }).join('');
+
+  body.innerHTML = `
+    <div class="table-wrap"><table>
+      <thead><tr><th>Rank</th><th class="left">NSE Stock</th><th>Price</th><th>6M Trend</th><th>Shares to Buy</th><th>Order Amount</th></tr></thead>
+      <tbody>${rows}
+        <tr style="font-weight:700;background:var(--surface-2)"><td colspan="5" class="left">Total Invested (${sig.picks.length} stocks) &bull; Cash Buffer Left: ₹${Math.round(cap - tot).toLocaleString('en-IN')}</td><td class="num">₹${Math.round(tot).toLocaleString('en-IN')}</td></tr>
+      </tbody>
+    </table></div>
+    <p style="margin-top:12px;font-size:0.82rem;color:var(--dim)"><b>Hold Rule (Saves Tax &amp; Charges):</b> If you already own any stock ranked #${sig.top_n + 1} to #${sig.exit_rank} (${sig.buffer.map(b => b.ticker).join(', ')}), <b>keep holding it</b> — only sell if it falls below Rank #${sig.exit_rank}.</p>`;
 }
 
-function drawMainChart() {
-  const canvas = document.getElementById('mainChart');
-  const rect = canvas.getBoundingClientRect();
+function drawGrowthChart() {
+  const canvas = document.getElementById('growthChart'), rect = canvas.getBoundingClientRect();
   if (!rect.width) return;
-  const tc = themeColors();
+  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
   const dpr = window.devicePixelRatio || 1;
   canvas.width = rect.width * dpr; canvas.height = rect.height * dpr;
   const ctx = canvas.getContext('2d'); ctx.scale(dpr, dpr);
-  const W = rect.width, H = rect.height, pad = { l: 64, r: 18, t: 18, b: 30 };
-  const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+  const W = rect.width, H = rect.height, pad = { l: 62, r: 16, t: 16, b: 28 }, pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
 
-  const src = chartMode === 'dd' ? DATA.drawdowns : DATA.curves;
-  const ids = [...activeSeries].filter(id => src[id]);
+  const series = [
+    { id: 'grid_n10', name: 'Plan C: Nifty Bull Put', col: '#2563eb' },
+    { id: 'fip5', name: 'Plan B: Top-5 Momentum', col: '#16a34a' },
+    { id: 'top8', name: 'Plan A: Top-8 Momentum', col: '#0ea5e9' },
+    { id: 'bench', name: 'Nifty 50 (Buy & Hold)', col: '#64748b', dash: true },
+  ].filter(s => DATA.curves[s.id]);
+
+  const dates = DATA.curves[series[0].id].map(p => p.d);
+  let maxY = 0;
+  series.forEach(s => DATA.curves[s.id].forEach(p => { if (p.v / 1e5 > maxY) maxY = p.v / 1e5; }));
+  maxY = Math.ceil(maxY / 5) * 5;
+
   ctx.clearRect(0, 0, W, H);
-  if (!ids.length) return;
+  ctx.strokeStyle = dark ? 'rgba(148,163,184,0.15)' : 'rgba(15,23,42,0.08)';
+  ctx.fillStyle = dark ? '#94a3b8' : '#475569';
+  ctx.font = '11px ui-monospace, monospace';
 
-  const dates = src[ids[0]].map(p => p.d);
-  let minY = Infinity, maxY = -Infinity;
-  ids.forEach(id => src[id].forEach(p => {
-    let v = chartMode === 'dd' ? p.v : (p.v / 1e5);
-    if (chartMode === 'log') v = Math.log10(Math.max(v, 0.2));
-    if (v < minY) minY = v; if (v > maxY) maxY = v;
-  }));
-  if (chartMode === 'dd') maxY = 0; else if (chartMode === 'eq') minY = 0;
-  const spanY = (maxY - minY) || 1;
-
-  ctx.strokeStyle = tc.grid; ctx.fillStyle = tc.axis; ctx.font = '11px ui-monospace, monospace';
   for (let i = 0; i <= 5; i++) {
-    const f = i / 5, y = pad.t + ph * (1 - f), val = minY + spanY * f;
+    const f = i / 5, y = pad.t + ph * (1 - f);
     ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
-    const lbl = chartMode === 'dd' ? val.toFixed(0) + '%' : (chartMode === 'log' ? '₹' + Math.pow(10, val).toFixed(1) + 'L' : '₹' + val.toFixed(1) + 'L');
-    ctx.fillText(lbl, 6, y + 4);
+    ctx.fillText('₹' + (maxY * f).toFixed(0) + 'L', 8, y + 4);
   }
-  const step = Math.max(1, Math.floor(dates.length / 9));
-  for (let i = 0; i < dates.length; i += step) {
-    ctx.fillText(dates[i].slice(0, 7), pad.l + (i / (dates.length - 1)) * pw - 20, H - 9);
-  }
+  const step = Math.max(1, Math.floor(dates.length / 8));
+  for (let i = 0; i < dates.length; i += step) ctx.fillText(dates[i].slice(0, 4), pad.l + (i / (dates.length - 1)) * pw - 12, H - 8);
 
-  const rmap = Object.fromEntries(DATA.rows.map(r => [r.id, r]));
-  ids.forEach(id => {
-    const pts = src[id];
-    ctx.strokeStyle = rmap[id].color;
-    ctx.lineWidth = ['opt10', 'grid_bn22', 'grid_n10', 'fip5', 'top8'].includes(id) ? 2.4 : 1.6;
-    ctx.setLineDash(id === 'bench' ? [5, 4] : []);
+  series.forEach(s => {
+    const pts = DATA.curves[s.id];
+    ctx.strokeStyle = s.col; ctx.lineWidth = s.dash ? 1.8 : 2.5;
+    ctx.setLineDash(s.dash ? [5, 4] : []);
     ctx.beginPath();
-    pts.forEach((p, idx) => {
-      const x = pad.l + (idx / (pts.length - 1)) * pw;
-      let v = chartMode === 'dd' ? p.v : (p.v / 1e5);
-      if (chartMode === 'log') v = Math.log10(Math.max(v, 0.2));
-      const y = pad.t + ph * (1 - (v - minY) / spanY);
-      idx === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    pts.forEach((p, i) => {
+      const x = pad.l + (i / (pts.length - 1)) * pw;
+      const y = pad.t + ph * (1 - (p.v / 1e5) / maxY);
+      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
     });
     ctx.stroke();
   });
   ctx.setLineDash([]);
-  chartMeta = { pad, pw, ph, dates, ids, src, rmap };
+  chartMeta = { pad, pw, dates, series };
 }
 
-document.getElementById('mainChart').addEventListener('mousemove', e => {
+document.getElementById('growthChart').addEventListener('mousemove', e => {
   if (!chartMeta) return;
-  const rect = e.target.getBoundingClientRect();
-  const mx = e.clientX - rect.left;
-  const { pad, pw, dates, ids, src, rmap } = chartMeta;
-  const tt = document.getElementById('tooltip');
+  const rect = e.target.getBoundingClientRect(), mx = e.clientX - rect.left;
+  const { pad, pw, dates, series } = chartMeta, tt = document.getElementById('tooltip');
   if (mx < pad.l || mx > pad.l + pw) { tt.style.display = 'none'; return; }
   const idx = Math.min(dates.length - 1, Math.max(0, Math.round(((mx - pad.l) / pw) * (dates.length - 1))));
-  let html = `<div style="font-weight:700;margin-bottom:6px;font-family:var(--mono)">${dates[idx]}</div>`;
-  ids.forEach(id => {
-    const p = src[id][idx]; if (!p) return;
-    const vs = chartMode === 'dd' ? `${p.v.toFixed(1)}%` : `₹${(p.v / 1e5).toFixed(2)}L`;
-    html += `<div style="display:flex;justify-content:space-between;gap:14px;margin:2px 0">
-      <span><span class="dot" style="background:${rmap[id].color};margin-right:6px"></span>${rmap[id].name.split('(')[0].trim()}</span>
-      <b class="num">${vs}</b></div>`;
+  let html = `<div style="font-weight:700;margin-bottom:5px;font-family:var(--mono)">${dates[idx]}</div>`;
+  series.forEach(s => {
+    const p = DATA.curves[s.id][idx]; if (!p) return;
+    html += `<div style="display:flex;justify-content:space-between;gap:14px;margin:2px 0"><span style="color:${s.col};font-weight:600">${s.name}</span><b class="num">₹${(p.v/1e5).toFixed(2)}L</b></div>`;
   });
   tt.innerHTML = html; tt.style.display = 'block';
-  tt.style.left = Math.min(window.innerWidth - 290, e.clientX + 14) + 'px';
+  tt.style.left = Math.min(window.innerWidth - 260, e.clientX + 14) + 'px';
   tt.style.top = Math.max(12, e.clientY - 20) + 'px';
 });
-document.getElementById('mainChart').addEventListener('mouseleave', () => { document.getElementById('tooltip').style.display = 'none'; });
+document.getElementById('growthChart').addEventListener('mouseleave', () => { document.getElementById('tooltip').style.display = 'none'; });
 
-function initCatFilters() {
-  const cats = ['All', ...new Set(DATA.rows.map(r => r.cat))];
-  const w = document.getElementById('cat-filters'); w.innerHTML = '';
-  cats.forEach(c => {
-    const b = document.createElement('button');
-    b.className = 'btn-sm' + (c === currentCat ? ' active' : '');
-    b.textContent = c;
-    b.onclick = () => { currentCat = c; initCatFilters(); renderMasterTable(); };
-    w.appendChild(b);
-  });
-}
-
-function getBadge(v) {
-  if (v.includes('Top') || v.includes('30%+') || v.includes('Best Risk')) return 'b-green';
-  if (v.includes('Consistent') || v.includes('Strong') || v.includes('Best Option')) return 'b-blue';
-  if (v.includes('Viable') || v.includes('Conservative')) return 'b-violet';
-  if (v.includes('Risk') || v.includes('Mixed') || v.includes('Breakeven') || v.includes('Friction') || v.includes('Bias')) return 'b-amber';
-  if (v.includes('Benchmark')) return 'b-gray';
-  return 'b-red';
-}
-
-function sortTable(k) {
-  if (sortKey === k) sortAsc = !sortAsc; else { sortKey = k; sortAsc = false; }
-  renderMasterTable();
-}
-
-function renderMasterTable() {
-  let rows = DATA.rows.filter(r => currentCat === 'All' || r.cat === currentCat);
-  rows.sort((a, b) => {
-    const va = a[sortKey] ?? -999, vb = b[sortKey] ?? -999;
-    return typeof va === 'string' ? (sortAsc ? va.localeCompare(vb) : vb.localeCompare(va)) : (sortAsc ? va - vb : vb - va);
-  });
-  document.getElementById('master-tbody').innerHTML = rows.map(r => `
+function renderDeepProof() {
+  // 1. Audit
+  const a = DATA.audit;
+  if (a) {
+    const list = [a.lookahead, a.accounting, a.data_integrity, a.monte_carlo, a.options_margin_audit];
+    document.getElementById('audit-body').innerHTML = list.map(c =>
+      `<div class="audit-row"><span class="pass-pill">${c.passed ? 'PASS' : 'FAIL'}</span><div><b>${c.name}</b><br><span style="color:var(--dim)">${c.detail}</span></div></div>`
+    ).join('');
+  }
+  // 2. All 25 strategies
+  document.getElementById('all25-tbody').innerHTML = [...DATA.rows].sort((a, b) => b.cagr - a.cagr).map(r => `
     <tr>
-      <td class="left"><span class="dot" style="background:${r.color};margin-right:7px"></span><b>${r.name}</b><span class="sub-note">${r.notes}</span></td>
-      <td class="left">${r.cat}<span class="sub-note">${r.freq} &bull; ${r.window}</span></td>
-      <td class="left"><span class="badge ${getBadge(r.verdict)}">${r.verdict}</span></td>
-      <td class="num ${r.cagr >= 18 ? 'pos' : (r.cagr < 0 ? 'neg' : '')}" style="font-weight:700">${r.cagr > 0 ? '+' : ''}${r.cagr}%${r.is_short ? '*' : ''}</td>
-      <td class="num">${r.p1 !== null ? r.p1 + '%' : '—'}</td>
-      <td class="num">${r.p2 !== null ? r.p2 + '%' : '—'}</td>
+      <td class="left"><b>${r.name}</b></td>
+      <td class="left">${r.cat}</td>
+      <td class="num ${r.cagr >= 18 ? 'pos' : (r.cagr < 0 ? 'neg' : '')}"><b>${r.cagr > 0 ? '+' : ''}${r.cagr}%${r.is_short ? '*' : ''}</b></td>
       <td class="num">₹${r.final_val.toLocaleString('en-IN')}</td>
       <td class="num neg">${r.max_dd}%</td>
-      <td class="num">${r.sharpe}</td>
-      <td class="num">${r.win_rate}%</td>
       <td class="num">${r.trades}</td>
-      <td class="num">₹${r.costs_tax.toLocaleString('en-IN')}</td>
+      <td class="left">${r.verdict}</td>
     </tr>`).join('');
-}
-
-function renderHeatmap() {
-  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
-  const years = Object.keys(DATA.yearly.bench).sort();
-  const keys = [
-    ['opt10', 'Opt 10: Pledged Equity + Opt 1'],
-    ['grid_bn22', 'Grid #2: BN 22-DTE Bull Put'],
-    ['grid_n10', 'Grid #1: Nifty 10-DTE Bull Put'],
-    ['fip5', 'FIP + Breadth (Top 5, 2W)'],
-    ['top8', 'NSE 260 Dual Mom (Top 8, ME)'],
-    ['swing', 'Swing Breakout (50D High)'],
-    ['vcp', 'VCP Tight-Range Breakout'],
-    ['bench', 'Nifty 50 (Buy & Hold)'],
-  ];
-  let html = `<thead><tr><th class="left">Strategy</th>${years.map(y => `<th style="text-align:center">${y}</th>`).join('')}</tr></thead><tbody>`;
-  keys.forEach(([id, lbl]) => {
-    if (!DATA.yearly[id]) return;
-    html += `<tr><td class="left"><b>${lbl}</b></td>`;
-    years.forEach(y => {
-      const v = DATA.yearly[id][y];
-      if (v === undefined) { html += '<td class="hm-cell">—</td>'; return; }
-      let bg = 'transparent', col = dark ? '#e2e8f0' : '#0f172a';
-      if (v >= 50) { bg = dark ? 'rgba(16,185,129,0.34)' : '#a7f3d0'; col = dark ? '#a7f3d0' : '#064e3b'; }
-      else if (v >= 18) { bg = dark ? 'rgba(16,185,129,0.20)' : '#d1fae5'; col = dark ? '#6ee7b7' : '#065f46'; }
-      else if (v > 0) { bg = dark ? 'rgba(16,185,129,0.08)' : '#ecfdf5'; col = dark ? '#d1fae5' : '#047857'; }
-      else if (v > -15) { bg = dark ? 'rgba(244,63,94,0.14)' : '#fef2f2'; col = dark ? '#fecdd3' : '#991b1b'; }
-      else { bg = dark ? 'rgba(244,63,94,0.30)' : '#fecaca'; col = dark ? '#fda4af' : '#7f1d1d'; }
-      html += `<td class="hm-cell" style="background:${bg};color:${col}">${v > 0 ? '+' : ''}${v}%</td>`;
-    });
-    html += '</tr>';
-  });
-  document.getElementById('heatmap-table').innerHTML = html + '</tbody>';
-}
-
-/* ==================== TAB 2: 51,072 OPTIONS GRID & LAB ==================== */
-function renderGrid5000() {
+  // 3. 51,072 Options grid summary
   const g = DATA.grid_5000;
-  if (!g) return;
-  document.getElementById('grid-kpis').innerHTML = `
-    <div class="kpi" style="--kpi-accent:#2563eb"><div class="k-lbl">Options Strategies Tested</div><div class="k-val accent">${g.total_tested.toLocaleString('en-IN')}</div><div class="k-sub">Real Nifty + BankNifty + India VIX (${g.elapsed_sec}s)</div></div>
-    <div class="kpi" style="--kpi-accent:#059669"><div class="k-lbl">Beat Nifty 50 (&gt;11.07%)</div><div class="k-val pos">${g.n_beat_nifty.toLocaleString('en-IN')}</div><div class="k-sub">Only ${(g.n_beat_nifty/g.total_tested*100).toFixed(1)}% of all options strategies</div></div>
-    <div class="kpi" style="--kpi-accent:#7c3aed"><div class="k-lbl">Robust (&ge;15% IS &amp; OOS)</div><div class="k-val" style="color:var(--violet)">${g.n_robust_15}</div><div class="k-sub">0.28% survived blind 5-year OOS test</div></div>
-    <div class="kpi" style="--kpi-accent:#dc2626"><div class="k-lbl">Top-50 IS &rarr; Blind OOS</div><div class="k-val neg">${g.top50_oos_avg}%</div><div class="k-sub">Collapsed from +${g.top50_is_avg}% IS (Overfitting proof!)</div></div>`;
-
-  document.getElementById('grid-overfit-banner').innerHTML =
-    `<b>Critical Overfitting Discovery from 51,072 Tests:</b> Picking the Top 50 strategies by In-Sample CAGR (2016–21) averaged <b>+${g.top50_is_avg}%</b> — and crashed to <b>${g.top50_oos_avg}%</b> on Blind Out-of-Sample (2022–26)! Only <b>1 structure family (Bull Put Credit Spreads in Uptrends + VIX &gt; 15)</b> survived BOTH 5-year halves AND our independent true-margin integer-lot audit.`;
-
-  document.getElementById('grid-fam-tbody').innerHTML = g.family_stats.map(f => `
-    <tr>
-      <td class="left"><b>${f.struct}</b></td>
-      <td class="num">${f.count.toLocaleString('en-IN')}</td>
-      <td class="num ${f.med_cagr > 0 ? 'pos' : 'neg'}">${f.med_cagr > 0 ? '+' : ''}${f.med_cagr}%</td>
-      <td class="num">${f.p90_cagr}%</td>
-      <td class="num">${f.max_cagr}%</td>
-      <td class="num neg">${f.med_dd}%</td>
-      <td class="num ${f.pct_beat_nifty >= 10 ? 'pos' : ''}"><b>${f.pct_beat_nifty}%</b></td>
-    </tr>`).join('');
-
-  document.getElementById('grid-top15-tbody').innerHTML = g.robust_top15.map(r => `
-    <tr>
-      <td class="left"><b>${r.index}</b></td>
-      <td class="left">${r.struct}</td>
-      <td class="num">${r.dte}d</td>
-      <td class="left">${r.exit}</td>
-      <td class="left"><code>${r.signal}</code></td>
-      <td class="left"><code>${r.vix_filter}</code></td>
-      <td class="num">${Math.round(r.alloc * 100)}%</td>
-      <td class="num pos"><b>+${r.full_cagr}%</b></td>
-      <td class="num">+${r.is_cagr}%</td>
-      <td class="num pos">+${r.oos_cagr}%</td>
-      <td class="num neg">${r.full_dd}%</td>
-      <td class="num">${r.win_rate}%</td>
-      <td class="num">${r.trades}</td>
-    </tr>`).join('');
-
-  if (DATA.audit?.options_margin_audit?.audited_winners) {
-    document.getElementById('audit-opt-mini').innerHTML = DATA.audit.options_margin_audit.audited_winners.map(w => `
-      <tr>
-        <td class="left"><b>${w.name}</b></td>
-        <td class="num pos"><b>+${w.full_cagr}%</b></td>
-        <td class="num">+${w.is_cagr}%</td>
-        <td class="num pos">+${w.oos_cagr}%</td>
-        <td class="num neg">${w.max_dd}%</td>
-        <td class="num">${w.win_rate}%</td>
-        <td class="num">${w.trades}</td>
-      </tr>`).join('');
+  if (g) {
+    document.getElementById('grid-body').innerHTML = `
+      <p style="font-size:0.86rem;color:var(--dim);margin-bottom:12px">Tested <b>${g.total_tested.toLocaleString('en-IN')}</b> Indian options strategies across 2016–2021 (In-Sample) and 2022–2026 (Blind Out-of-Sample). Top 50 In-Sample averaged <b>+${g.top50_is_avg}%</b> but crashed to <b>${g.top50_oos_avg}%</b> Out-of-Sample — proving most options bots are overfit. Only <b>Bull Put Credit Spreads in Uptrends</b> survived both halves and our true-margin audit.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th class="left">Option Family</th><th>Tested</th><th>Median CAGR</th><th>Best CAGR</th><th>% Beat Nifty</th></tr></thead>
+        <tbody>${g.family_stats.map(f => `<tr><td class="left"><b>${f.struct}</b></td><td class="num">${f.count.toLocaleString('en-IN')}</td><td class="num ${f.med_cagr > 0 ? 'pos' : 'neg'}">${f.med_cagr}%</td><td class="num">${f.max_cagr}%</td><td class="num"><b>${f.pct_beat_nifty}%</b></td></tr>`).join('')}</tbody>
+      </table></div>`;
   }
 }
 
-/* ==================== TAB 4: INDEPENDENT AUDIT ==================== */
-function renderAuditTab() {
-  const a = DATA.audit;
-  if (!a) return;
-  const checks = [a.lookahead, a.accounting, a.data_integrity, a.monte_carlo, a.options_margin_audit];
-  document.getElementById('audit-checks-list').innerHTML = checks.map(c => `
-    <div class="audit-card">
-      <span class="audit-badge ${c.passed ? 'audit-pass' : 'audit-fail'}">${c.passed ? 'PASS' : 'FAIL'}</span>
-      <div>
-        <div style="font-weight:700;font-size:0.92rem;margin-bottom:3px">${c.name}</div>
-        <div style="font-size:0.83rem;color:var(--text-dim)">${c.detail}</div>
-      </div>
-    </div>`).join('');
-
-  document.getElementById('audit-trades-tbody').innerHTML = a.data_integrity.top_trades.map(t => `
-    <tr>
-      <td class="left"><b>${t.ticker}</b></td>
-      <td class="left num" style="font-size:0.78rem">${t.buy_date} &rarr; ${t.sell_date}</td>
-      <td class="num">${t.days}d</td>
-      <td class="num">₹${t.buy_px} &rarr; ₹${t.sell_px}</td>
-      <td class="num pos"><b>+${t.ret_pct}%</b></td>
-      <td class="num pos">₹${t.pnl.toLocaleString('en-IN')}</td>
-    </tr>`).join('');
-}
-
-/* ==================== PAYOFF & EDGE SIM ==================== */
-function erf(x) {
-  const s = x >= 0 ? 1 : -1; x = Math.abs(x);
-  const t = 1 / (1 + 0.3275911 * x);
-  return s * (1 - (((((1.061405429*t - 1.453152027)*t) + 1.421413741)*t - 0.284496736)*t + 0.254829592)*t * Math.exp(-x*x));
-}
-function ncdf(x) { return 0.5 * (1 + erf(x / Math.SQRT2)); }
-function npdf(x) { return Math.exp(-0.5 * x * x) / Math.sqrt(2 * Math.PI); }
-function bsAll(S, K, T, r, sig, type) {
-  if (T <= 1e-5) {
-    const val = type === 'C' ? Math.max(0, S - K) : Math.max(0, K - S);
-    return { p: val, delta: type === 'C' ? (S > K ? 1 : 0) : (K > S ? -1 : 0), theta: 0 };
-  }
-  const sq = Math.sqrt(T), d1 = (Math.log(S / K) + (r + 0.5 * sig * sig) * T) / (sig * sq), d2 = d1 - sig * sq;
-  const p = type === 'C' ? S * ncdf(d1) - K * Math.exp(-r * T) * ncdf(d2) : K * Math.exp(-r * T) * ncdf(-d2) - S * ncdf(-d1);
-  const delta = type === 'C' ? ncdf(d1) : ncdf(d1) - 1;
-  const theta = (-(S * npdf(d1) * sig) / (2 * sq) - (type === 'C' ? r * K * Math.exp(-r * T) * ncdf(d2) : -r * K * Math.exp(-r * T) * ncdf(-d2))) / 365;
-  return { p: Math.max(0.05, p), delta, theta };
-}
-
-function syncPayoffInputs() {
-  const opt = DATA.live.options;
-  document.getElementById('po-spot').value = Math.round(opt.nifty / 50) * 50;
-  document.getElementById('po-vix').value = Math.min(45, Math.max(9, opt.vix)).toFixed(1);
-}
-
-function renderPayoff() {
-  const st = document.getElementById('po-struct').value;
-  const S = parseFloat(document.getElementById('po-spot').value) || 25450;
-  const vix = parseFloat(document.getElementById('po-vix').value) || 13.1;
-  const dte = parseInt(document.getElementById('po-dte').value) || 22;
-  document.getElementById('po-spot-lbl').textContent = S;
-  document.getElementById('po-vix-lbl').textContent = vix.toFixed(1) + '%';
-  document.getElementById('po-dte-lbl').textContent = dte + 'd';
-
-  const T = dte / 252, r = 0.065, sig = vix / 100, lot = 75, sd = S * sig * Math.sqrt(T);
-  const rnd = x => Math.round(x / 50) * 50, atm = rnd(S);
-  let legs = [], margin = 0;
-
-  if (st === 'bull_put') { const k1 = rnd(S - 0.77 * sd), k2 = rnd(S - 1.45 * sd); legs = [{ t: 'P', K: k1, q: -lot }, { t: 'P', K: k2, q: lot }]; margin = Math.max(65000, (k1 - k2) * lot); }
-  else if (st === 'itm_call') { const K = rnd(S - 0.52 * sd); legs = [{ t: 'C', K, q: lot }]; margin = bsAll(S, K, T, r, sig, 'C').p * lot; }
-  else if (st === 'itm_put') { const K = rnd(S + 0.52 * sd); legs = [{ t: 'P', K, q: lot }]; margin = bsAll(S, K, T, r, sig, 'P').p * lot; }
-  else if (st === 'bull_call') { const k1 = atm, k2 = rnd(S + 0.85 * sd); legs = [{ t: 'C', K: k1, q: lot }, { t: 'C', K: k2, q: -lot }]; margin = Math.max(0, bsAll(S, k1, T, r, sig, 'C').p - bsAll(S, k2, T, r, sig, 'C').p) * lot; }
-  else if (st === 'bear_call') { const k1 = rnd(S + 0.77 * sd), k2 = rnd(S + 1.45 * sd); legs = [{ t: 'C', K: k1, q: -lot }, { t: 'C', K: k2, q: lot }]; margin = Math.max(65000, (k2 - k1) * lot); }
-  else if (st === 'ic') { const kp1 = rnd(S - 1.0 * sd), kp2 = rnd(S - 1.7 * sd), kc1 = rnd(S + 1.0 * sd), kc2 = rnd(S + 1.7 * sd); legs = [{ t: 'P', K: kp1, q: -lot }, { t: 'P', K: kp2, q: lot }, { t: 'C', K: kc1, q: -lot }, { t: 'C', K: kc2, q: lot }]; margin = 85000; }
-  else { const k1 = atm, k2 = rnd(S + 0.65 * sd); legs = [{ t: 'C', K: k1, q: -lot }, { t: 'C', K: k2, q: 2 * lot }]; margin = 95000; }
-
-  let entryCost = 0, netDelta = 0, netTheta = 0;
-  legs.forEach(l => { const g = bsAll(S, l.K, T, r, sig, l.t); entryCost += g.p * l.q; netDelta += g.delta * l.q; netTheta += g.theta * l.q; });
-  const rtFees = legs.length * 47.2 + Math.abs(entryCost) * 0.0014;
-  const xs = [], yExp = [], yNow = [], lo = S * 0.90, hi = S * 1.10;
-  let maxP = -Infinity, minP = Infinity;
-  for (let i = 0; i <= 80; i++) {
-    const sp = lo + (hi - lo) * (i / 80); xs.push(sp);
-    let pe = -entryCost - rtFees, pn = -entryCost - rtFees;
-    legs.forEach(l => { pe += bsAll(sp, l.K, 0, r, sig, l.t).p * l.q; pn += bsAll(sp, l.K, T * 0.65, r, sig, l.t).p * l.q; });
-    yExp.push(pe); yNow.push(pn);
-    if (pe > maxP) maxP = pe; if (pe < minP) minP = pe;
-  }
-
-  const canvas = document.getElementById('payoffChart'), rect = canvas.getBoundingClientRect();
-  if (rect.width) {
-    const tc = themeColors(), dpr = window.devicePixelRatio || 1;
-    canvas.width = rect.width * dpr; canvas.height = rect.height * dpr;
-    const ctx = canvas.getContext('2d'); ctx.scale(dpr, dpr);
-    const W = rect.width, H = rect.height, pad = { l: 64, r: 16, t: 16, b: 26 }, pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
-    ctx.clearRect(0, 0, W, H);
-    const yMin = Math.min(minP, -5000) * 1.1, yMax = Math.max(maxP, 5000) * 1.1, ySpan = (yMax - yMin) || 1;
-    const toX = x => pad.l + ((x - lo) / (hi - lo)) * pw, toY = y => pad.t + ph * (1 - (y - yMin) / ySpan);
-    const y0 = toY(0);
-    ctx.strokeStyle = tc.zero; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(pad.l, y0); ctx.lineTo(W - pad.r, y0); ctx.stroke();
-    ctx.strokeStyle = tc.blueLine; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(toX(S), pad.t); ctx.lineTo(toX(S), H - pad.b); ctx.stroke(); ctx.setLineDash([]);
-    for (let i = 0; i < xs.length - 1; i++) {
-      ctx.fillStyle = yExp[i] >= 0 ? tc.greenFill : tc.redFill;
-      ctx.beginPath(); ctx.moveTo(toX(xs[i]), y0); ctx.lineTo(toX(xs[i]), toY(yExp[i])); ctx.lineTo(toX(xs[i + 1]), toY(yExp[i + 1])); ctx.lineTo(toX(xs[i + 1]), y0); ctx.closePath(); ctx.fill();
-    }
-    ctx.strokeStyle = tc.greenLine; ctx.lineWidth = 2.2; ctx.beginPath(); xs.forEach((x, i) => i === 0 ? ctx.moveTo(toX(x), toY(yExp[i])) : ctx.lineTo(toX(x), toY(yExp[i]))); ctx.stroke();
-    ctx.strokeStyle = tc.blueLine; ctx.lineWidth = 1.6; ctx.setLineDash([5, 3]); ctx.beginPath(); xs.forEach((x, i) => i === 0 ? ctx.moveTo(toX(x), toY(yNow[i])) : ctx.lineTo(toX(x), toY(yNow[i]))); ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle = tc.axis; ctx.font = '10.5px ui-monospace, monospace';
-    [yMin, 0, yMax].forEach(v => ctx.fillText((v >= 0 ? '+₹' : '-₹') + Math.round(Math.abs(v) / 1000) + 'k', 6, toY(v) + 4));
-    [lo, S, hi].forEach(x => ctx.fillText(Math.round(x), toX(x) - 18, H - 7));
-  }
-
-  const legsDesc = legs.map(l => `${l.q > 0 ? 'BUY' : 'SELL'} ${Math.abs(l.q / lot)}x ${l.K}${l.t}E`).join(' | ');
-  document.getElementById('po-metrics').innerHTML = `
-    <div class="m-box"><div class="ml">Legs (1 Lot=75)</div><div class="mv accent" style="font-size:0.78rem">${legsDesc}</div></div>
-    <div class="m-box"><div class="ml">True Margin</div><div class="mv">₹${Math.round(margin).toLocaleString('en-IN')}</div></div>
-    <div class="m-box"><div class="ml">Delta / Theta</div><div class="mv" style="font-size:0.88rem">${netDelta.toFixed(1)} / <span class="${netTheta >= 0 ? 'pos' : 'neg'}">₹${Math.round(netTheta)}/d</span></div></div>
-    <div class="m-box"><div class="ml">Max Profit / Loss</div><div class="mv" style="font-size:0.86rem"><span class="pos">+₹${Math.round(maxP).toLocaleString('en-IN')}</span> / <span class="neg">-₹${Math.round(Math.abs(minP)).toLocaleString('en-IN')}</span></div></div>`;
-}
-
-function renderEdgeSim() {
-  const acc = parseInt(document.getElementById('ed-acc').value) / 100;
-  const cap = parseInt(document.getElementById('ed-cap').value);
-  const trd = parseInt(document.getElementById('ed-trd').value);
-  const rsk = parseFloat(document.getElementById('ed-rsk').value) / 100;
-  document.getElementById('ed-acc-lbl').textContent = Math.round(acc * 100) + '%';
-  document.getElementById('ed-cap-lbl').textContent = '₹' + (cap / 1e5).toFixed(1) + 'L';
-  document.getElementById('ed-trd-lbl').textContent = trd;
-  document.getElementById('ed-rsk-lbl').textContent = (rsk * 100).toFixed(1) + '%';
-
-  const costScale = Math.min(1.5, 200000 / cap);
-  const calc = (pW, rr, c0) => {
-    const cR = c0 * costScale;
-    const gPre = Math.pow(1 + rsk * (rr - cR), pW * trd) * Math.pow(Math.max(0.5, 1 - rsk * (1 + cR)), (1 - pW) * trd) - 1;
-    return Math.max(-95, Math.min(180, (gPre > 0 ? gPre * 0.70 : gPre) * 100));
-  };
-  const accs = [], cItm = [], cDeb = [], cCred = [];
-  for (let a = 45; a <= 75; a++) {
-    const p = a / 100; accs.push(a);
-    cItm.push(calc(p, 1.65, 0.11)); cDeb.push(calc(p, 1.35, 0.13)); cCred.push(calc(Math.min(0.88, p + 0.16), 0.52, 0.14));
-  }
-  const idx = Math.round(acc * 100) - 45, vItm = cItm[idx], vDeb = cDeb[idx], vCred = cCred[idx];
-  const canvas = document.getElementById('edgeChart'), rect = canvas.getBoundingClientRect();
-  if (rect.width) {
-    const tc = themeColors(), dpr = window.devicePixelRatio || 1;
-    canvas.width = rect.width * dpr; canvas.height = rect.height * dpr;
-    const ctx = canvas.getContext('2d'); ctx.scale(dpr, dpr);
-    const W = rect.width, H = rect.height, pad = { l: 50, r: 16, t: 16, b: 26 }, pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
-    ctx.clearRect(0, 0, W, H);
-    const yMin = -40, yMax = 80, ySpan = 120;
-    const toX = a => pad.l + ((a - 45) / 30) * pw, toY = y => pad.t + ph * (1 - (Math.max(yMin, Math.min(yMax, y)) - yMin) / ySpan);
-    ctx.fillStyle = tc.targetBand; ctx.fillRect(pad.l, toY(40), pw, toY(30) - toY(40));
-    [-20, 0, 18, 30, 40, 60].forEach(v => {
-      const y = toY(v); ctx.strokeStyle = tc.grid; ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
-      ctx.fillStyle = v === 30 ? tc.greenLine : tc.axis; ctx.font = '10.5px ui-monospace, monospace'; ctx.fillText(v + '%', 6, y + 4);
-    });
-    ctx.strokeStyle = '#d97706'; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(toX(acc * 100), pad.t); ctx.lineTo(toX(acc * 100), H - pad.b); ctx.stroke(); ctx.setLineDash([]);
-    const plot = (arr, col) => { ctx.strokeStyle = col; ctx.lineWidth = 2.2; ctx.beginPath(); arr.forEach((v, i) => i === 0 ? ctx.moveTo(toX(accs[i]), toY(v)) : ctx.lineTo(toX(accs[i]), toY(v))); ctx.stroke(); };
-    plot(cItm, '#0284c7'); plot(cDeb, '#7c3aed'); plot(cCred, '#059669');
-    [45, 50, 55, 60, 65, 70, 75].forEach(a => { ctx.fillStyle = tc.axis; ctx.fillText(a + '%', toX(a) - 10, H - 7); });
-  }
-  document.getElementById('edge-metrics').innerHTML = `
-    <div class="m-box"><div class="ml" style="color:#0284c7">0.70Δ ITM Buy</div><div class="mv ${vItm >= 30 ? 'pos' : (vItm < 0 ? 'neg' : '')}">${vItm > 0 ? '+' : ''}${vItm.toFixed(1)}%</div></div>
-    <div class="m-box"><div class="ml" style="color:#7c3aed">Debit Spread</div><div class="mv ${vDeb >= 30 ? 'pos' : (vDeb < 0 ? 'neg' : '')}">${vDeb > 0 ? '+' : ''}${vDeb.toFixed(1)}%</div></div>
-    <div class="m-box"><div class="ml" style="color:#059669">Credit Spread</div><div class="mv ${vCred >= 30 ? 'pos' : (vCred < 0 ? 'neg' : '')}">${vCred > 0 ? '+' : ''}${vCred.toFixed(1)}%</div></div>`;
-  const bestV = Math.max(vItm, vDeb, vCred), vb = document.getElementById('edge-verdict');
-  vb.className = bestV >= 30 ? 'callout good' : 'callout warn';
-  vb.innerHTML = bestV >= 30
-    ? `<b>Target Met (&ge;30% Post-Tax):</b> At <b>${Math.round(acc*100)}% accuracy</b>, Deep-ITM 0.70Δ Buying (+${vItm.toFixed(1)}%) clears 30%–40% after 30% F&amp;O tax.`
-    : `<b>Below 30% Target:</b> At <b>${Math.round(acc*100)}% accuracy</b>, Indian F&amp;O friction + 30% tax caps CAGR at <b>${bestV.toFixed(1)}%</b>. You need <b>~58%–62% genuine accuracy</b> (1.65:1 R:R) to clear 30%+ post-tax.`;
-}
-
-/* ==================== TAB 3: LIVE SIGNALS ==================== */
-function renderLiveSignals() {
-  const key = document.getElementById('sig-strat').value;
-  const cap = Math.max(50000, parseFloat(document.getElementById('sig-cap').value) || 200000);
-  const sig = DATA.live[key];
-  document.getElementById('sig-eq-date').textContent = `Signal Date: ${sig.as_of} (Execute next trading day @ 9:20 AM IST)`;
-  document.getElementById('sig-eq-regime').innerHTML = sig.nifty_bull
-    ? `<span class="pos"><b>BULL REGIME</b></span> &bull; Nifty ${sig.nifty} &gt; 200-DMA ${sig.nifty_200} &bull; Slot: <b class="num">₹${Math.round((cap * 0.98) / sig.top_n).toLocaleString('en-IN')}</b>/stock`
-    : `<span class="neg"><b>BEAR REGIME</b></span> &bull; Park in ${sig.gold_bull ? 'GOLDBEES' : 'LIQUIDBEES'}`;
-
-  const slot = (cap * 0.98) / sig.top_n; let tot = 0;
-  document.getElementById('sig-eq-tbody').innerHTML = sig.picks.map(p => {
-    const qty = Math.floor(slot / p.price), val = qty * p.price; tot += val;
-    return `<tr><td class="num">#${p.rank}</td><td class="left"><b>${p.ticker}</b></td><td class="num">${p.score}</td><td class="num pos">+${p.ret6m}%</td><td class="num pos">+${p.ret12m}%</td><td class="num">₹${p.price.toLocaleString('en-IN')}</td><td class="num"><b>${qty}</b></td><td class="num">₹${Math.round(val).toLocaleString('en-IN')}</td></tr>`;
-  }).join('') + `<tr style="font-weight:700"><td colspan="7" class="left">Total Deployed (${sig.picks.length} stocks) &bull; Cash Buffer: ₹${Math.round(cap - tot).toLocaleString('en-IN')}</td><td class="num">₹${Math.round(tot).toLocaleString('en-IN')}</td></tr>`;
-  document.getElementById('sig-eq-buffer').innerHTML = `<b>Hold Buffer (Ranks ${sig.top_n + 1}–${sig.exit_rank} — Do Not Sell if Held):</b> ${sig.buffer.map(b => `${b.ticker} (#${b.rank})`).join(', ')}`;
-
-  const o = DATA.live.options;
-  document.getElementById('sig-opt-date').textContent = `Signal Date: ${o.as_of} | Nifty ${o.nifty} | BankNifty ${o.banknifty} | VIX ${o.vix} | RSI(3): ${o.rsi3}`;
-  document.getElementById('sig-opt-cards').innerHTML = `
-    <div class="step-box" style="border-left-color:#2563eb">
-      <h4>Grid Winner #1: Nifty 10-DTE Bull Put Spread (Audited +27.9% CAGR | 89.3% Win)</h4>
-      <p><b>Status:</b> <span class="${o.grid_bp10.active ? 'pos' : ''}"><b>${o.grid_bp10.status}</b></span><br/>
-      <b>Rule:</b> Enter 22Δ/8Δ Bull Put Spread ONLY when EMA10 (${o.ema10}) &gt; EMA50 (${o.ema50}) AND India VIX &ge; 15. TP 75% / SL 2x credit.</p>
-    </div>
-    <div class="step-box" style="border-left-color:#0284c7">
-      <h4>Grid Winner #2: BankNifty 22-DTE Bull Put Spread (Audited +28.6% CAGR | 0% OOS Decay)</h4>
-      <p><b>Status:</b> <span class="${o.grid_bn22.active ? 'pos' : ''}"><b>${o.grid_bn22.status}</b></span><br/>
-      <b>Rule:</b> Enter 22Δ/8Δ Bull Put Spread when BankNifty breaks above 10-day High. Hold to 3 DTE.</p>
-    </div>
-    <div class="step-box" style="border-left-color:#0891b2">
-      <h4>Opt 1: Monthly Deep-ITM 0.70Δ Trend Rider (Best Standalone Option Buy — +12.6% CAGR)</h4>
-      <p><b>Signal:</b> <span class="accent"><b>${o.opt1.action}</b></span> &bull; Contract: Nifty ${o.opt1.strike} ${o.opt1.type}E (${o.opt1.dte} DTE, Est. ₹${o.opt1.est_prem})</p>
-    </div>
-    <div class="step-box" style="border-left-color:#059669">
-      <h4>Opt 3B: Pullback Bull Put Credit Spread (+12.9% in 2021–26)</h4>
-      <p><b>Status:</b> <span class="${o.opt3b.active ? 'pos' : ''}"><b>${o.opt3b.status}</b></span></p>
-    </div>`;
-}
-
-/* ==================== TAB 5: VIX & STRESS ==================== */
-function drawVixChart() {
-  const canvas = document.getElementById('vixChart'), rect = canvas.getBoundingClientRect();
-  if (!rect.width) return;
-  const tc = themeColors(), dpr = window.devicePixelRatio || 1;
-  canvas.width = rect.width * dpr; canvas.height = rect.height * dpr;
-  const ctx = canvas.getContext('2d'); ctx.scale(dpr, dpr);
-  const W = rect.width, H = rect.height, pad = { l: 44, r: 16, t: 14, b: 24 }, pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
-  const pts = DATA.vix_history, vals = pts.map(p => p.vix);
-  const yMin = Math.min(8, Math.min(...vals) - 1), yMax = Math.max(24, Math.max(...vals) + 2), ySpan = yMax - yMin;
-  const toX = i => pad.l + (i / (pts.length - 1)) * pw, toY = v => pad.t + ph * (1 - (v - yMin) / ySpan);
-  ctx.clearRect(0, 0, W, H);
-  ctx.fillStyle = tc.greenFill; ctx.fillRect(pad.l, toY(15), pw, toY(yMin) - toY(15));
-  ctx.fillStyle = tc.redFill; ctx.fillRect(pad.l, pad.t, pw, toY(22) - pad.t);
-  [10, 15, 18, 22, 26].filter(v => v >= yMin && v <= yMax).forEach(v => {
-    const y = toY(v); ctx.strokeStyle = tc.grid; ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
-    ctx.fillStyle = tc.axis; ctx.font = '10.5px ui-monospace, monospace'; ctx.fillText(v, 8, y + 4);
-  });
-  ctx.strokeStyle = tc.vixLine; ctx.lineWidth = 2.1; ctx.beginPath();
-  pts.forEach((p, i) => i === 0 ? ctx.moveTo(toX(i), toY(p.vix)) : ctx.lineTo(toX(i), toY(p.vix))); ctx.stroke();
-  [0, Math.floor(pts.length / 2), pts.length - 1].forEach(i => { ctx.fillStyle = tc.axis; ctx.fillText(pts[i].d, toX(i) - 24, H - 6); });
-}
-
-function renderStressTable() {
-  document.getElementById('stress-tbody').innerHTML = DATA.stress_tests.map(s => `
-    <tr><td class="left"><b>${s.name}</b></td><td class="num pos">${s.s05}%</td><td class="num pos">${s.s15}%</td><td class="num pos"><b>${s.s30}%</b></td><td class="num neg">${s.dd30}%</td></tr>`).join('');
-}
-
-function renderPledgeCalc() {
-  const cap = parseFloat(document.getElementById('pl-cap').value) || 200000;
-  const base = parseFloat(document.getElementById('pl-base').value) || 21.2;
-  const opt = parseFloat(document.getElementById('pl-opt').value) || 12;
-  const pledgeMargin = cap * 0.70, combined = base + opt * 0.70, yr5 = cap * Math.pow(1 + combined / 100, 5);
-  document.getElementById('pl-metrics').innerHTML = `
-    <div class="m-box"><div class="ml">Free F&amp;O Margin (70%)</div><div class="mv accent">₹${Math.round(pledgeMargin).toLocaleString('en-IN')}</div></div>
-    <div class="m-box"><div class="ml">Stacked Est. CAGR</div><div class="mv pos">${combined.toFixed(1)}%</div></div>
-    <div class="m-box"><div class="ml">5-Year Value</div><div class="mv">₹${(yr5 / 1e5).toFixed(2)}L</div></div>`;
-}
-
-function copyCode(id) { navigator.clipboard.writeText(document.getElementById(id).textContent); alert('Copied execution code!'); }
-
-window.addEventListener('resize', () => { drawMainChart(); renderPayoff(); renderEdgeSim(); drawVixChart(); });
+window.addEventListener('resize', drawGrowthChart);
 bootstrap();
 </script>
 </body>

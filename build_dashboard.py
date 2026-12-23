@@ -14,7 +14,7 @@ from multi_asset_backtest import (
     backtest_nifty_options, backtest_intraday_orb
 )
 
-OUT_HTML = "/Users/eliz.kotadia/.gemini/antigravity/scratch/indian_algo_backtest/dashboard.html"
+OUT_HTML = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dashboard.html")
 
 
 def compute_live_signals_260(c, v, equities, score_mode="sharpe", top_n=8, exit_rank=18):
