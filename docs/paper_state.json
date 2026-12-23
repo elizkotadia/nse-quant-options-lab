@@ -1,5 +1,5 @@
 {
-  "last_updated_ist": "2026-12-23 14:08 IST",
+  "last_updated_ist": "2026-12-23 19:46 IST",
   "last_market_date": "2026-12-23",
   "portfolios": {
     "plan_a": {
@@ -698,6 +698,50 @@
           "nifty_pct": 0.0
         }
       ]
+    },
+    "plan_c_opt": {
+      "id": "plan_c_opt",
+      "name": "Plan C: Nifty 10-DTE Bull Put Spread (Options)",
+      "start_date": "2026-12-23",
+      "nifty_start": 25384.8,
+      "initial_capital": 200000.0,
+      "cash": 200000.0,
+      "realized_pnl": 0.0,
+      "total_charges": 0.0,
+      "total_trades": 0,
+      "win_trades": 0,
+      "last_rebal_month": null,
+      "last_rebal_date": null,
+      "days_since_rebal": 999,
+      "in_crash_shield": false,
+      "holdings": {
+        "LIQUIDBEES (Idle Collateral)": {
+          "qty": 200,
+          "avg_price": 1000.0,
+          "last_price": 1000.0,
+          "buy_date": "2026-12-23",
+          "sleeve": "5.5% Liquid Yield",
+          "rank": 0,
+          "market_value": 200000.0,
+          "unrealized_pnl": 0.0,
+          "unrealized_pct": 0.0
+        }
+      },
+      "journal": [],
+      "equity_history": [
+        {
+          "date": "2026-12-23",
+          "equity": 200000.0,
+          "cash": 200000.0,
+          "invested": 0.0,
+          "unrealized_pnl": 0.0,
+          "realized_pnl": 0.0,
+          "total_charges": 0.0,
+          "return_pct": 0.0,
+          "nifty_pct": 0.26
+        }
+      ],
+      "status_note": "WAITING IN LIQUIDBEES (5.5% yield) \u2014 Need EMA10 (25681) > EMA50 (24978) & VIX >= 15 (currently VIX 13.11)"
     }
   }
 }

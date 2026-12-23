@@ -18,6 +18,7 @@ import numpy as np
 import pandas as pd
 from datetime import datetime, timezone, timedelta
 from alpha_research import load_250
+from options_lab import load_indices, skew_iv, bs_price_delta, nse_opt_leg_cost
 
 ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
 DOCS_DIR = os.path.join(ROOT_DIR, "docs")
@@ -377,8 +378,198 @@ def record_mtm_snapshot(pf: dict, sig: dict, dt_str: str):
         pf["equity_history"].append(snap)
 
 
+def step_options_paper_plan(pf: dict, df_idx: pd.DataFrame, dt_str: str, is_new_day: bool):
+    """
+    Plan C Automated Paper Trading: Audited Nifty 10-DTE Bull Put Credit Spread
+    - Entry: Nifty EMA10 > EMA50 AND India VIX >= 15.0 (22-Delta / 8-Delta PE Spread)
+    - Sizing: Exact integer Nifty lots (75 qty/lot), true spread max-loss margin
+    - Exit: DTE <= 1 OR +75% Max Credit TP OR -2.0x Credit SL
+    - Idle/Margin Cash: Earns 5.5% p.a. LiquidBees collateral yield
+    """
+    r = 0.065
+    row = df_idx.iloc[-1]
+    S = float(row["nifty"])
+    vix = float(row["vix"])
+    iv = max(0.08, vix / 100.0)
+    ema10 = float(df_idx["nifty"].ewm(span=10, adjust=False).mean().iloc[-1])
+    ema50 = float(df_idx["nifty"].ewm(span=50, adjust=False).mean().iloc[-1])
+    lot_qty = 75
+    step = 50
+    slip = 1.5
+
+    # Daily LiquidBees collateral yield on cash (5.5% p.a.)
+    if is_new_day and pf["cash"] > 0:
+        pf["cash"] += pf["cash"] * (0.055 / 252.0)
+
+    open_opt = pf.get("open_option")
+    mtm_pnl = 0.0
+
+    if open_opt is not None:
+        if is_new_day:
+            open_opt["dte"] = max(0, open_opt["dte"] - 1)
+        T = max(0.0, open_opt["dte"] / 252.0)
+        cur_val = sum(
+            bs_price_delta(S, leg["strike"], T, r, skew_iv(iv, S, leg["strike"], leg["type"]), leg["type"])[0] * leg["signed_qty"]
+            for leg in open_opt["legs"]
+        )
+        mtm_pnl = cur_val - open_opt["entry_val"]
+        open_opt["last_mtm"] = round(mtm_pnl, 0)
+
+        exit_reason = None
+        if open_opt["dte"] <= 1:
+            exit_reason = "Expiry Exit (DTE <= 1 — Avoid ITM Exercise STT)"
+        elif mtm_pnl >= open_opt["credit"] * 0.75:
+            exit_reason = "Take Profit Hit (+75% of Credit)"
+        elif mtm_pnl <= -open_opt["credit"] * 2.0:
+            exit_reason = "Stop-Loss Hit (-2.0x Credit)"
+
+        if exit_reason:
+            ec = sum(
+                nse_opt_leg_cost(
+                    bs_price_delta(S, leg["strike"], T, r, skew_iv(iv, S, leg["strike"], leg["type"]), leg["type"])[0],
+                    abs(leg["signed_qty"]), leg["signed_qty"] > 0, slip
+                )
+                for leg in open_opt["legs"]
+            )
+            net_pnl = mtm_pnl - open_opt["entry_cost"] - ec
+            hold_days = (pd.Timestamp(dt_str) - pd.Timestamp(open_opt["entry_date"])).days
+            pf["cash"] += net_pnl
+            pf["realized_pnl"] += net_pnl
+            pf["total_charges"] += ec
+            pf["total_trades"] += 1
+            if net_pnl > 0:
+                pf["win_trades"] += 1
+            pf["journal"].insert(0, {
+                "date": dt_str,
+                "plan": pf["id"],
+                "action": "CLOSE",
+                "ticker": open_opt["label"],
+                "sleeve": "Nifty Options (10-DTE)",
+                "qty": open_opt["lots"] * lot_qty,
+                "fill_price": round(abs(cur_val) / (open_opt["lots"] * lot_qty), 2),
+                "gross_value": round(abs(cur_val), 0),
+                "charges": round(ec, 2),
+                "realized_pnl": round(net_pnl, 0),
+                "hold_days": int(hold_days),
+                "tax_bucket": "F&O Business (30%)",
+                "reason": exit_reason,
+            })
+            pf["open_option"] = None
+            pf["holdings"] = {}
+            mtm_pnl = 0.0
+        else:
+            pf["holdings"] = {
+                open_opt["label"]: {
+                    "qty": open_opt["lots"] * lot_qty,
+                    "avg_price": round(open_opt["credit"] / (open_opt["lots"] * lot_qty), 2),
+                    "last_price": round(abs(cur_val) / (open_opt["lots"] * lot_qty), 2),
+                    "buy_date": open_opt["entry_date"],
+                    "sleeve": f"Bull Put ({open_opt['dte']} DTE left)",
+                    "rank": 0,
+                    "market_value": round(open_opt["margin_locked"] + mtm_pnl, 0),
+                    "unrealized_pnl": round(mtm_pnl, 0),
+                    "unrealized_pct": round((mtm_pnl / open_opt["margin_locked"]) * 100.0, 2),
+                }
+            }
+            pf["status_note"] = f"ACTIVE POSITION: {open_opt['label']} ({open_opt['lots']} lot, {open_opt['dte']} DTE left)"
+
+    if pf.get("open_option") is None:
+        if ema10 > ema50 and vix >= 15.0 and pf["cash"] >= 65_000:
+            T0 = 10.0 / 252.0
+            k1 = max(step, round((S * np.exp(-0.77 * iv * np.sqrt(T0))) / step) * step)
+            k2 = max(step, min(k1 - step * 2, round((S * np.exp(-1.45 * iv * np.sqrt(T0))) / step) * step))
+            true_margin = max(65_000.0, (k1 - k2) * lot_qty)
+            n_lots = int((pf["cash"] * 0.85) // true_margin)
+            if n_lots >= 1:
+                qty = n_lots * lot_qty
+                legs = [
+                    {"type": "P", "strike": int(k1), "signed_qty": -qty},
+                    {"type": "P", "strike": int(k2), "signed_qty": qty},
+                ]
+                ev = sum(bs_price_delta(S, l["strike"], T0, r, skew_iv(iv, S, l["strike"], "P"), "P")[0] * l["signed_qty"] for l in legs)
+                ec = sum(nse_opt_leg_cost(bs_price_delta(S, l["strike"], T0, r, skew_iv(iv, S, l["strike"], "P"), "P")[0], abs(l["signed_qty"]), l["signed_qty"] < 0, slip) for l in legs)
+                credit = -ev
+                if credit > 500:
+                    label = f"NIFTY {k1}PE/-{k2}PE"
+                    pf["total_charges"] += ec
+                    pf["open_option"] = {
+                        "label": label,
+                        "legs": legs,
+                        "lots": n_lots,
+                        "dte": 10,
+                        "entry_date": dt_str,
+                        "entry_val": ev,
+                        "entry_cost": ec,
+                        "credit": credit,
+                        "margin_locked": true_margin * n_lots,
+                        "last_mtm": 0.0,
+                    }
+                    pf["journal"].insert(0, {
+                        "date": dt_str,
+                        "plan": pf["id"],
+                        "action": "SELL",
+                        "ticker": label,
+                        "sleeve": "Nifty Options (10-DTE)",
+                        "qty": qty,
+                        "fill_price": round(credit / qty, 2),
+                        "gross_value": round(credit, 0),
+                        "charges": round(ec, 2),
+                        "realized_pnl": None,
+                        "hold_days": None,
+                        "tax_bucket": "F&O Business (30%)",
+                        "reason": f"Entry: EMA10 ({ema10:.0f}) > EMA50 ({ema50:.0f}) & VIX {vix:.1f} >= 15",
+                    })
+                    pf["holdings"] = {
+                        label: {
+                            "qty": qty,
+                            "avg_price": round(credit / qty, 2),
+                            "last_price": round(credit / qty, 2),
+                            "buy_date": dt_str,
+                            "sleeve": "Bull Put (10 DTE left)",
+                            "rank": 0,
+                            "market_value": round(true_margin * n_lots, 0),
+                            "unrealized_pnl": round(-ec, 0),
+                            "unrealized_pct": round((-ec / (true_margin * n_lots)) * 100.0, 2),
+                        }
+                    }
+                    pf["status_note"] = f"OPENED TODAY: {label} ({n_lots} lot, Credit Rs {credit:,.0f})"
+        else:
+            pf["holdings"] = {
+                "LIQUIDBEES (Idle Collateral)": {
+                    "qty": int(pf["cash"] // 1000),
+                    "avg_price": 1000.0,
+                    "last_price": 1000.0,
+                    "buy_date": pf["start_date"],
+                    "sleeve": "5.5% Liquid Yield",
+                    "rank": 0,
+                    "market_value": round(pf["cash"], 0),
+                    "unrealized_pnl": round(pf["cash"] - pf["initial_capital"] - pf["realized_pnl"], 0),
+                    "unrealized_pct": round(((pf["cash"] / pf["initial_capital"]) - 1.0) * 100.0, 2),
+                }
+            }
+            pf["status_note"] = f"WAITING IN LIQUIDBEES (5.5% yield) — Need EMA10 ({ema10:.0f}) > EMA50 ({ema50:.0f}) & VIX >= 15 (currently VIX {vix:.2f})"
+
+    eq = pf["cash"] + mtm_pnl
+    snap = {
+        "date": dt_str,
+        "equity": round(eq, 0),
+        "cash": round(pf["cash"], 0),
+        "invested": round(pf["open_option"]["margin_locked"], 0) if pf.get("open_option") else 0.0,
+        "unrealized_pnl": round(mtm_pnl, 0),
+        "realized_pnl": round(pf["realized_pnl"], 0),
+        "total_charges": round(pf["total_charges"], 0),
+        "return_pct": round((eq / pf["initial_capital"] - 1.0) * 100.0, 2),
+        "nifty_pct": round((S / pf["nifty_start"] - 1.0) * 100.0, 2),
+    }
+    if pf["equity_history"] and pf["equity_history"][-1]["date"] == dt_str:
+        pf["equity_history"][-1] = snap
+    else:
+        pf["equity_history"].append(snap)
+
+
 def main():
     c, o, v, equities = load_250()
+    df_idx = load_indices()
     dt = c.index[-1]
     dt_str = str(dt.date())
     ym = dt_str[:7]
@@ -395,8 +586,11 @@ def main():
                 "plan_a": new_portfolio("plan_a", "Plan A: Monthly Top-8 Dual Momentum", dt_str, sig["nifty"]),
                 "plan_b": new_portfolio("plan_b", "Plan B: Bi-Weekly Top-5 FIP + Breadth Shield", dt_str, sig["nifty"]),
                 "plan_s4": new_portfolio("plan_s4", "Plan S4: 65% Momentum + 20% Gold + 15% Cash", dt_str, sig["nifty"]),
+                "plan_c_opt": new_portfolio("plan_c_opt", "Plan C: Nifty 10-DTE Bull Put Spread (Options)", dt_str, sig["nifty"]),
             },
         }
+    if "plan_c_opt" not in state["portfolios"]:
+        state["portfolios"]["plan_c_opt"] = new_portfolio("plan_c_opt", "Plan C: Nifty 10-DTE Bull Put Spread (Options)", dt_str, sig["nifty"])
 
     is_new_day = (state.get("last_market_date") != dt_str)
 
@@ -437,6 +631,10 @@ def main():
         pfs4["last_rebal_month"] = ym
         pfs4["last_rebal_date"] = dt_str
     record_mtm_snapshot(pfs4, sig, dt_str)
+
+    # 4. Plan C Options (Nifty 10-DTE Bull Put Spread, EMA10>50 & VIX >= 15)
+    pfc = state["portfolios"]["plan_c_opt"]
+    step_options_paper_plan(pfc, df_idx, dt_str, is_new_day)
 
     ist = timezone(timedelta(hours=5, minutes=30))
     state["last_updated_ist"] = datetime.now(ist).strftime("%Y-%m-%d %H:%M IST")

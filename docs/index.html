@@ -205,9 +205,13 @@
     <div class="tick"><span>INDIA VIX</span><b id="tk-vix">—</b></div>
     <div class="tick"><span>UPDATED</span><b id="tk-time" style="color:var(--dim);font-weight:500">—</b></div>
   </div>
-  <div style="display:flex;gap:8px">
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+    <span id="live-status" style="font-size:0.75rem;color:var(--dim)"></span>
+    <label style="font-size:0.74rem;color:var(--dim);display:inline-flex;align-items:center;gap:4px;cursor:pointer">
+      <input type="checkbox" id="auto-refresh-toggle" /> Auto 60s
+    </label>
     <button class="btn" id="theme-btn" onclick="toggleTheme()">🌙 Dark Mode</button>
-    <button class="btn" id="refresh-btn" onclick="fetchLiveQuotes()">&#x21bb; Refresh Live Prices</button>
+    <button class="btn primary" id="refresh-btn" onclick="fetchLiveQuotes()">&#x21bb; Refresh Live Prices</button>
   </div>
 </div>
 
@@ -311,14 +315,16 @@
 
   <div class="card">
     <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px">
-      <div class="seg-tabs" style="margin-bottom:0">
+      <div class="seg-tabs" style="margin-bottom:0;flex-wrap:wrap">
         <button class="seg-btn active" id="pp-plan_a" onclick="setPaperPlan('plan_a')">Plan A: Top-8 Monthly</button>
         <button class="seg-btn" id="pp-plan_b" onclick="setPaperPlan('plan_b')">Plan B: Top-5 Bi-Weekly</button>
-        <button class="seg-btn" id="pp-plan_s4" onclick="setPaperPlan('plan_s4')">Plan S4: 65% Mom + 20% Gold + 15% Cash</button>
+        <button class="seg-btn" id="pp-plan_s4" onclick="setPaperPlan('plan_s4')">Plan S4: 65/20/15</button>
+        <button class="seg-btn" id="pp-plan_c_opt" onclick="setPaperPlan('plan_c_opt')">Plan C: Nifty Options</button>
       </div>
       <button class="btn" onclick="downloadJournalCSV()">&#x21E9; Export Journal CSV</button>
     </div>
 
+    <div id="paper-status-note" style="display:none;margin-bottom:12px" class="verdict-box wait"></div>
     <div class="plan-stats" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin-bottom:16px" id="paper-kpis"></div>
 
     <div style="font-weight:700;font-size:0.9rem;margin-bottom:8px">Open Paper Positions</div>
@@ -467,31 +473,191 @@ async function bootstrap() {
   renderDeepProof();
 }
 
-async function fetchLiveQuotes() {
-  const btn = document.getElementById('refresh-btn');
-  btn.textContent = 'Updating...'; btn.disabled = true;
-  const syms = ['^NSEI', '^NSEBANK', '^INDIAVIX'];
-  const urls = syms.map(s => `https://api.allorigins.win/raw?url=${encodeURIComponent('https://query1.finance.yahoo.com/v8/finance/chart/' + s + '?interval=1d&range=2d')}`);
+/* ===== MONEYCONTROL DIRECT CORS LIVE QUOTE ENGINE (PORTED FROM S4-PAPER-TRACKER) ===== */
+const MC_EQUITY_BASE = "https://priceapi.moneycontrol.com/pricefeed/nse/equitycash/";
+const MC_NIFTY_URL = "https://priceapi.moneycontrol.com/pricefeed/notapplicable/inidicesindia/in%3BNSX";
+const MC_BN_URL = "https://priceapi.moneycontrol.com/pricefeed/notapplicable/inidicesindia/in%3Bnbx";
+const MC_SUGGEST_BASE = "https://www.moneycontrol.com/mccode/common/autosuggestion_solr.php?classic=true&type=1&format=json&query=";
+const SC_CACHE_KEY = "nse_quant_mc_scid_cache_v1";
+
+function parseNum(v) { const n = Number(String(v ?? "").replace(/,/g, "").trim()); return Number.isFinite(n) ? n : NaN; }
+function loadScCache() { try { return JSON.parse(localStorage.getItem(SC_CACHE_KEY) || "{}"); } catch (_) { return {}; } }
+function saveScCache(c) { try { localStorage.setItem(SC_CACHE_KEY, JSON.stringify(c)); } catch (_) {} }
+
+async function fetchWithTimeout(url, ms = 10000) {
+  const ctrl = new AbortController();
+  const id = setTimeout(() => ctrl.abort(), ms);
+  try { return await fetch(url, { signal: ctrl.signal }); } finally { clearTimeout(id); }
+}
+
+async function lookupMcScId(sym, excludeId) {
   try {
-    const res = await Promise.allSettled(urls.map(u => fetch(u).then(r => r.json())));
-    let ok = 0;
-    res.forEach((r, i) => {
-      const px = r.status === 'fulfilled' ? r.value?.chart?.result?.[0]?.meta?.regularMarketPrice : null;
-      if (px) {
-        if (i === 0) { DATA.live.options.nifty = +px.toFixed(1); DATA.live.top8.nifty = +px.toFixed(1); }
-        if (i === 1) DATA.live.options.banknifty = +px.toFixed(1);
-        if (i === 2) DATA.live.options.vix = +px.toFixed(2);
-        ok++;
+    const r = await fetchWithTimeout(MC_SUGGEST_BASE + encodeURIComponent(sym), 10000);
+    const list = await r.json();
+    if (!Array.isArray(list)) return null;
+    const esc = sym.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const re = new RegExp("[,>]\\s*" + esc + "\\s*(?:,|</|$)", "i");
+    const m = list.find(item => {
+      if (!item || !item.sc_id) return false;
+      if (excludeId && String(item.sc_id) === String(excludeId)) return false;
+      const disp = String(item.pdt_dis_nm || "");
+      return disp.toUpperCase().includes(", " + sym + ",") || re.test(disp);
+    });
+    return m && m.sc_id ? String(m.sc_id) : null;
+  } catch (_) { return null; }
+}
+
+async function fetchMcEquityByScId(scId, reqSym) {
+  try {
+    const r = await fetchWithTimeout(MC_EQUITY_BASE + encodeURIComponent(scId), 10000);
+    const d = (await r.json())?.data;
+    if (!d) return { ok: false, reason: "no_data" };
+    const nseId = d.NSEID != null ? String(d.NSEID).trim() : "";
+    if (nseId && nseId.toUpperCase() !== reqSym) return { ok: false, reason: "mismatch" };
+    const price = parseNum(d.pricecurrent);
+    if (!Number.isFinite(price) || price <= 0) return { ok: false, reason: "bad_price" };
+    return { ok: true, price, lastupd: String(d.lastupd || ""), state: String(d.market_state || "").toUpperCase() };
+  } catch (_) { return { ok: false, reason: "err" }; }
+}
+
+async function fetchMcEquity(sym, scCache) {
+  const clean = String(sym || "").trim().toUpperCase().replace(/\.NS$/, "");
+  if (!clean || clean.includes(" ") || clean.includes("PE/")) return null;
+  const cached = Boolean(scCache[clean]);
+  let scId = cached ? scCache[clean] : await lookupMcScId(clean, null);
+  if (!scId) return null;
+  let res = await fetchMcEquityByScId(scId, clean);
+  if (res.ok) { if (!cached) { scCache[clean] = scId; saveScCache(scCache); } return res; }
+  if (res.reason === "mismatch" && cached) {
+    const fresh = await lookupMcScId(clean, scId);
+    if (fresh && fresh !== scId) {
+      res = await fetchMcEquityByScId(fresh, clean);
+      if (res.ok) { scCache[clean] = fresh; saveScCache(scCache); return res; }
+    }
+  }
+  return null;
+}
+
+async function fetchMcIndex(url) {
+  try {
+    const r = await fetchWithTimeout(url, 10000);
+    const d = (await r.json())?.data;
+    const price = parseNum(d?.pricecurrent);
+    return (Number.isFinite(price) && price > 0) ? { price, lastupd: String(d.lastupd || ""), state: String(d.market_state || "").toUpperCase() } : null;
+  } catch (_) { return null; }
+}
+
+let isRefreshing = false, autoTimer = null;
+
+async function fetchLiveQuotes() {
+  if (isRefreshing) return;
+  isRefreshing = true;
+  const btn = document.getElementById('refresh-btn');
+  const stEl = document.getElementById('live-status');
+  btn.textContent = 'Refreshing...'; btn.disabled = true;
+  stEl.textContent = 'Fetching Moneycontrol live NSE quotes...';
+  stEl.style.color = 'var(--dim)';
+
+  try {
+    // Also refresh latest JSON snapshots when hosted on GitHub Pages
+    if (location.protocol.startsWith('http')) {
+      try {
+        const [r1, r2] = await Promise.all([
+          fetch('data.json?t=' + Date.now(), { cache: 'no-store' }),
+          fetch('paper_state.json?t=' + Date.now(), { cache: 'no-store' }),
+        ]);
+        if (r1.ok) DATA = await r1.json();
+        if (r2.ok) PAPER = await r2.json();
+      } catch (_) {}
+    }
+
+    // Collect all unique equity tickers held across Plan A, Plan B, Plan S4
+    const heldSet = new Set();
+    if (PAPER?.portfolios) {
+      ['plan_a', 'plan_b', 'plan_s4'].forEach(pid => {
+        Object.keys(PAPER.portfolios[pid]?.holdings || {}).forEach(s => heldSet.add(s));
+      });
+    }
+    const syms = [...heldSet];
+    const scCache = loadScCache();
+
+    const [niftyQ, bnQ, ...eqQs] = await Promise.all([
+      fetchMcIndex(MC_NIFTY_URL),
+      fetchMcIndex(MC_BN_URL),
+      ...syms.map(s => fetchMcEquity(s, scCache)),
+    ]);
+
+    let updated = 0, marketOpen = false;
+    const liveMap = {};
+    if (niftyQ) {
+      DATA.live.options.nifty = +niftyQ.price.toFixed(1);
+      DATA.live.top8.nifty = +niftyQ.price.toFixed(1);
+      if (niftyQ.state === 'OPEN') marketOpen = true;
+      updated++;
+    }
+    if (bnQ) { DATA.live.options.banknifty = +bnQ.price.toFixed(1); updated++; }
+    syms.forEach((s, i) => {
+      if (eqQs[i]?.ok) {
+        liveMap[s] = eqQs[i].price;
+        if (eqQs[i].state === 'OPEN') marketOpen = true;
+        updated++;
       }
     });
-    if (ok) {
-      document.getElementById('data-mode').textContent = 'LIVE QUOTES';
-      document.getElementById('tk-time').textContent = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) + ' IST';
-      updateTicker(); renderToday();
-    } else alert('Live quote proxy unavailable — showing latest daily GitHub Actions snapshot.');
-  } catch (e) { alert('Offline — showing latest snapshot.'); }
-  btn.innerHTML = '&#x21bb; Refresh Live Prices'; btn.disabled = false;
+
+    // Apply live MTM prices to all open equity paper portfolios
+    if (PAPER?.portfolios && Object.keys(liveMap).length > 0) {
+      ['plan_a', 'plan_b', 'plan_s4'].forEach(pid => {
+        const pf = PAPER.portfolios[pid];
+        if (!pf) return;
+        let inv = 0, upnlTot = 0;
+        Object.entries(pf.holdings).forEach(([sym, h]) => {
+          const lp = liveMap[sym];
+          if (lp && Math.abs(lp - h.avg_price) / h.avg_price < 0.45) {
+            h.last_price = +lp.toFixed(2);
+            h.market_value = Math.round(h.qty * lp);
+            h.unrealized_pnl = Math.round(h.market_value - h.qty * h.avg_price);
+            h.unrealized_pct = +(((lp / h.avg_price) - 1) * 100).toFixed(2);
+          }
+          inv += (h.market_value || 0);
+          upnlTot += (h.unrealized_pnl || 0);
+        });
+        const snap = pf.equity_history[pf.equity_history.length - 1];
+        if (snap) {
+          snap.invested = Math.round(inv);
+          snap.equity = Math.round(pf.cash + inv);
+          snap.unrealized_pnl = Math.round(upnlTot);
+          snap.return_pct = +(((snap.equity / pf.initial_capital) - 1) * 100).toFixed(2);
+        }
+      });
+    }
+
+    if (updated > 0) {
+      const nowIst = new Date().toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' }) + ' IST';
+      document.getElementById('data-mode').textContent = marketOpen ? 'LIVE NSE' : 'LAST TRADED';
+      document.getElementById('tk-time').textContent = nowIst;
+      stEl.textContent = `${marketOpen ? 'Live' : 'Market closed — Last traded'} (${Object.keys(liveMap).length}/${syms.length} stocks via Moneycontrol @ ${nowIst})`;
+      stEl.style.color = marketOpen ? 'var(--green)' : 'var(--amber)';
+      updateTicker(); renderToday(); renderPaperTracker();
+    } else {
+      stEl.textContent = 'Live Moneycontrol feed unavailable — showing latest saved snapshot.';
+      stEl.style.color = 'var(--red)';
+    }
+  } catch (e) {
+    stEl.textContent = 'Live feed error — showing latest saved snapshot.';
+    stEl.style.color = 'var(--red)';
+  } finally {
+    isRefreshing = false;
+    btn.innerHTML = '&#x21bb; Refresh Live Prices'; btn.disabled = false;
+  }
 }
+
+document.getElementById('auto-refresh-toggle').addEventListener('change', (e) => {
+  if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
+  if (e.target.checked) {
+    fetchLiveQuotes();
+    autoTimer = setInterval(() => { if (!document.hidden && !isRefreshing) fetchLiveQuotes(); }, 60000);
+  }
+});
 
 function updateTicker() {
   const o = DATA.live.options;
@@ -689,7 +855,10 @@ function renderDeepProof() {
 
 function setPaperPlan(pid) {
   currentPaperPlan = pid;
-  ['plan_a', 'plan_b', 'plan_s4'].forEach(k => document.getElementById('pp-' + k).classList.toggle('active', k === pid));
+  ['plan_a', 'plan_b', 'plan_s4', 'plan_c_opt'].forEach(k => {
+    const el = document.getElementById('pp-' + k);
+    if (el) el.classList.toggle('active', k === pid);
+  });
   renderPaperTracker();
 }
 
@@ -699,6 +868,14 @@ function renderPaperTracker() {
   const snap = pf.equity_history[pf.equity_history.length - 1];
   const totalPnl = snap.equity - pf.initial_capital;
   document.getElementById('paper-updated').textContent = `Started ${pf.start_date} • Updated ${PAPER.last_updated_ist} (Auto-runs daily @ 4:00 PM IST)`;
+  const noteEl = document.getElementById('paper-status-note');
+  if (pf.status_note) {
+    noteEl.style.display = 'block';
+    noteEl.className = 'verdict-box' + (pf.status_note.includes('WAITING') ? ' wait' : '');
+    noteEl.innerHTML = `<b>Options Paper Status:</b> ${pf.status_note}`;
+  } else {
+    noteEl.style.display = 'none';
+  }
 
   document.getElementById('paper-kpis').innerHTML = `
     <div><div class="ps-lbl">Paper Portfolio Value</div><div class="ps-val">₹${snap.equity.toLocaleString('en-IN')}</div></div>
