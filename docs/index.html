@@ -316,10 +316,12 @@
   <div class="card">
     <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px">
       <div class="seg-tabs" style="margin-bottom:0;flex-wrap:wrap">
-        <button class="seg-btn active" id="pp-plan_a" onclick="setPaperPlan('plan_a')">Plan A: Top-8 Monthly</button>
-        <button class="seg-btn" id="pp-plan_b" onclick="setPaperPlan('plan_b')">Plan B: Top-5 Bi-Weekly</button>
+        <button class="seg-btn active" id="pp-plan_a" onclick="setPaperPlan('plan_a')">Plan A: Top-8</button>
+        <button class="seg-btn" id="pp-plan_b" onclick="setPaperPlan('plan_b')">Plan B: Top-5</button>
         <button class="seg-btn" id="pp-plan_s4" onclick="setPaperPlan('plan_s4')">Plan S4: 65/20/15</button>
-        <button class="seg-btn" id="pp-plan_c_opt" onclick="setPaperPlan('plan_c_opt')">Plan C: Nifty Options</button>
+        <button class="seg-btn" id="pp-plan_c_opt" onclick="setPaperPlan('plan_c_opt')">Plan C: Nifty Opt</button>
+        <button class="seg-btn" id="pp-plan_c_bn" onclick="setPaperPlan('plan_c_bn')">Plan C2: BankNifty Opt</button>
+        <button class="seg-btn" id="pp-plan_dual" onclick="setPaperPlan('plan_dual')">Plan D: Pledged Dual</button>
       </div>
       <button class="btn" onclick="downloadJournalCSV()">&#x21E9; Export Journal CSV</button>
     </div>
@@ -582,7 +584,7 @@ async function fetchLiveQuotes() {
     // Collect all unique equity tickers held across Plan A, Plan B, Plan S4
     const heldSet = new Set();
     if (PAPER?.portfolios) {
-      ['plan_a', 'plan_b', 'plan_s4'].forEach(pid => {
+      ['plan_a', 'plan_b', 'plan_s4', 'plan_dual'].forEach(pid => {
         Object.keys(PAPER.portfolios[pid]?.holdings || {}).forEach(s => heldSet.add(s));
       });
     }
@@ -614,7 +616,7 @@ async function fetchLiveQuotes() {
 
     // Apply live MTM prices to all open equity paper portfolios
     if (PAPER?.portfolios && Object.keys(liveMap).length > 0) {
-      ['plan_a', 'plan_b', 'plan_s4'].forEach(pid => {
+      ['plan_a', 'plan_b', 'plan_s4', 'plan_dual'].forEach(pid => {
         const pf = PAPER.portfolios[pid];
         if (!pf) return;
         let inv = 0, upnlTot = 0;
@@ -863,7 +865,7 @@ function renderDeepProof() {
 
 function setPaperPlan(pid) {
   currentPaperPlan = pid;
-  ['plan_a', 'plan_b', 'plan_s4', 'plan_c_opt'].forEach(k => {
+  ['plan_a', 'plan_b', 'plan_s4', 'plan_c_opt', 'plan_c_bn', 'plan_dual'].forEach(k => {
     const el = document.getElementById('pp-' + k);
     if (el) el.classList.toggle('active', k === pid);
   });
