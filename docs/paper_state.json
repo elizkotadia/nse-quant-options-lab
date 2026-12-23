@@ -1,5 +1,5 @@
 {
-  "last_updated_ist": "2026-12-23 21:02 IST",
+  "last_updated_ist": "2026-12-23 22:05 IST",
   "last_market_date": "2026-12-23",
   "portfolios": {
     "plan_a": {
@@ -1259,32 +1259,62 @@
         {
           "date": "2026-12-09",
           "plan": "plan_c_opt",
-          "action": "CLOSE",
-          "ticker": "NIFTY 25250PE/-24750PE",
-          "sleeve": "Nifty Options (10-DTE)",
+          "action": "BUY (Exit Short)",
+          "ticker": "NIFTY 15-Dec-2026 25250 PE",
+          "sleeve": "Leg 1 of 2 (2 lots)",
           "qty": 150,
-          "fill_price": 14.46,
-          "gross_value": 2169.0,
-          "charges": 498.64,
-          "realized_pnl": 6153.0,
+          "fill_price": 16.16,
+          "gross_value": 2424.0,
+          "charges": 249.68,
+          "realized_pnl": 11890.0,
           "hold_days": 8,
           "tax_bucket": "F&O Business (30%)",
-          "reason": "Take Profit Hit (+75% of Credit)"
+          "reason": "Exit Step 1 (Buy Back Short Put First): Take Profit Hit (+75% of Credit)"
+        },
+        {
+          "date": "2026-12-09",
+          "plan": "plan_c_opt",
+          "action": "SELL (Exit Hedge)",
+          "ticker": "NIFTY 15-Dec-2026 24750 PE",
+          "sleeve": "Leg 2 of 2 (2 lots)",
+          "qty": 150,
+          "fill_price": 1.7,
+          "gross_value": 255.0,
+          "charges": 248.96,
+          "realized_pnl": -5737.0,
+          "hold_days": 8,
+          "tax_bucket": "F&O Business (30%)",
+          "reason": "Exit Step 2 (Close Hedge): Take Profit Hit (+75% of Credit) | Net Spread P&L: +Rs 6,153"
         },
         {
           "date": "2026-12-01",
           "plan": "plan_c_opt",
-          "action": "SELL",
-          "ticker": "NIFTY 25250PE/-24750PE",
-          "sleeve": "Nifty Options (10-DTE)",
+          "action": "BUY (Hedge Leg)",
+          "ticker": "NIFTY 15-Dec-2026 24750 PE",
+          "sleeve": "Leg 1 of 2 (2 lots)",
           "qty": 150,
-          "fill_price": 62.28,
-          "gross_value": 9342.0,
-          "charges": 520.62,
+          "fill_price": 36.61,
+          "gross_value": 5491.0,
+          "charges": 251.04,
           "realized_pnl": null,
           "hold_days": null,
           "tax_bucket": "F&O Business (30%)",
-          "reason": "Entry: EMA10 (25630) > EMA50 (24345) & VIX 15.8 >= 15"
+          "reason": "Entry Step 1 (Buy Protective Put First for Margin Benefit): Caps max loss at 500 pts"
+        },
+        {
+          "date": "2026-12-01",
+          "plan": "plan_c_opt",
+          "action": "SELL (Main Leg)",
+          "ticker": "NIFTY 15-Dec-2026 25250 PE",
+          "sleeve": "Leg 2 of 2 (2 lots)",
+          "qty": 150,
+          "fill_price": 98.89,
+          "gross_value": 14833.0,
+          "charges": 269.58,
+          "realized_pnl": null,
+          "hold_days": null,
+          "tax_bucket": "F&O Business (30%)",
+          "reason": "Entry Step 2 (Sell Put for Income): Net Spread Credit Rs 62.3/unit (Rs 9,342 total) | VIX 15.8 >= 15"
         }
       ],
       "equity_history": [

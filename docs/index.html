@@ -907,7 +907,7 @@ function renderPaperTracker() {
   document.getElementById('paper-journal-tbody').innerHTML = pf.journal.length ? pf.journal.map(j => `
     <tr>
       <td class="left num">${j.date}</td>
-      <td class="left"><span class="tag ${j.action === 'BUY' ? 'tag-green' : 'tag-amber'}" style="margin:0">${j.action}</span></td>
+      <td class="left"><span class="tag ${j.action.startsWith('BUY') ? 'tag-green' : 'tag-amber'}" style="margin:0">${j.action}</span></td>
       <td class="left"><b>${j.ticker}</b></td>
       <td class="left">${j.sleeve}</td>
       <td class="num">${j.qty}</td>
