@@ -1,0 +1,35 @@
+name: Daily NSE & Options Live Data Refresh
+
+on:
+  schedule:
+    # Runs Monday-Friday at 4:00 PM IST (10:30 AM UTC) after NSE close
+    - cron: '30 10 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-dashboard-data:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: pip install --no-cache-dir pandas numpy yfinance matplotlib
+
+      - name: Fetch live NSE, Smallcaps, Commodities & India VIX data and rebuild docs/data.json
+        run: python update_github_pages.py
+
+      - name: Commit updated live signals & backtest data
+        run: |
+          git config user.name "Quant Bot (GitHub Actions)"
+          git config user.email "actions@github.com"
+          git add docs/data.json docs/data.js
+          git diff --quiet && git diff --staged --quiet || (git commit -m "chore: refresh live NSE & India VIX signals ($(date +'%Y-%m-%d'))" && git push)
