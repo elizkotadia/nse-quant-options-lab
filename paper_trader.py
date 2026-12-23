@@ -176,10 +176,9 @@ def exec_sell(pf: dict, ticker: str, qty_sell: int, close_px: float, dt_str: str
     })
 
 
-def compute_rankings(c, v, equities, dt):
-    """Compute rankings for Plan A (Sharpe), Plan B (FIP+52W), and Plan S4 (Top-200 Turnover + 252d Return M0)."""
-    cu = c[equities]
-    vu = v[equities]
+def compute_rankings(c, h, l, v, equities, dt):
+    """Compute rankings for Plan A (Sharpe), Plan B/D (Pure-OHLCV Quiet-Accumulation 63d), and Plan S4 (Top-200 Turnover + 252d Return M0)."""
+    cu, hu, lu, vu = c[equities], h[equities], l[equities], v[equities]
     adv126 = (cu * vu).rolling(126, min_periods=60).mean().loc[dt]
     adv20 = (cu * vu).rolling(20, min_periods=10).mean().loc[dt]
     valid_days = cu.loc[:dt].notna().sum()
@@ -188,33 +187,40 @@ def compute_rankings(c, v, equities, dt):
 
     dma200 = cu.rolling(200, min_periods=180).mean().loc[dt]
     dma50 = cu.rolling(50, min_periods=45).mean().loc[dt]
-    hi252 = cu.rolling(252, min_periods=200).max().loc[dt]
+    hi252 = hu.rolling(252, min_periods=180).max().loc[dt]
     ret6m = cu.pct_change(126, fill_method=None).loc[dt]
     ret12m = cu.pct_change(252, fill_method=None).loc[dt]
     vol6m = (dr.rolling(126, min_periods=100).std() * np.sqrt(252)).loc[dt]
     vol12m = (dr.rolling(252, min_periods=200).std() * np.sqrt(252)).loc[dt]
     min1d20 = dr.rolling(20).min().loc[dt]
-    pos6m = (dr > 0).rolling(126, min_periods=100).mean().loc[dt]
 
-    # Plan A (Sharpe Dual Momentum) & Plan B (FIP + 52W)
+    # Plan A (Sharpe Dual Momentum)
     sharpe_s = 0.5 * (ret6m / vol6m.replace(0, np.nan)) + 0.5 * (ret12m / vol12m.replace(0, np.nan))
-    fip_s = sharpe_s * (0.5 + pos6m) * (cu.loc[dt] / hi252.replace(0, np.nan))
+
+    # Pure-OHLCV Quiet-Accumulation 63d (VW-CLV * Up/Dn Vol Ratio * 52W-High Proximity)
+    rng = (hu - lu).replace(0, np.nan)
+    clv = ((cu - lu) - (hu - cu)) / rng
+    dvol = cu * vu
+    vw_clv = ((clv * dvol).rolling(63, min_periods=45).sum() / dvol.rolling(63, min_periods=45).sum().replace(0, np.nan)).loc[dt]
+    up_vol = dr.clip(lower=0).rolling(63, min_periods=45).std().loc[dt]
+    dn_vol = (-dr.clip(upper=0)).rolling(63, min_periods=45).std().replace(0, np.nan).loc[dt]
+    asym = (up_vol / dn_vol).clip(0, 4)
+    qa63_s = vw_clv * asym * (cu.loc[dt] / hi252.replace(0, np.nan))
 
     elig_a, elig_b = [], []
     for t in equities:
         cv = cu.loc[dt, t]
         if (
-            pd.notna(cv) and pd.notna(dma200[t]) and pd.notna(dma50[t])
-            and cv > dma200[t] and cv > dma50[t]
-            and pd.notna(ret6m[t]) and ret6m[t] > 0
+            pd.notna(cv) and pd.notna(dma200[t])
+            and cv > dma200[t]
             and (pd.isna(min1d20[t]) or min1d20[t] > -0.15)
             and (pd.isna(adv20[t]) or adv20[t] > 5e7)
         ):
             sym = t.replace(".NS", "")
-            if pd.notna(sharpe_s[t]):
+            if pd.notna(dma50[t]) and cv > dma50[t] and pd.notna(ret6m[t]) and ret6m[t] > 0 and pd.notna(sharpe_s[t]):
                 elig_a.append((sym, float(sharpe_s[t])))
-            if pd.notna(fip_s[t]):
-                elig_b.append((sym, float(fip_s[t])))
+            if pd.notna(qa63_s[t]):
+                elig_b.append((sym, float(qa63_s[t])))
     elig_a.sort(key=lambda x: x[1], reverse=True)
     elig_b.sort(key=lambda x: x[1], reverse=True)
 
@@ -722,10 +728,10 @@ def step_pledged_dual_engine(pf: dict, sig: dict, df_idx_upto: pd.DataFrame, dt_
         pf["equity_history"].append(snap)
 
 
-def step_single_day(state: dict, c, v, equities, df_idx, dt: pd.Timestamp):
+def step_single_day(state: dict, c, h, l, v, equities, df_idx, dt: pd.Timestamp):
     dt_str = str(dt.date())
     ym = dt_str[:7]
-    sig = compute_rankings(c, v, equities, dt)
+    sig = compute_rankings(c, h, l, v, equities, dt)
     df_idx_upto = df_idx.loc[:dt]
     is_new_day = (state.get("last_market_date") != dt_str)
 
@@ -788,6 +794,8 @@ def main():
     args = ap.parse_args()
 
     c, o, v, equities = load_250()
+    h = pd.read_pickle(os.path.join(ROOT_DIR, "data", "high_250.pkl")).ffill(limit=5)
+    l = pd.read_pickle(os.path.join(ROOT_DIR, "data", "low_250.pkl")).ffill(limit=5)
     df_idx = load_indices()
 
     if args.replay_from:
@@ -800,16 +808,16 @@ def main():
             "last_market_date": None,
             "portfolios": {
                 "plan_a": new_portfolio("plan_a", "Plan A: Monthly Top-8 Dual Momentum", first_str, nifty_0),
-                "plan_b": new_portfolio("plan_b", "Plan B: Bi-Weekly Top-5 FIP + Breadth Shield", first_str, nifty_0),
+                "plan_b": new_portfolio("plan_b", "Plan B: Pure-OHLCV Quiet-Accumulation (Top 5, 2W)", first_str, nifty_0),
                 "plan_s4": new_portfolio("plan_s4", "Plan S4: 65% Momentum + 20% Gold + 15% Cash", first_str, nifty_0),
                 "plan_c_opt": new_portfolio("plan_c_opt", "Plan C: Nifty 10-DTE Bull Put Spread (Options)", first_str, nifty_0),
                 "plan_c_bn": new_portfolio("plan_c_bn", "Plan C2: BankNifty 22-DTE Bull Put Spread (Options)", first_str, nifty_0),
-                "plan_dual": new_portfolio("plan_dual", "Plan D: Pledged Dual Engine (Equity + Nifty Options)", first_str, nifty_0),
+                "plan_dual": new_portfolio("plan_dual", "Plan D: Quiet-Accum + SEBI 50:50 Triple Stack (39.7%)", first_str, nifty_0),
             },
         }
         print(f"Replaying {len(replay_dates)} trading days from {first_str} to {replay_dates[-1].date()}...")
         for dt in replay_dates:
-            step_single_day(state, c, v, equities, df_idx, dt)
+            step_single_day(state, c, h, l, v, equities, df_idx, dt)
     else:
         dt = c.index[-1]
         dt_str = str(dt.date())
@@ -823,7 +831,7 @@ def main():
                 "last_market_date": None,
                 "portfolios": {
                     "plan_a": new_portfolio("plan_a", "Plan A: Monthly Top-8 Dual Momentum", dt_str, nifty_now),
-                    "plan_b": new_portfolio("plan_b", "Plan B: Bi-Weekly Top-5 FIP + Breadth Shield", dt_str, nifty_now),
+                    "plan_b": new_portfolio("plan_b", "Plan B: Pure-OHLCV Quiet-Accumulation (Top 5, 2W)", dt_str, nifty_now),
                     "plan_s4": new_portfolio("plan_s4", "Plan S4: 65% Momentum + 20% Gold + 15% Cash", dt_str, nifty_now),
                     "plan_c_opt": new_portfolio("plan_c_opt", "Plan C: Nifty 10-DTE Bull Put Spread (Options)", dt_str, nifty_now),
                 },
@@ -833,8 +841,8 @@ def main():
         if "plan_c_bn" not in state["portfolios"]:
             state["portfolios"]["plan_c_bn"] = new_portfolio("plan_c_bn", "Plan C2: BankNifty 22-DTE Bull Put Spread (Options)", dt_str, nifty_now)
         if "plan_dual" not in state["portfolios"]:
-            state["portfolios"]["plan_dual"] = new_portfolio("plan_dual", "Plan D: Pledged Dual Engine (Equity + Nifty Options)", dt_str, nifty_now)
-        step_single_day(state, c, v, equities, df_idx, dt)
+            state["portfolios"]["plan_dual"] = new_portfolio("plan_dual", "Plan D: Quiet-Accum + SEBI 50:50 Triple Stack (39.7%)", dt_str, nifty_now)
+        step_single_day(state, c, h, l, v, equities, df_idx, dt)
 
     ist = timezone(timedelta(hours=5, minutes=30))
     state["last_updated_ist"] = datetime.now(ist).strftime("%Y-%m-%d %H:%M IST")
