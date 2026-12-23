@@ -303,9 +303,48 @@
     <div id="today-content"></div>
   </div>
 
-  <!-- 3. HOW TO EXECUTE ON UPSTOX & ZERODHA -->
+  <!-- 3. LIVE PAPER-TRADING TRACKER & TRADE JOURNAL -->
   <div class="section-title">
-    <span>3. How to Execute on Your Brokers (Upstox &amp; Zerodha)</span>
+    <span>3. Live Paper-Trading Tracker &amp; Trade Journal (₹2,00,000 Automated)</span>
+    <span class="section-sub" id="paper-updated">Auto-updated daily at 4:00 PM IST via GitHub Actions</span>
+  </div>
+
+  <div class="card">
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px">
+      <div class="seg-tabs" style="margin-bottom:0">
+        <button class="seg-btn active" id="pp-plan_a" onclick="setPaperPlan('plan_a')">Plan A: Top-8 Monthly</button>
+        <button class="seg-btn" id="pp-plan_b" onclick="setPaperPlan('plan_b')">Plan B: Top-5 Bi-Weekly</button>
+        <button class="seg-btn" id="pp-plan_s4" onclick="setPaperPlan('plan_s4')">Plan S4: 65% Mom + 20% Gold + 15% Cash</button>
+      </div>
+      <button class="btn" onclick="downloadJournalCSV()">&#x21E9; Export Journal CSV</button>
+    </div>
+
+    <div class="plan-stats" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin-bottom:16px" id="paper-kpis"></div>
+
+    <div style="font-weight:700;font-size:0.9rem;margin-bottom:8px">Open Paper Positions</div>
+    <div class="table-wrap" style="margin-bottom:18px">
+      <table>
+        <thead>
+          <tr><th class="left">Stock</th><th class="left">Sleeve</th><th>Rank</th><th>Qty</th><th>Avg Buy</th><th>Last Price</th><th>Value (₹)</th><th>Live P&amp;L</th></tr>
+        </thead>
+        <tbody id="paper-pos-tbody"></tbody>
+      </table>
+    </div>
+
+    <div style="font-weight:700;font-size:0.9rem;margin-bottom:8px">Trade Journal (Every Paper Buy &amp; Sell — Incl. Apr 2026 Indian STT, Stamp, DP &amp; 15 bps Slippage)</div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th class="left">Date</th><th class="left">Action</th><th class="left">Stock</th><th class="left">Sleeve</th><th>Qty</th><th>Fill Price</th><th>Charges (₹)</th><th>Realized P&amp;L</th><th class="left">Tax</th><th class="left">Reason</th></tr>
+        </thead>
+        <tbody id="paper-journal-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 4. HOW TO EXECUTE ON UPSTOX & ZERODHA -->
+  <div class="section-title">
+    <span>4. How to Execute on Your Brokers (Upstox &amp; Zerodha)</span>
     <span class="section-sub">Zero monthly API fees — keep 100% of your returns</span>
   </div>
 
@@ -339,9 +378,9 @@
     </div>
   </div>
 
-  <!-- 4. CLEAN GROWTH CHART -->
+  <!-- 5. CLEAN GROWTH CHART -->
   <div class="section-title">
-    <span>4. Proof: How ₹2,00,000 Grew (2016–2026, After Taxes &amp; Charges)</span>
+    <span>5. Proof: How ₹2,00,000 Grew (2016–2026, After Taxes &amp; Charges)</span>
     <span class="section-sub">Hover anywhere on the chart to compare exact values</span>
   </div>
   <div class="card">
@@ -354,9 +393,9 @@
     <canvas id="growthChart"></canvas>
   </div>
 
-  <!-- 5. EXPANDABLE DEEP PROOF (OPTIONAL) -->
+  <!-- 6. EXPANDABLE DEEP PROOF (OPTIONAL) -->
   <div class="section-title">
-    <span>5. Full Research Proof &amp; Independent Audit (Optional Deep Dive)</span>
+    <span>6. Full Research Proof &amp; Independent Audit (Optional Deep Dive)</span>
     <span class="section-sub">Click any section to inspect the underlying data</span>
   </div>
 
@@ -388,9 +427,12 @@
 <div id="tooltip"></div>
 
 <script src="data.js"></script>
+<script src="paper_state.js"></script>
 <script>
 let DATA = window.__PRELOADED_DATA__ || null;
+let PAPER = window.__PAPER_STATE__ || null;
 let currentPlan = 'top8';
+let currentPaperPlan = 'plan_a';
 let chartMeta = null;
 
 function applyTheme(t) {
@@ -409,13 +451,18 @@ function toggleTheme() { applyTheme((document.documentElement.getAttribute('data
 async function bootstrap() {
   if (location.protocol.startsWith('http')) {
     try {
-      const r = await fetch('data.json?t=' + Date.now(), { cache: 'no-store' });
-      if (r.ok) { DATA = await r.json(); document.getElementById('data-mode').textContent = 'GITHUB PAGES LIVE'; }
+      const [r1, r2] = await Promise.all([
+        fetch('data.json?t=' + Date.now(), { cache: 'no-store' }),
+        fetch('paper_state.json?t=' + Date.now(), { cache: 'no-store' }),
+      ]);
+      if (r1.ok) { DATA = await r1.json(); document.getElementById('data-mode').textContent = 'GITHUB PAGES LIVE'; }
+      if (r2.ok) { PAPER = await r2.json(); }
     } catch (e) {}
   }
   if (!DATA) return;
   updateTicker();
   renderToday();
+  renderPaperTracker();
   drawGrowthChart();
   renderDeepProof();
 }
@@ -638,6 +685,63 @@ function renderDeepProof() {
         <tbody>${g.family_stats.map(f => `<tr><td class="left"><b>${f.struct}</b></td><td class="num">${f.count.toLocaleString('en-IN')}</td><td class="num ${f.med_cagr > 0 ? 'pos' : 'neg'}">${f.med_cagr}%</td><td class="num">${f.max_cagr}%</td><td class="num"><b>${f.pct_beat_nifty}%</b></td></tr>`).join('')}</tbody>
       </table></div>`;
   }
+}
+
+function setPaperPlan(pid) {
+  currentPaperPlan = pid;
+  ['plan_a', 'plan_b', 'plan_s4'].forEach(k => document.getElementById('pp-' + k).classList.toggle('active', k === pid));
+  renderPaperTracker();
+}
+
+function renderPaperTracker() {
+  if (!PAPER || !PAPER.portfolios || !PAPER.portfolios[currentPaperPlan]) return;
+  const pf = PAPER.portfolios[currentPaperPlan];
+  const snap = pf.equity_history[pf.equity_history.length - 1];
+  const totalPnl = snap.equity - pf.initial_capital;
+  document.getElementById('paper-updated').textContent = `Started ${pf.start_date} • Updated ${PAPER.last_updated_ist} (Auto-runs daily @ 4:00 PM IST)`;
+
+  document.getElementById('paper-kpis').innerHTML = `
+    <div><div class="ps-lbl">Paper Portfolio Value</div><div class="ps-val">₹${snap.equity.toLocaleString('en-IN')}</div></div>
+    <div><div class="ps-lbl">Total P&amp;L (vs ₹2L)</div><div class="ps-val ${totalPnl >= 0 ? 'pos' : 'neg'}">${totalPnl >= 0 ? '+' : ''}₹${Math.round(totalPnl).toLocaleString('en-IN')} (${snap.return_pct >= 0 ? '+' : ''}${snap.return_pct}%)</div></div>
+    <div><div class="ps-lbl">Cash Balance</div><div class="ps-val">₹${snap.cash.toLocaleString('en-IN')}</div></div>
+    <div><div class="ps-lbl">Charges Paid (STT/DP)</div><div class="ps-val">₹${snap.total_charges.toLocaleString('en-IN')}</div></div>`;
+
+  const entries = Object.entries(pf.holdings).sort((a, b) => (b[1].market_value || 0) - (a[1].market_value || 0));
+  document.getElementById('paper-pos-tbody').innerHTML = entries.length ? entries.map(([t, h]) => `
+    <tr>
+      <td class="left"><b>${t}</b></td>
+      <td class="left">${h.sleeve}</td>
+      <td class="num">${h.rank ? '#' + h.rank : '—'}</td>
+      <td class="num">${h.qty}</td>
+      <td class="num">₹${h.avg_price.toLocaleString('en-IN')}</td>
+      <td class="num">₹${(h.last_price || h.avg_price).toLocaleString('en-IN')}</td>
+      <td class="num"><b>₹${Math.round(h.market_value || 0).toLocaleString('en-IN')}</b></td>
+      <td class="num ${(h.unrealized_pnl || 0) >= 0 ? 'pos' : 'neg'}">${(h.unrealized_pnl || 0) >= 0 ? '+' : ''}₹${Math.round(h.unrealized_pnl || 0).toLocaleString('en-IN')} (${(h.unrealized_pct || 0) >= 0 ? '+' : ''}${h.unrealized_pct || 0}%)</td>
+    </tr>`).join('') : '<tr><td colspan="8" class="left" style="color:var(--dim)">No open positions (100% cash).</td></tr>';
+
+  document.getElementById('paper-journal-tbody').innerHTML = pf.journal.length ? pf.journal.map(j => `
+    <tr>
+      <td class="left num">${j.date}</td>
+      <td class="left"><span class="tag ${j.action === 'BUY' ? 'tag-green' : 'tag-amber'}" style="margin:0">${j.action}</span></td>
+      <td class="left"><b>${j.ticker}</b></td>
+      <td class="left">${j.sleeve}</td>
+      <td class="num">${j.qty}</td>
+      <td class="num">₹${j.fill_price.toLocaleString('en-IN')}</td>
+      <td class="num">₹${j.charges.toFixed(2)}</td>
+      <td class="num ${j.realized_pnl > 0 ? 'pos' : (j.realized_pnl < 0 ? 'neg' : '')}">${j.realized_pnl !== null ? ((j.realized_pnl >= 0 ? '+' : '') + '₹' + j.realized_pnl.toLocaleString('en-IN')) : '—'}</td>
+      <td class="left" style="font-size:0.78rem">${j.tax_bucket}</td>
+      <td class="left" style="font-size:0.78rem;color:var(--dim)">${j.reason}</td>
+    </tr>`).join('') : '<tr><td colspan="10" class="left" style="color:var(--dim)">No trades logged yet.</td></tr>';
+}
+
+function downloadJournalCSV() {
+  if (!PAPER || !PAPER.portfolios[currentPaperPlan]) return;
+  const pf = PAPER.portfolios[currentPaperPlan];
+  const cols = ['date', 'plan', 'action', 'ticker', 'sleeve', 'qty', 'fill_price', 'gross_value', 'charges', 'realized_pnl', 'hold_days', 'tax_bucket', 'reason'];
+  const lines = [cols.join(',')].concat(pf.journal.map(r => cols.map(c => `"${r[c] ?? ''}"`).join(',')));
+  const blob = new Blob([lines.join('\n')], { type: 'text/csv' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = `trade_journal_${currentPaperPlan}.csv`; a.click();
 }
 
 window.addEventListener('resize', drawGrowthChart);

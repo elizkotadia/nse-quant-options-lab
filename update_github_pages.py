@@ -19,6 +19,7 @@ if __name__ == "__main__":
         "fetch_multi_asset.py",
         "fetch_indices_vix.py",
         "build_gh_pages.py",
+        "paper_trader.py",
     ]:
         run(s)
     print("\nAll live NSE/VIX datasets and GitHub Pages artifacts updated successfully!")

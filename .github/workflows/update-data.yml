@@ -31,5 +31,5 @@ jobs:
         run: |
           git config user.name "Quant Bot (GitHub Actions)"
           git config user.email "actions@github.com"
-          git add docs/data.json docs/data.js
-          git diff --quiet && git diff --staged --quiet || (git commit -m "chore: refresh live NSE & India VIX signals ($(date +'%Y-%m-%d'))" && git push)
+          git add docs/data.json docs/data.js docs/paper_state.json docs/paper_state.js
+          git diff --quiet && git diff --staged --quiet || (git commit -m "chore: refresh live NSE signals & paper-trading journal ($(date +'%Y-%m-%d'))" && git push)
