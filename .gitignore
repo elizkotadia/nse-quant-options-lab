@@ -1,7 +1,12 @@
 .venv/
 __pycache__/
 *.pyc
+.env
 data/*.pkl
+data/*.parquet
+data/intraday_1m/
+data/fo_daily_cache/
+data/stk_opt_cache/
 output/*.png
 dashboard.html
 .DS_Store
