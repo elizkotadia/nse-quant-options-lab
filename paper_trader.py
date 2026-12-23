@@ -14,6 +14,7 @@ Persists state to docs/paper_state.json and docs/paper_state.js for live GitHub 
 """
 import os
 import json
+import argparse
 import numpy as np
 import pandas as pd
 from datetime import datetime, timezone, timedelta
@@ -378,7 +379,7 @@ def record_mtm_snapshot(pf: dict, sig: dict, dt_str: str):
         pf["equity_history"].append(snap)
 
 
-def step_options_paper_plan(pf: dict, df_idx: pd.DataFrame, dt_str: str, is_new_day: bool):
+def step_options_paper_plan(pf: dict, df_idx_upto: pd.DataFrame, dt_str: str, is_new_day: bool):
     """
     Plan C Automated Paper Trading: Audited Nifty 10-DTE Bull Put Credit Spread
     - Entry: Nifty EMA10 > EMA50 AND India VIX >= 15.0 (22-Delta / 8-Delta PE Spread)
@@ -387,12 +388,12 @@ def step_options_paper_plan(pf: dict, df_idx: pd.DataFrame, dt_str: str, is_new_
     - Idle/Margin Cash: Earns 5.5% p.a. LiquidBees collateral yield
     """
     r = 0.065
-    row = df_idx.iloc[-1]
+    row = df_idx_upto.iloc[-1]
     S = float(row["nifty"])
     vix = float(row["vix"])
     iv = max(0.08, vix / 100.0)
-    ema10 = float(df_idx["nifty"].ewm(span=10, adjust=False).mean().iloc[-1])
-    ema50 = float(df_idx["nifty"].ewm(span=50, adjust=False).mean().iloc[-1])
+    ema10 = float(df_idx_upto["nifty"].ewm(span=10, adjust=False).mean().iloc[-1])
+    ema50 = float(df_idx_upto["nifty"].ewm(span=50, adjust=False).mean().iloc[-1])
     lot_qty = 75
     step = 50
     slip = 1.5
@@ -567,31 +568,11 @@ def step_options_paper_plan(pf: dict, df_idx: pd.DataFrame, dt_str: str, is_new_
         pf["equity_history"].append(snap)
 
 
-def main():
-    c, o, v, equities = load_250()
-    df_idx = load_indices()
-    dt = c.index[-1]
+def step_single_day(state: dict, c, v, equities, df_idx, dt: pd.Timestamp):
     dt_str = str(dt.date())
     ym = dt_str[:7]
     sig = compute_rankings(c, v, equities, dt)
-
-    if os.path.exists(STATE_JSON):
-        with open(STATE_JSON) as f:
-            state = json.load(f)
-    else:
-        state = {
-            "last_updated_ist": None,
-            "last_market_date": None,
-            "portfolios": {
-                "plan_a": new_portfolio("plan_a", "Plan A: Monthly Top-8 Dual Momentum", dt_str, sig["nifty"]),
-                "plan_b": new_portfolio("plan_b", "Plan B: Bi-Weekly Top-5 FIP + Breadth Shield", dt_str, sig["nifty"]),
-                "plan_s4": new_portfolio("plan_s4", "Plan S4: 65% Momentum + 20% Gold + 15% Cash", dt_str, sig["nifty"]),
-                "plan_c_opt": new_portfolio("plan_c_opt", "Plan C: Nifty 10-DTE Bull Put Spread (Options)", dt_str, sig["nifty"]),
-            },
-        }
-    if "plan_c_opt" not in state["portfolios"]:
-        state["portfolios"]["plan_c_opt"] = new_portfolio("plan_c_opt", "Plan C: Nifty 10-DTE Bull Put Spread (Options)", dt_str, sig["nifty"])
-
+    df_idx_upto = df_idx.loc[:dt]
     is_new_day = (state.get("last_market_date") != dt_str)
 
     # 1. Plan A (Monthly on 1st trading day of month, or initial launch)
@@ -604,7 +585,7 @@ def main():
 
     # 2. Plan B (Bi-Weekly every 10 trading days + Daily Breadth Crash Shield)
     pfb = state["portfolios"]["plan_b"]
-    if is_new_day:
+    if is_new_day and pfb["last_rebal_date"] is not None:
         pfb["days_since_rebal"] += 1
     if not pfb["in_crash_shield"] and sig["breadth50"] < 22.0 and sig["nifty"] < sig["nifty_e50"]:
         pfb["in_crash_shield"] = True
@@ -634,11 +615,61 @@ def main():
 
     # 4. Plan C Options (Nifty 10-DTE Bull Put Spread, EMA10>50 & VIX >= 15)
     pfc = state["portfolios"]["plan_c_opt"]
-    step_options_paper_plan(pfc, df_idx, dt_str, is_new_day)
+    step_options_paper_plan(pfc, df_idx_upto, dt_str, is_new_day)
+
+    state["last_market_date"] = dt_str
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--replay-from", default=None, help="Reset state and replay daily from YYYY-MM-DD (e.g. 2026-12-01)")
+    args = ap.parse_args()
+
+    c, o, v, equities = load_250()
+    df_idx = load_indices()
+
+    if args.replay_from:
+        replay_dates = c.index[c.index >= pd.Timestamp(args.replay_from)]
+        first_dt = replay_dates[0]
+        first_str = str(first_dt.date())
+        nifty_0 = float(c["^NSEI"].loc[first_dt])
+        state = {
+            "last_updated_ist": None,
+            "last_market_date": None,
+            "portfolios": {
+                "plan_a": new_portfolio("plan_a", "Plan A: Monthly Top-8 Dual Momentum", first_str, nifty_0),
+                "plan_b": new_portfolio("plan_b", "Plan B: Bi-Weekly Top-5 FIP + Breadth Shield", first_str, nifty_0),
+                "plan_s4": new_portfolio("plan_s4", "Plan S4: 65% Momentum + 20% Gold + 15% Cash", first_str, nifty_0),
+                "plan_c_opt": new_portfolio("plan_c_opt", "Plan C: Nifty 10-DTE Bull Put Spread (Options)", first_str, nifty_0),
+            },
+        }
+        print(f"Replaying {len(replay_dates)} trading days from {first_str} to {replay_dates[-1].date()}...")
+        for dt in replay_dates:
+            step_single_day(state, c, v, equities, df_idx, dt)
+    else:
+        dt = c.index[-1]
+        dt_str = str(dt.date())
+        nifty_now = float(c["^NSEI"].loc[dt])
+        if os.path.exists(STATE_JSON):
+            with open(STATE_JSON) as f:
+                state = json.load(f)
+        else:
+            state = {
+                "last_updated_ist": None,
+                "last_market_date": None,
+                "portfolios": {
+                    "plan_a": new_portfolio("plan_a", "Plan A: Monthly Top-8 Dual Momentum", dt_str, nifty_now),
+                    "plan_b": new_portfolio("plan_b", "Plan B: Bi-Weekly Top-5 FIP + Breadth Shield", dt_str, nifty_now),
+                    "plan_s4": new_portfolio("plan_s4", "Plan S4: 65% Momentum + 20% Gold + 15% Cash", dt_str, nifty_now),
+                    "plan_c_opt": new_portfolio("plan_c_opt", "Plan C: Nifty 10-DTE Bull Put Spread (Options)", dt_str, nifty_now),
+                },
+            }
+        if "plan_c_opt" not in state["portfolios"]:
+            state["portfolios"]["plan_c_opt"] = new_portfolio("plan_c_opt", "Plan C: Nifty 10-DTE Bull Put Spread (Options)", dt_str, nifty_now)
+        step_single_day(state, c, v, equities, df_idx, dt)
 
     ist = timezone(timedelta(hours=5, minutes=30))
     state["last_updated_ist"] = datetime.now(ist).strftime("%Y-%m-%d %H:%M IST")
-    state["last_market_date"] = dt_str
 
     with open(STATE_JSON, "w", encoding="utf-8") as f:
         json.dump(state, f, indent=2)
@@ -649,7 +680,7 @@ def main():
 
     for k, pf in state["portfolios"].items():
         snap = pf["equity_history"][-1]
-        print(f"[{k.upper():<7}] Equity: Rs {snap['equity']:>9,.0f} | Cash: Rs {snap['cash']:>7,.0f} | Positions: {len(pf['holdings']):>2d} | Charges: Rs {snap['total_charges']:>5,.0f} | Journal Entries: {len(pf['journal'])}")
+        print(f"[{k.upper():<10}] Equity: Rs {snap['equity']:>9,.0f} ({snap['return_pct']:>+6.2f}% vs Nifty {snap['nifty_pct']:>+5.2f}%) | Cash: Rs {snap['cash']:>7,.0f} | Pos: {len(pf['holdings']):>2d} | Charges: Rs {snap['total_charges']:>5,.0f} | Journal: {len(pf['journal'])} trades")
 
 
 if __name__ == "__main__":

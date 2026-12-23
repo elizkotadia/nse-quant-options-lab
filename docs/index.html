@@ -325,7 +325,15 @@
     </div>
 
     <div id="paper-status-note" style="display:none;margin-bottom:12px" class="verdict-box wait"></div>
-    <div class="plan-stats" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin-bottom:16px" id="paper-kpis"></div>
+    <div class="plan-stats" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin-bottom:14px" id="paper-kpis"></div>
+
+    <div style="margin-bottom:16px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:0.82rem">
+        <b>Live Paper Equity Curve vs Nifty 50 (Since Dec 1, 2026)</b>
+        <span style="color:var(--dim)"><span style="color:#059669;font-weight:700">&#9644; Strategy %</span> &nbsp; <span style="color:#64748b;font-weight:700">- - Nifty 50 %</span></span>
+      </div>
+      <canvas id="paperChart" style="height:175px"></canvas>
+    </div>
 
     <div style="font-weight:700;font-size:0.9rem;margin-bottom:8px">Open Paper Positions</div>
     <div class="table-wrap" style="margin-bottom:18px">
@@ -445,7 +453,7 @@ function applyTheme(t) {
   document.documentElement.setAttribute('data-theme', t);
   localStorage.setItem('quant_theme', t);
   document.getElementById('theme-btn').textContent = t === 'light' ? '🌙 Dark Mode' : '☀️ Light Mode';
-  if (DATA) drawGrowthChart();
+  if (DATA) { drawGrowthChart(); drawPaperChart(); }
 }
 function toggleTheme() { applyTheme((document.documentElement.getAttribute('data-theme') || 'light') === 'light' ? 'dark' : 'light'); }
 (function() {
@@ -909,6 +917,53 @@ function renderPaperTracker() {
       <td class="left" style="font-size:0.78rem">${j.tax_bucket}</td>
       <td class="left" style="font-size:0.78rem;color:var(--dim)">${j.reason}</td>
     </tr>`).join('') : '<tr><td colspan="10" class="left" style="color:var(--dim)">No trades logged yet.</td></tr>';
+  drawPaperChart();
+}
+
+function drawPaperChart() {
+  const canvas = document.getElementById('paperChart');
+  if (!canvas || !PAPER?.portfolios?.[currentPaperPlan]) return;
+  const hist = PAPER.portfolios[currentPaperPlan].equity_history || [];
+  const rect = canvas.getBoundingClientRect();
+  if (!rect.width || hist.length < 2) return;
+  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = rect.width * dpr; canvas.height = rect.height * dpr;
+  const ctx = canvas.getContext('2d'); ctx.scale(dpr, dpr);
+  const W = rect.width, H = rect.height, pad = { l: 48, r: 16, t: 14, b: 24 }, pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+
+  const sVals = hist.map(h => h.return_pct);
+  const nVals = hist.map(h => h.nifty_pct);
+  let minY = Math.min(0, ...sVals, ...nVals) - 0.8;
+  let maxY = Math.max(1, ...sVals, ...nVals) + 0.8;
+  const span = (maxY - minY) || 1;
+  const toX = i => pad.l + (i / (hist.length - 1)) * pw;
+  const toY = v => pad.t + ph * (1 - (v - minY) / span);
+
+  ctx.clearRect(0, 0, W, H);
+  ctx.strokeStyle = dark ? 'rgba(148,163,184,0.15)' : 'rgba(15,23,42,0.08)';
+  ctx.fillStyle = dark ? '#94a3b8' : '#475569';
+  ctx.font = '10.5px ui-monospace, monospace';
+
+  [minY, 0, maxY].forEach(v => {
+    const y = toY(v);
+    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
+    ctx.fillText((v >= 0 ? '+' : '') + v.toFixed(1) + '%', 4, y + 4);
+  });
+  // Nifty dashed line
+  ctx.strokeStyle = '#64748b'; ctx.lineWidth = 1.6; ctx.setLineDash([4, 4]);
+  ctx.beginPath(); nVals.forEach((v, i) => i === 0 ? ctx.moveTo(toX(i), toY(v)) : ctx.lineTo(toX(i), toY(v))); ctx.stroke();
+  ctx.setLineDash([]);
+  // Strategy solid line
+  const endPos = sVals[sVals.length - 1] >= 0;
+  ctx.strokeStyle = endPos ? '#059669' : '#dc2626'; ctx.lineWidth = 2.4;
+  ctx.beginPath(); sVals.forEach((v, i) => i === 0 ? ctx.moveTo(toX(i), toY(v)) : ctx.lineTo(toX(i), toY(v))); ctx.stroke();
+
+  // X dates
+  [0, Math.floor(hist.length / 2), hist.length - 1].forEach(i => {
+    ctx.fillStyle = dark ? '#94a3b8' : '#475569';
+    ctx.fillText(hist[i].date.slice(5), toX(i) - 16, H - 6);
+  });
 }
 
 function downloadJournalCSV() {
@@ -921,7 +976,7 @@ function downloadJournalCSV() {
   a.download = `trade_journal_${currentPaperPlan}.csv`; a.click();
 }
 
-window.addEventListener('resize', drawGrowthChart);
+window.addEventListener('resize', () => { drawGrowthChart(); drawPaperChart(); });
 bootstrap();
 </script>
 </body>
