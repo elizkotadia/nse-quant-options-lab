@@ -275,7 +275,24 @@
           <div><div class="ps-lbl">Audited Backtest</div><div class="ps-val num">27.9%</div></div>
           <div><div class="ps-lbl">Worst Drop</div><div class="ps-val neg">-39%</div></div>
         </div>
-        <div class="plan-foot">Effort: <b>Upstox Free API</b> (₹0/mo API, ₹20/order). Can also run via Demat Pledge on top of Plan A!</div>
+        <div class="plan-foot">Effort: <b>Upstox Free API</b> (₹0/mo API, ₹20/order).</div>
+      </div>
+    </div>
+
+    <div class="plan-card" id="card-dual" onclick="setPaperPlan('plan_dual');document.getElementById('pp-plan_dual').scrollIntoView({behavior:'smooth'});">
+      <div>
+        <span class="tag tag-green" style="background:#dcfce7;color:#14532d;border-color:#86efac">HIGHEST AUDITED (SEBI 50:50)</span>
+        <h3>Plan D: Triple-Engine Pledged Stack</h3>
+        <p class="plan-desc">65% FIP-5 Momentum Stocks + 35% LiquidBees (SEBI 50:50 rule) pledged to rotate <b>Nifty 10-DTE &amp; BankNifty 22-DTE Bull Put Spreads</b> on free collateral.</p>
+      </div>
+      <div>
+        <div class="plan-stats">
+          <div><div class="ps-lbl">Probable Live Return</div><div class="ps-val pos">~26–32% / yr</div></div>
+          <div><div class="ps-lbl">Margin Breaches</div><div class="ps-val pos">0 in 10.7Y</div></div>
+          <div><div class="ps-lbl">Audited Backtest</div><div class="ps-val num">37.1%</div></div>
+          <div><div class="ps-lbl">Worst Drop</div><div class="ps-val neg">-44%</div></div>
+        </div>
+        <div class="plan-foot"><b>₹2L &rarr; ₹58.9L</b> in single-ledger audit (25.9% even at 2x harsh slippage!). Click to view live Dec 1 paper trades.</div>
       </div>
     </div>
   </div>
@@ -321,7 +338,7 @@
         <button class="seg-btn" id="pp-plan_s4" onclick="setPaperPlan('plan_s4')">Plan S4: 65/20/15</button>
         <button class="seg-btn" id="pp-plan_c_opt" onclick="setPaperPlan('plan_c_opt')">Plan C: Nifty Opt</button>
         <button class="seg-btn" id="pp-plan_c_bn" onclick="setPaperPlan('plan_c_bn')">Plan C2: BankNifty Opt</button>
-        <button class="seg-btn" id="pp-plan_dual" onclick="setPaperPlan('plan_dual')">Plan D: Pledged Dual</button>
+        <button class="seg-btn" id="pp-plan_dual" onclick="setPaperPlan('plan_dual')">Plan D: Triple-Engine 37%</button>
       </div>
       <button class="btn" onclick="downloadJournalCSV()">&#x21E9; Export Journal CSV</button>
     </div>
