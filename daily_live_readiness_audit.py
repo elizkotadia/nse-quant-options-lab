@@ -242,18 +242,20 @@ def run_daily_audit(push_to_gh: bool = True) -> dict:
     else:
         add_check("otr", "SEBI OTR & Retry-Cap Guard", "PASS", f"0 rejections · {n_ret} retries · {len(ord_log)} orders inside ±40%/₹20 OTR-exempt band.")
 
-    # ── CHECK 11: Exchange Holiday Gate & Broker /positions Reconciliation ──
+    # ── CHECK 11: Exchange Holiday Gate, Event Guard & Broker /positions Reconciliation ──
     hol = dstate.get("holiday_check") or {}
+    evg = dstate.get("event_guard") or {}
+    ev_lbl = evg.get("mode", "NORMAL")
     recon = dstate.get("broker_reconcile") or (upstox.get_broker_positions() if upstox else {})
     if not hol.get("checked") and upstox:
         is_h, h_rsn, h_src = upstox.check_exchange_holiday(today)
         hol = {"checked": True, "is_holiday": is_h, "reason": h_rsn, "source": h_src}
     if recon.get("available") and hhmm >= "15:25" and int(recon.get("open_count", 0)) > 0:
-        add_check("holiday_recon", "Holiday Gate & Broker Recon", "FAIL", f"Live broker reports {recon['open_count']} open position(s) after 15:25 IST!")
+        add_check("holiday_recon", "Holiday, Event & Broker Recon", "FAIL", f"Live broker reports {recon['open_count']} open position(s) after 15:25 IST!")
     elif hol.get("checked"):
-        add_check("holiday_recon", "Holiday Gate & Broker Recon", "PASS", f"Holiday gate: {hol.get('reason')} ({hol.get('source')}) · Recon: {recon.get('note', 'OK')}")
+        add_check("holiday_recon", "Holiday, Event & Broker Recon", "PASS", f"Holiday: {hol.get('reason')} · EventGuard: {ev_lbl} · Recon: {recon.get('note', 'OK')}")
     else:
-        add_check("holiday_recon", "Holiday Gate & Broker Recon", "WARN", "Holiday calendar check not recorded in today's state.")
+        add_check("holiday_recon", "Holiday, Event & Broker Recon", "WARN", "Holiday calendar check not recorded in today's state.")
 
     # ── CHECK 12: Static IPv6, X-Algo-Name & Token Expiry Health ──
     infra_warns = []

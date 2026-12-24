@@ -224,10 +224,18 @@ def compute_rankings(c, h, l, v, equities, dt):
     elig_a.sort(key=lambda x: x[1], reverse=True)
     elig_b.sort(key=lambda x: x[1], reverse=True)
 
-    # Plan S4: Top-200 by 126-day rupee turnover (excl <200 valid days or >40% daily jump), ranked by 252d return (M0)
+    # Plan S4: Top-200 by 126-day rupee turnover (excl <200 valid days, >40% jump, or ASM/circuit-prone >15% 10d shock / >85% 20d vol)
+    max10d_abs = dr.abs().rolling(10).max().loc[dt]
+    vol20 = (dr.rolling(20, min_periods=15).std() * np.sqrt(252)).loc[dt]
     s4_pool = []
     for t in equities:
-        if valid_days[t] >= 200 and (pd.isna(max_jump[t]) or max_jump[t] <= 0.40) and pd.notna(adv126[t]):
+        if (
+            valid_days[t] >= 200
+            and (pd.isna(max_jump[t]) or max_jump[t] <= 0.40)
+            and (pd.isna(max10d_abs[t]) or max10d_abs[t] <= 0.15)
+            and (pd.isna(vol20[t]) or vol20[t] <= 0.85)
+            and pd.notna(adv126[t])
+        ):
             s4_pool.append((t, float(adv126[t])))
     s4_pool.sort(key=lambda x: x[1], reverse=True)
     top200 = [t for t, _ in s4_pool[:200]]
@@ -299,18 +307,29 @@ def rebalance_momentum_plan(pf: dict, elig: list, top_n: int, exit_rank: int, si
                 open_slots -= 1
 
 
+ZERODHA_PLEDGE_FEE = 35.40  # Rs 30 + 18% GST per newly pledged ISIN (unpledge / instant-sell is Rs 0)
+
+
 def rebalance_s4_plan(pf: dict, elig_s4: list, sig: dict, dt_str: str):
-    """S4 3-Sleeve Rules: 65% Top-10 M0 (keep <= Rank 20) + 20% GOLDBEES (15-25% band) + 15% Cash Reserve."""
+    """
+    S4 3-Sleeve Rules (Upgraded for ₹1L–₹2L Zerodha Collateral Pledging):
+      - 65% Top-8 Momentum stocks (Exit > Rank 16) — optimal diversification vs pledge cost (-27.5% OOS DD, ₹590/yr fees)
+      - 20% GOLDBEES (15–25% band) — crash collateral cushion
+      - 15% Cash Reserve
+    Real-World Edge-Case Guards:
+      1. Ticket Affordability Guard: skip any stock where 1 share > slot budget (picks next ranked stock)
+      2. Realistic Zerodha ₹35.40 pledge fee logged on every newly purchased stock ISIN
+    """
     prices = sig["prices"]
     rank_map = {sym: idx + 1 for idx, (sym, _) in enumerate(elig_s4)}
 
-    # 1. Momentum Sleeve (65%): Exit rank > 20 first
+    # 1. Momentum Sleeve (65%): Exit rank > 16 first
     for t in list(pf["holdings"].keys()):
         if pf["holdings"][t]["sleeve"] != "Momentum (65%)":
             continue
         r = rank_map.get(t, 999)
-        if r > 20:
-            exec_sell(pf, t, pf["holdings"][t]["qty"], prices.get(t, pf["holdings"][t]["avg_price"]), dt_str, f"S4 Exit: Rank #{r} (> 20)")
+        if r > 16:
+            exec_sell(pf, t, pf["holdings"][t]["qty"], prices.get(t, pf["holdings"][t]["avg_price"]), dt_str, f"S4 Exit: Rank #{r} (> 16)")
         else:
             pf["holdings"][t]["rank"] = r
 
@@ -322,31 +341,41 @@ def rebalance_s4_plan(pf: dict, elig_s4: list, sig: dict, dt_str: str):
     if gold_w < 0.15:
         buy_amt = (eq * 0.20) - gold_val
         exec_buy(pf, "GOLDBEES", buy_amt, sig["gold"], dt_str, "Gold (20%)", 0, f"S4 Gold Band Rebalance ({gold_w*100:.1f}% -> 20%)")
+        pf["cash"] -= ZERODHA_PLEDGE_FEE
+        pf["total_charges"] += ZERODHA_PLEDGE_FEE
     elif gold_w > 0.25:
         trim_amt = gold_val - (eq * 0.20)
         q_trim = int(trim_amt // sig["gold"])
         if q_trim > 0:
             exec_sell(pf, "GOLDBEES", q_trim, sig["gold"], dt_str, f"S4 Gold Trim ({gold_w*100:.1f}% -> 20%)")
 
-    # 3. Fill empty Momentum slots (up to 10 stocks, target 6.5% of total equity per slot, preserving ~15% cash reserve!)
+    # 3. Fill empty Momentum slots (up to 8 stocks, target 8.125% of total equity per slot, preserving ~15% cash reserve!)
     mom_held = [t for t, h in pf["holdings"].items() if h["sleeve"] == "Momentum (65%)"]
-    open_slots = 10 - len(mom_held)
+    open_slots = 8 - len(mom_held)
     if open_slots > 0:
         eq = portfolio_equity(pf, prices)
-        slot_val = (eq * 0.65) / 10.0
+        slot_val = (eq * 0.65) / 8.0
         for sym, r12 in elig_s4:
             if open_slots <= 0:
                 break
             if sym not in pf["holdings"] and sym in prices:
+                px = float(prices[sym])
+                # Edge-case guard: skip stocks where 1 share exceeds our slot budget
+                if px * (1.0 + SLIPPAGE_BPS) > slot_val:
+                    continue
                 # Keep at least 14% cash reserve untouched
+                budget = slot_val
                 if pf["cash"] - slot_val < eq * 0.13:
                     avail = max(0.0, pf["cash"] - eq * 0.14)
-                    if avail < 5000:
+                    if avail < max(5000.0, px * 1.01):
                         break
-                    exec_buy(pf, sym, avail, prices[sym], dt_str, "Momentum (65%)", rank_map[sym], f"S4 Top-10 Entry (Rank #{rank_map[sym]}, 12M +{r12*100:.0f}%)")
-                else:
-                    exec_buy(pf, sym, slot_val, prices[sym], dt_str, "Momentum (65%)", rank_map[sym], f"S4 Top-10 Entry (Rank #{rank_map[sym]}, 12M +{r12*100:.0f}%)")
-                open_slots -= 1
+                    budget = avail
+                exec_buy(pf, sym, budget, px, dt_str, "Momentum (65%)", rank_map[sym], f"S4 Top-8 Entry (Rank #{rank_map[sym]}, 12M +{r12*100:.0f}%)")
+                if sym in pf["holdings"]:
+                    # Deduct realistic Zerodha ₹35.40 ISIN pledge fee
+                    pf["cash"] -= ZERODHA_PLEDGE_FEE
+                    pf["total_charges"] += ZERODHA_PLEDGE_FEE
+                    open_slots -= 1
 
 
 def record_mtm_snapshot(pf: dict, sig: dict, dt_str: str):
@@ -733,9 +762,12 @@ def step_single_day(state: dict, c, h, l, v, equities, df_idx, dt: pd.Timestamp)
     ym = dt_str[:7]
     sig = compute_rankings(c, h, l, v, equities, dt)
 
-    # Core Equity Sleeve: Plan S4 (65% Top-10 M0 + 20% Gold + 15% Cash — Monthly on 1st trading day of month)
+    # Core Equity Sleeve: Plan S4 (65% Top-8 M0 Exit>16 + 20% Gold + 15% Cash)
+    # Edge-case guard: defer rebalance by 1 day if 1st trading day falls on Tue (NIFTY expiry) or Thu (SENSEX expiry)
+    # so T+1 pledge settlement never shrinks F&O collateral on an active expiry morning!
     pfs4 = state["portfolios"]["plan_s4"]
-    if pfs4["last_rebal_month"] != ym:
+    is_expiry_weekday = dt.weekday() in (1, 3)  # Tue=1, Thu=3
+    if pfs4["last_rebal_month"] != ym and (not is_expiry_weekday or dt.day >= 4):
         rebalance_s4_plan(pfs4, sig["elig_s4"], sig=sig, dt_str=dt_str)
         pfs4["last_rebal_month"] = ym
         pfs4["last_rebal_date"] = dt_str

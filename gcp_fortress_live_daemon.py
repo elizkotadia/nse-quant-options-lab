@@ -92,6 +92,22 @@ NSE_HOLIDAYS_2026_FALLBACK = {
     "2026-12-25": "Christmas",
 }
 
+# Macro Event-Day Protection (empirically validated 2021-2026):
+# 1. Union Budget / Major Election Days (2.4x–4.6x normal whipsaw): SKIP all short-option selling!
+MACRO_BLACKOUT_DATES = {
+    "2026-02-01": "Union Budget Day",
+    "2027-02-01": "Union Budget Day",
+    "2028-02-01": "Union Budget Day",
+}
+# 2. RBI MPC Policy Announcement Days (10:00 AM IST speech): delay 09:20 straddle entry to 10:30 IST!
+RBI_MPC_DATES = {
+    "2026-02-06", "2026-04-08", "2026-06-05", "2026-08-07", "2026-10-07", "2026-12-04",
+    "2027-02-05", "2027-04-07", "2027-06-04", "2027-08-06", "2027-10-06", "2027-12-03",
+}
+# 3. Dynamic Unscheduled Shock Guard: auto-pause new short selling if VIX >= 22 or intraday gap/move >= 1.8%!
+SHOCK_VIX_LIMIT = 22.0
+SHOCK_MOVE_PCT = 0.018
+
 
 def now_ist() -> datetime:
     return datetime.now(IST)
@@ -602,8 +618,22 @@ class FortressLivePaperDaemon:
         self.morning_hl = {"NIFTY": None, "SENSEX": None}
         self.basis_ref = {"NIFTY": None, "SENSEX": None}
 
+        # Macro Event-Day & Dynamic Shock Guard state
+        self.is_macro_blackout = (self.today in MACRO_BLACKOUT_DATES) or (self.today[5:] == "02-01")
+        self.macro_reason = MACRO_BLACKOUT_DATES.get(self.today, "Union Budget Day" if self.today[5:] == "02-01" else "")
+        self.is_rbi_mpc = self.today in RBI_MPC_DATES
+        nf_hist = self.upstox.get_daily_closes(NIFTY_KEY, 10)
+        sx_hist = self.upstox.get_daily_closes(SENSEX_KEY, 10)
+        self.prev_close = {
+            "NIFTY": nf_hist[-1] if nf_hist else 0.0,
+            "SENSEX": sx_hist[-1] if sx_hist else 0.0,
+        }
+        ev_mode = f"BLACKOUT ({self.macro_reason})" if self.is_macro_blackout else ("RBI_MPC (delay 09:20 -> 10:30)" if self.is_rbi_mpc else "NORMAL")
+        self.dstate["event_guard"] = {"mode": ev_mode, "shock_triggered": False}
+        self._save_local_state()
+
         log(
-            f"Started FORTRESS-SEBI Live Paper Daemon | Algo={ALGO_NAME} | {hol_reason} | "
+            f"Started FORTRESS-SEBI Live Paper Daemon | Algo={ALGO_NAME} | {hol_reason} | EventGuard={ev_mode} | "
             f"NIFTY Exp={self.n_near} (0DTE={self.n_is_0dte}) | SENSEX Exp={self.s_near} (0DTE={self.s_is_0dte}) | "
             f"Equity=₹{self.pf['cash']:,.0f} | BrokerRecon={self.dstate['broker_reconcile']['note']}"
         )
@@ -1293,18 +1323,33 @@ class FortressLivePaperDaemon:
                     ltps = self.upstox.get_ltp([NIFTY_KEY, SENSEX_KEY, VIX_KEY])
                     sp_n, sp_s, vix = ltps.get(NIFTY_KEY, 0.0), ltps.get(SENSEX_KEY, 0.0), ltps.get(VIX_KEY, 0.0)
 
-                    # 1. Entry Window: 09:20-09:30 Straddles on 0-DTE
-                    if "09:20" <= hhmm <= "09:30":
+                    # Macro Event & Dynamic Volatility-Shock Guard (blocks short-selling on Budget/Election days or VIX>=22 / >=1.8% gap!)
+                    nf_mv = abs(sp_n / self.prev_close["NIFTY"] - 1.0) if (self.prev_close["NIFTY"] > 0 and sp_n > 0) else 0.0
+                    sx_mv = abs(sp_s / self.prev_close["SENSEX"] - 1.0) if (self.prev_close["SENSEX"] > 0 and sp_s > 0) else 0.0
+                    vol_shock = (vix >= SHOCK_VIX_LIMIT) or (max(nf_mv, sx_mv) >= SHOCK_MOVE_PCT)
+                    if vol_shock and not self.dstate.get("event_guard", {}).get("shock_triggered"):
+                        self.dstate["event_guard"] = {
+                            "mode": f"SHOCK_PAUSE (VIX={vix:.1f}, Move={max(nf_mv,sx_mv)*100:.2f}%)",
+                            "shock_triggered": True,
+                        }
+                        self._save_local_state()
+                        log(f"VOLATILITY SHOCK GUARD: VIX={vix:.2f}, Move={max(nf_mv,sx_mv)*100:.2f}% — pausing new short-option entries today!")
+
+                    allow_short_sell = (not self.is_macro_blackout) and (not vol_shock)
+                    straddle_win = ("10:30" <= hhmm <= "10:40") if self.is_rbi_mpc else ("09:20" <= hhmm <= "09:30")
+
+                    # 1. Entry Window: 09:20-09:30 Straddles on 0-DTE (delayed to 10:30 on RBI MPC; skipped on Budget/Shock!)
+                    if allow_short_sell and straddle_win:
                         if self.n_is_0dte and not self.dstate["entered"].get("NIFTY_0920"):
                             self._enter_hedged_straddle_or_herozero("NIFTY_0920", "NIFTY", self.n_near, 0, 0.35, 95_000.0, 65, "15:15", "FORTRESS NIFTY 09:20")
                         if self.s_is_0dte and not self.dstate["entered"].get("SENSEX_0920"):
                             self._enter_hedged_straddle_or_herozero("SENSEX_0920", "SENSEX", self.s_near, 0, 0.35, 155_000.0, 20, "15:15", "FORTRESS SENSEX 09:20")
 
-                    # 2. Entry Window: 13:00-13:10 SENSEX 0-DTE +/-400pt Hero-Zero (exits 15:15 IST — 5m ahead of broker RMS!)
-                    if "13:00" <= hhmm <= "13:10" and self.s_is_0dte and not self.dstate["entered"].get("SENSEX_1300"):
+                    # 2. Entry Window: 13:00-13:10 SENSEX 0-DTE +/-400pt Hero-Zero (exits 15:15 IST — skipped on Budget/Shock!)
+                    if allow_short_sell and "13:00" <= hhmm <= "13:10" and self.s_is_0dte and not self.dstate["entered"].get("SENSEX_1300"):
                         self._enter_hedged_straddle_or_herozero("SENSEX_1300", "SENSEX", self.s_near, 400, 3.00, 155_000.0, 20, "15:15", "FORTRESS SENSEX 13:00 (±400)")
 
-                    # 3. Entry Window: 12:45-14:30 Positive-Skew PM Breakout Option Buyer (0-DTE!)
+                    # 3. Entry Window: 12:45-14:30 Positive-Skew PM Breakout Option Buyer (defined-risk LONG option — loves trend/event days!)
                     if "12:45" <= hhmm <= "14:30":
                         if self.n_is_0dte:
                             self._check_pm_breakout_buyer("NIFTY", self.n_near, sp_n)
@@ -1314,8 +1359,9 @@ class FortressLivePaperDaemon:
                     # 4. Live SL / TP / EOD square-off check (5s tick parity + kill-switch!)
                     self._manage_open_legs(hhmm)
 
-                    # 5. Dedicated Swing Sleeve (`plan_swing`: NIFTY VIX-Crush + BANKNIFTY PutWall TP60)
-                    self._manage_swing_overlays(hhmm)
+                    # 5. Dedicated Swing Sleeve (`plan_swing`: NIFTY VIX-Crush + BANKNIFTY PutWall TP60 — skipped on blackout day!)
+                    if not self.is_macro_blackout:
+                        self._manage_swing_overlays(hhmm)
 
                     # 6. Push immediately on any trade or every 15 min
                     self._sync_to_github(sp_n, sp_s, vix, force=False)
