@@ -1,5 +1,5 @@
 {
-  "last_updated_ist": "2026-12-24 14:32 IST",
+  "last_updated_ist": "2026-12-24 14:35 IST",
   "last_market_date": "2026-12-24",
   "portfolios": {
     "plan_a": {
@@ -3005,19 +3005,19 @@
       "win_trades": 0,
       "open_swing": null,
       "last_processed_date": null,
-      "status_note": "GCP LIVE STREAMING (14:32 IST \u00b7 NIFTY 25,276.2 \u00b7 SENSEX 82,217.9 \u00b7 VIX 13.20) \u2014 4 live hedged leg(s) open (MTM \u20b9+1,800) | 100% Real Bid/Ask + Upstox Brokerage API.",
+      "status_note": "GCP LIVE STREAMING (14:34 IST \u00b7 NIFTY 25,279.0 \u00b7 SENSEX 82,203.3 \u00b7 VIX 13.18) \u2014 4 live hedged leg(s) open (MTM \u20b9+1,856) | 100% Real Bid/Ask + Upstox Brokerage API.",
       "holdings": {
         "SENSEX 2026-12-24 82600CE": {
           "side": "SELL",
           "qty": 40,
           "avg_price": 43.0,
-          "last_price": 4.05,
+          "last_price": 4.15,
           "sl_px": 193.5,
           "tp_px": null,
           "exit_hhmm": "15:20",
-          "market_value": 3278.0,
-          "unrealized_pnl": 1558.0,
-          "unrealized_pct": 90.58,
+          "market_value": 3274.0,
+          "unrealized_pnl": 1554.0,
+          "unrealized_pct": 90.35,
           "sleeve": "FORTRESS SENSEX 13:00",
           "rank": null
         },
@@ -3025,13 +3025,13 @@
           "side": "SELL",
           "qty": 40,
           "avg_price": 21.1,
-          "last_price": 11.4,
+          "last_price": 9.85,
           "sl_px": 94.95,
           "tp_px": null,
           "exit_hhmm": "15:20",
-          "market_value": 1232.0,
-          "unrealized_pnl": 388.0,
-          "unrealized_pct": 45.97,
+          "market_value": 1294.0,
+          "unrealized_pnl": 450.0,
+          "unrealized_pct": 53.32,
           "sleeve": "FORTRESS SENSEX 13:00",
           "rank": null
         },
@@ -3039,13 +3039,13 @@
           "side": "BUY",
           "qty": 40,
           "avg_price": 2.5,
-          "last_price": 0.5,
+          "last_price": 0.45,
           "sl_px": null,
           "tp_px": null,
           "exit_hhmm": "15:20",
-          "market_value": 20.0,
-          "unrealized_pnl": -80.0,
-          "unrealized_pct": -80.0,
+          "market_value": 18.0,
+          "unrealized_pnl": -82.0,
+          "unrealized_pct": -82.0,
           "sleeve": "FORTRESS SENSEX 13:00",
           "rank": null
         },
@@ -3129,16 +3129,16 @@
       "equity_history": [
         {
           "date": "2026-12-24",
-          "equity": 201702.0,
+          "equity": 201758.0,
           "cash": 199902.0,
           "margin_used": 459598.0,
           "free_margin": 0.0,
           "invested": 459598.0,
-          "unrealized_pnl": 1800.0,
+          "unrealized_pnl": 1856.0,
           "realized_pnl": 0.0,
           "total_charges": 98.0,
-          "return_pct": 0.85,
-          "nifty_pct": -0.22
+          "return_pct": 0.88,
+          "nifty_pct": -0.21
         }
       ],
       "daily_audit": {
