@@ -55,7 +55,7 @@ IST = timezone(timedelta(hours=5, minutes=30))
 INITIAL_CAPITAL = 200_000.0
 LIQUIDBEES_YIELD = 0.055
 POLL_SECS = 20
-PUSH_INTERVAL_SECS = 300  # Push live MTM to GitHub Pages every 5 mins (and immediately on any trade!)
+PUSH_INTERVAL_SECS = 120  # Push live MTM to GitHub Pages every 2 mins when open (instant on any trade!)
 
 
 def now_ist() -> datetime:
@@ -596,7 +596,8 @@ class FortressLivePaperDaemon:
 
     def _sync_to_github(self, spot_n: float, spot_s: float, vix: float, force: bool = False, finalize: bool = False):
         now_ts = time.time()
-        if not force and not self.dirty and (now_ts - self.last_push_ts) < PUSH_INTERVAL_SECS:
+        interval = PUSH_INTERVAL_SECS if self.dstate["open_legs"] else 300
+        if not force and not self.dirty and (now_ts - self.last_push_ts) < interval:
             return
         # Build live holdings dict & MTM equity
         holdings = {}
@@ -608,8 +609,9 @@ class FortressLivePaperDaemon:
             mv = lp * qty if leg["side"] == "BUY" else (ep * qty + upnl)
             upct = ((upnl / (ep * qty)) * 100.0) if (ep * qty) > 0 else 0.0
             upnl_tot += upnl
-            holdings[f"{leg['side']} {leg['ticker']}"] = {
-                "qty": qty, "avg_price": ep, "last_price": lp,
+            holdings[leg["ticker"]] = {
+                "side": leg["side"], "qty": qty, "avg_price": ep, "last_price": lp,
+                "sl_px": leg.get("sl_px"), "tp_px": leg.get("tp_px"), "exit_hhmm": leg.get("exit_hhmm"),
                 "market_value": round(mv, 2), "unrealized_pnl": round(upnl, 2),
                 "unrealized_pct": round(upct, 2), "sleeve": leg["sleeve"], "rank": None,
             }

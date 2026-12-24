@@ -345,11 +345,33 @@
   /* ── Metric Strip (No Box-Inside-Box!) ── */
   .metrics-strip {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 20px;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 18px;
     padding-bottom: 22px;
     margin-bottom: 22px;
     border-bottom: 1px solid var(--border);
+  }
+  .live-dot.pulse {
+    animation: pulseDot 2s ease-in-out infinite;
+  }
+  .live-dot.closed {
+    background: var(--muted);
+    animation: none;
+  }
+  @keyframes pulseDot {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.45; transform: scale(0.85); }
+  }
+  .source-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.74rem;
+    font-family: var(--mono);
+    color: var(--secondary);
+    background: var(--surface-subtle);
+    padding: 3px 9px;
+    border-radius: 9999px;
   }
   .metric-lbl {
     font-size: 0.74rem;
@@ -632,7 +654,8 @@
 
     <div class="top-right">
       <div class="market-strip">
-        <span class="market-item"><span class="live-dot" id="live-dot"></span><span>NIFTY</span><b id="tk-nifty">—</b></span>
+        <span class="market-item"><span class="live-dot" id="live-dot"></span><span id="mkt-badge">NSE</span></span>
+        <span class="market-item"><span>NIFTY</span><b id="tk-nifty">—</b></span>
         <span class="market-item"><span>VIX</span><b id="tk-vix">—</b></span>
       </div>
       <button class="icon-btn" id="refresh-btn" onclick="fetchLiveQuotes()" title="Fetch live NSE prices">
@@ -655,7 +678,10 @@
         <h1 class="page-title">Live Paper Tracker</h1>
         <p class="page-sub" id="paper-subtitle">Automated ₹2,00,000 dry-run with real exchange prices, brokerage, STT, and slippage.</p>
       </div>
-      <div class="meta-stamp" id="paper-stamp">Updated —</div>
+      <div style="text-align:right">
+        <div class="source-tag" id="paper-source-tag">Feed —</div>
+        <div class="meta-stamp" id="paper-stamp" style="margin-top:5px">Updated —</div>
+      </div>
     </div>
 
     <div class="selector-bar">
@@ -703,13 +729,14 @@
         <table>
           <thead>
             <tr>
+              <th class="left">Side</th>
               <th class="left">Instrument</th>
-              <th class="left">Sleeve</th>
+              <th class="left">Engine / Sleeve</th>
               <th>Qty</th>
-              <th>Avg Price</th>
-              <th>Last Price</th>
-              <th>Value (₹)</th>
-              <th>Unrealized P&amp;L</th>
+              <th>Avg Fill</th>
+              <th>Live LTP</th>
+              <th>SL / Target</th>
+              <th>Live MTM</th>
             </tr>
           </thead>
           <tbody id="paper-pos-tbody"></tbody>
@@ -992,8 +1019,29 @@ function switchView(v) {
   });
 }
 
+function isNseMarketOpen() {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Kolkata', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false
+  }).formatToParts(new Date());
+  const get = t => parts.find(p => p.type === t)?.value || '';
+  const wd = get('weekday');
+  if (wd === 'Sat' || wd === 'Sun') return false;
+  const mins = parseInt(get('hour'), 10) * 60 + parseInt(get('minute'), 10);
+  return mins >= (9 * 60 + 15) && mins <= (15 * 60 + 30);
+}
+
+function updateMarketBadge() {
+  const open = isNseMarketOpen();
+  const dot = document.getElementById('live-dot');
+  const badge = document.getElementById('mkt-badge');
+  dot.classList.toggle('pulse', open);
+  dot.classList.toggle('closed', !open);
+  badge.textContent = open ? 'NSE OPEN' : 'CLOSED';
+}
+
 /* ── Bootstrap ── */
 async function bootstrap() {
+  updateMarketBadge();
   if (location.protocol.startsWith('http')) {
     try {
       const [r1, r2] = await Promise.all([
@@ -1010,6 +1058,19 @@ async function bootstrap() {
   renderToday();
   renderDeepProof();
   drawGrowthChart();
+
+  // Auto-sync live GCP paper_state.json every 30s during NSE market hours (09:15–15:30 IST)
+  setInterval(async () => {
+    updateMarketBadge();
+    if (document.hidden || !location.protocol.startsWith('http') || !isNseMarketOpen()) return;
+    try {
+      const r2 = await fetch('paper_state.json?t=' + Date.now(), { cache: 'no-store' });
+      if (r2.ok) {
+        PAPER = await r2.json();
+        renderPaperTracker();
+      }
+    } catch (_) {}
+  }, 30000);
 }
 
 /* ── Live Moneycontrol Direct Quotes ── */
@@ -1204,6 +1265,14 @@ function renderPaperTracker() {
   const totalPnl = snap.equity - pf.initial_capital;
 
   document.getElementById('paper-subtitle').textContent = PAPER_DESCS[currentPaperPlan] || pf.name;
+  const srcEl = document.getElementById('paper-source-tag');
+  if (currentPaperPlan === 'plan_opt4_1m') {
+    srcEl.textContent = isNseMarketOpen() ? 'GCP Live · Upstox Bid/Ask (Auto 30s)' : 'GCP Live · Upstox Bid/Ask';
+  } else if (currentPaperPlan === 'plan_opt4') {
+    srcEl.textContent = 'NSE + BSE UDiFF Bhavcopy (EOD)';
+  } else {
+    srcEl.textContent = 'GitHub Actions EOD + Moneycontrol Live';
+  }
   document.getElementById('paper-stamp').textContent = `Updated ${PAPER.last_updated_ist}`;
 
   const noteEl = document.getElementById('paper-status-note');
@@ -1216,41 +1285,56 @@ function renderPaperTracker() {
     noteEl.style.display = 'none';
   }
 
+  const openMtm = snap.unrealized_pnl || 0;
+  const realPnl = snap.realized_pnl || 0;
   document.getElementById('paper-kpis').innerHTML = `
     <div>
       <div class="metric-lbl">Portfolio Value</div>
       <div class="metric-val">₹${Math.round(snap.equity).toLocaleString('en-IN')}</div>
-      <div class="metric-sub">Base ₹${(pf.initial_capital / 1e5).toFixed(1)}L</div>
+      <div class="metric-sub ${snap.return_pct >= 0 ? 'pos' : 'neg'}">${snap.return_pct >= 0 ? '+' : ''}${snap.return_pct.toFixed(2)}% vs Nifty ${(snap.nifty_pct || 0) >= 0 ? '+' : ''}${(snap.nifty_pct || 0).toFixed(2)}%</div>
     </div>
     <div>
-      <div class="metric-lbl">Net P&amp;L</div>
-      <div class="metric-val ${totalPnl >= 0 ? 'pos' : 'neg'}">${totalPnl >= 0 ? '+' : ''}₹${Math.round(totalPnl).toLocaleString('en-IN')}</div>
-      <div class="metric-sub ${snap.return_pct >= 0 ? 'pos' : 'neg'}">${snap.return_pct >= 0 ? '+' : ''}${snap.return_pct.toFixed(2)}% vs Nifty ${snap.nifty_pct >= 0 ? '+' : ''}${(snap.nifty_pct || 0).toFixed(2)}%</div>
+      <div class="metric-lbl">Open MTM</div>
+      <div class="metric-val ${openMtm > 0 ? 'pos' : (openMtm < 0 ? 'neg' : '')}">${openMtm >= 0 ? '+' : ''}₹${Math.round(openMtm).toLocaleString('en-IN')}</div>
+      <div class="metric-sub">${Object.keys(pf.holdings || {}).length} active leg(s)</div>
     </div>
     <div>
-      <div class="metric-lbl">Available Cash</div>
-      <div class="metric-val">₹${Math.round(snap.cash).toLocaleString('en-IN')}</div>
-      <div class="metric-sub">${Math.round((snap.cash / snap.equity) * 100)}% uninvested</div>
+      <div class="metric-lbl">Realized P&amp;L</div>
+      <div class="metric-val ${realPnl > 0 ? 'pos' : (realPnl < 0 ? 'neg' : '')}">${realPnl >= 0 ? '+' : ''}₹${Math.round(realPnl).toLocaleString('en-IN')}</div>
+      <div class="metric-sub">Closed trades net</div>
     </div>
     <div>
-      <div class="metric-lbl">Charges Paid</div>
+      <div class="metric-lbl">Brokerage &amp; Taxes</div>
       <div class="metric-val">₹${Math.round(snap.total_charges).toLocaleString('en-IN')}</div>
-      <div class="metric-sub">STT, brokerage &amp; DP</div>
+      <div class="metric-sub">Upstox STT, GST &amp; DP</div>
+    </div>
+    <div>
+      <div class="metric-lbl">Free Cash</div>
+      <div class="metric-val">₹${Math.round(snap.cash).toLocaleString('en-IN')}</div>
+      <div class="metric-sub">${Math.round((snap.cash / Math.max(1, snap.equity)) * 100)}% cash / margin</div>
     </div>`;
 
   const fmtPx = v => Number(v || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const entries = Object.entries(pf.holdings || {}).sort((a, b) => (b[1].market_value || 0) - (a[1].market_value || 0));
-  document.getElementById('paper-pos-count').textContent = entries.length ? `${entries.length} open` : '100% cash';
-  document.getElementById('paper-pos-tbody').innerHTML = entries.length ? entries.map(([t, h]) => `
+  document.getElementById('paper-pos-count').textContent = entries.length ? `${entries.length} open` : 'Flat (100% cash)';
+  document.getElementById('paper-pos-tbody').innerHTML = entries.length ? entries.map(([t, h]) => {
+    const side = h.side || (t.startsWith('SELL ') ? 'SELL' : 'BUY');
+    const cleanT = t.replace(/^(BUY|SELL)\s+/, '');
+    const sidePill = side === 'SELL' ? 'pill-warn' : 'pill-pos';
+    const slTxt = h.sl_px ? `SL ₹${fmtPx(h.sl_px)}` : (h.exit_hhmm ? `Hedge · ${h.exit_hhmm}` : '—');
+    const tpTxt = h.tp_px ? ` / TP ₹${fmtPx(h.tp_px)}` : '';
+    return `
     <tr>
-      <td class="left"><b>${t}</b></td>
+      <td class="left"><span class="pill ${sidePill}">${side}</span></td>
+      <td class="left"><b>${cleanT}</b></td>
       <td class="left muted">${h.sleeve}</td>
       <td class="num">${h.qty}</td>
       <td class="num">₹${fmtPx(h.avg_price)}</td>
-      <td class="num">₹${fmtPx(h.last_price || h.avg_price)}</td>
-      <td class="num"><b>₹${Math.round(h.market_value || 0).toLocaleString('en-IN')}</b></td>
-      <td class="num ${(h.unrealized_pnl || 0) >= 0 ? 'pos' : 'neg'}">${(h.unrealized_pnl || 0) >= 0 ? '+' : ''}₹${Math.round(h.unrealized_pnl || 0).toLocaleString('en-IN')} (${(h.unrealized_pct || 0) >= 0 ? '+' : ''}${Number(h.unrealized_pct || 0).toFixed(2)}%)</td>
-    </tr>`).join('') : '<tr><td colspan="7" class="left muted">No open positions right now.</td></tr>';
+      <td class="num"><b>₹${fmtPx(h.last_price || h.avg_price)}</b></td>
+      <td class="num muted" style="font-size:0.78rem">${slTxt}${tpTxt}</td>
+      <td class="num ${(h.unrealized_pnl || 0) >= 0 ? 'pos' : 'neg'}"><b>${(h.unrealized_pnl || 0) >= 0 ? '+' : ''}₹${Math.round(h.unrealized_pnl || 0).toLocaleString('en-IN')}</b> (${(h.unrealized_pct || 0) >= 0 ? '+' : ''}${Number(h.unrealized_pct || 0).toFixed(2)}%)</td>
+    </tr>`;
+  }).join('') : '<tr><td colspan="8" class="left muted">No open positions right now.</td></tr>';
 
   const journal = pf.journal || [];
   document.getElementById('paper-journal-count').textContent = journal.length ? `${journal.length} executions` : 'Awaiting first trade';
