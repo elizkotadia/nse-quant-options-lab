@@ -2,8 +2,9 @@ name: Daily NSE & Options Live Data Refresh
 
 on:
   schedule:
-    # Runs Monday-Friday at 4:00 PM IST (10:30 AM UTC) after NSE close
+    # Runs Mon-Fri at 4:00 PM IST (equities/close) AND 8:00 PM IST (after NSE+BSE F&O Bhavcopy publish!)
     - cron: '30 10 * * 1-5'
+    - cron: '30 14 * * 1-5'
   workflow_dispatch:
 
 permissions:
@@ -22,7 +23,7 @@ jobs:
           python-version: '3.12'
 
       - name: Install dependencies
-        run: pip install --no-cache-dir pandas numpy yfinance matplotlib
+        run: pip install --no-cache-dir pandas numpy yfinance matplotlib requests
 
       - name: Fetch live NSE, Smallcaps, Commodities & India VIX data and rebuild docs/data.json
         run: python update_github_pages.py

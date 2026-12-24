@@ -333,12 +333,13 @@
   <div class="card">
     <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px">
       <div class="seg-tabs" style="margin-bottom:0;flex-wrap:wrap">
-        <button class="seg-btn active" id="pp-plan_a" onclick="setPaperPlan('plan_a')">Plan A: Top-8</button>
+        <button class="seg-btn active" id="pp-plan_opt4" onclick="setPaperPlan('plan_opt4')">OPT-4: Live Dry-Run (Real NSE+BSE)</button>
+        <button class="seg-btn" id="pp-plan_a" onclick="setPaperPlan('plan_a')">Plan A: Top-8</button>
         <button class="seg-btn" id="pp-plan_b" onclick="setPaperPlan('plan_b')">Plan B: Quiet-Accum 29.5%</button>
         <button class="seg-btn" id="pp-plan_s4" onclick="setPaperPlan('plan_s4')">Plan S4: 65/20/15</button>
         <button class="seg-btn" id="pp-plan_c_opt" onclick="setPaperPlan('plan_c_opt')">Plan C: Nifty Opt</button>
         <button class="seg-btn" id="pp-plan_c_bn" onclick="setPaperPlan('plan_c_bn')">Plan C2: BankNifty Opt</button>
-        <button class="seg-btn" id="pp-plan_dual" onclick="setPaperPlan('plan_dual')">Plan D: Triple-Stack 39.7%</button>
+        <button class="seg-btn" id="pp-plan_dual" onclick="setPaperPlan('plan_dual')">Plan D: SUPER-5 Stack</button>
       </div>
       <button class="btn" onclick="downloadJournalCSV()">&#x21E9; Export Journal CSV</button>
     </div>
@@ -472,7 +473,7 @@
 let DATA = window.__PRELOADED_DATA__ || null;
 let PAPER = window.__PAPER_STATE__ || null;
 let currentPlan = 'top8';
-let currentPaperPlan = 'plan_a';
+let currentPaperPlan = 'plan_opt4';
 let chartMeta = null;
 
 function applyTheme(t) {
@@ -928,7 +929,7 @@ function renderDeepProof() {
 
 function setPaperPlan(pid) {
   currentPaperPlan = pid;
-  ['plan_a', 'plan_b', 'plan_s4', 'plan_c_opt', 'plan_c_bn', 'plan_dual'].forEach(k => {
+  ['plan_opt4', 'plan_a', 'plan_b', 'plan_s4', 'plan_c_opt', 'plan_c_bn', 'plan_dual'].forEach(k => {
     const el = document.getElementById('pp-' + k);
     if (el) el.classList.toggle('active', k === pid);
   });
