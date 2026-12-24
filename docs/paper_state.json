@@ -1,6 +1,6 @@
 {
-  "last_updated_ist": "2026-12-24 10:18 IST",
-  "last_market_date": "2026-12-23",
+  "last_updated_ist": "2026-12-24 10:22 IST",
+  "last_market_date": "2026-12-24",
   "portfolios": {
     "plan_a": {
       "id": "plan_a",
@@ -24,10 +24,10 @@
           "buy_date": "2026-12-01",
           "sleeve": "Momentum",
           "rank": 1,
-          "last_price": 2881.3,
-          "market_value": 25932.0,
-          "unrealized_pnl": 3197.0,
-          "unrealized_pct": 14.06
+          "last_price": 2890.2,
+          "market_value": 26012.0,
+          "unrealized_pnl": 3277.0,
+          "unrealized_pct": 14.41
         },
         "DIVISLAB": {
           "qty": 2,
@@ -35,10 +35,10 @@
           "buy_date": "2026-12-01",
           "sleeve": "Momentum",
           "rank": 2,
-          "last_price": 12887.0,
-          "market_value": 25774.0,
-          "unrealized_pnl": 1441.0,
-          "unrealized_pct": 5.92
+          "last_price": 12825.0,
+          "market_value": 25650.0,
+          "unrealized_pnl": 1317.0,
+          "unrealized_pct": 5.41
         },
         "SONACOMS": {
           "qty": 25,
@@ -46,10 +46,10 @@
           "buy_date": "2026-12-01",
           "sleeve": "Momentum",
           "rank": 3,
-          "last_price": 978.8,
-          "market_value": 24470.0,
-          "unrealized_pnl": 844.0,
-          "unrealized_pct": 3.57
+          "last_price": 981.05,
+          "market_value": 24526.0,
+          "unrealized_pnl": 900.0,
+          "unrealized_pct": 3.81
         },
         "MCX": {
           "qty": 6,
@@ -57,10 +57,10 @@
           "buy_date": "2026-12-01",
           "sleeve": "Momentum",
           "rank": 4,
-          "last_price": 3995.0,
-          "market_value": 23970.0,
-          "unrealized_pnl": -34.0,
-          "unrealized_pct": -0.14
+          "last_price": 3987.2,
+          "market_value": 23923.0,
+          "unrealized_pnl": -81.0,
+          "unrealized_pct": -0.34
         },
         "NAVINFLUOR": {
           "qty": 2,
@@ -68,10 +68,10 @@
           "buy_date": "2026-12-01",
           "sleeve": "Momentum",
           "rank": 5,
-          "last_price": 11778.0,
-          "market_value": 23556.0,
-          "unrealized_pnl": 2281.0,
-          "unrealized_pct": 10.72
+          "last_price": 11992.0,
+          "market_value": 23984.0,
+          "unrealized_pnl": 2709.0,
+          "unrealized_pct": 12.73
         },
         "BOSCHLTD": {
           "qty": 9,
@@ -79,10 +79,10 @@
           "buy_date": "2026-12-01",
           "sleeve": "Momentum",
           "rank": 6,
-          "last_price": 3270.0,
-          "market_value": 29430.0,
-          "unrealized_pnl": 5155.0,
-          "unrealized_pct": 21.24
+          "last_price": 2975.0,
+          "market_value": 26775.0,
+          "unrealized_pnl": 2500.0,
+          "unrealized_pct": 10.3
         },
         "CRAFTSMAN": {
           "qty": 2,
@@ -90,10 +90,10 @@
           "buy_date": "2026-12-01",
           "sleeve": "Momentum",
           "rank": 7,
-          "last_price": 13280.0,
-          "market_value": 26560.0,
-          "unrealized_pnl": 2074.0,
-          "unrealized_pct": 8.47
+          "last_price": 13344.0,
+          "market_value": 26688.0,
+          "unrealized_pnl": 2202.0,
+          "unrealized_pct": 8.99
         },
         "AUROPHARMA": {
           "qty": 13,
@@ -101,10 +101,10 @@
           "buy_date": "2026-12-01",
           "sleeve": "Momentum",
           "rank": 8,
-          "last_price": 1938.0,
-          "market_value": 25194.0,
-          "unrealized_pnl": 1052.0,
-          "unrealized_pct": 4.36
+          "last_price": 1925.7,
+          "market_value": 25034.0,
+          "unrealized_pnl": 892.0,
+          "unrealized_pct": 3.7
         }
       },
       "journal": [
@@ -416,6 +416,17 @@
           "total_charges": 224.0,
           "return_pct": 8.0,
           "nifty_pct": -1.42
+        },
+        {
+          "date": "2026-12-24",
+          "equity": 213717.0,
+          "cash": 11124.0,
+          "invested": 202592.0,
+          "unrealized_pnl": 13717.0,
+          "realized_pnl": 0.0,
+          "total_charges": 224.0,
+          "return_pct": 6.86,
+          "nifty_pct": -2.21
         }
       ]
     },
@@ -432,7 +443,7 @@
       "win_trades": 0,
       "last_rebal_month": null,
       "last_rebal_date": "2026-12-15",
-      "days_since_rebal": 6,
+      "days_since_rebal": 7,
       "in_crash_shield": false,
       "holdings": {
         "MARICO": {
@@ -441,10 +452,10 @@
           "buy_date": "2026-12-01",
           "sleeve": "Momentum",
           "rank": 1,
-          "last_price": 952.85,
-          "market_value": 39067.0,
-          "unrealized_pnl": 312.0,
-          "unrealized_pct": 0.81
+          "last_price": 953.75,
+          "market_value": 39104.0,
+          "unrealized_pnl": 349.0,
+          "unrealized_pct": 0.9
         },
         "DIVISLAB": {
           "qty": 3,
@@ -452,10 +463,10 @@
           "buy_date": "2026-12-01",
           "sleeve": "Momentum",
           "rank": 2,
-          "last_price": 12887.0,
-          "market_value": 38661.0,
-          "unrealized_pnl": 2161.0,
-          "unrealized_pct": 5.92
+          "last_price": 12825.0,
+          "market_value": 38475.0,
+          "unrealized_pnl": 1975.0,
+          "unrealized_pct": 5.41
         },
         "AUROPHARMA": {
           "qty": 21,
@@ -463,10 +474,10 @@
           "buy_date": "2026-12-01",
           "sleeve": "Momentum",
           "rank": 8,
-          "last_price": 1934.6,
-          "market_value": 40627.0,
-          "unrealized_pnl": 1628.0,
-          "unrealized_pct": 4.17
+          "last_price": 1925.7,
+          "market_value": 40440.0,
+          "unrealized_pnl": 1441.0,
+          "unrealized_pct": 3.7
         },
         "TECHM": {
           "qty": 42,
@@ -474,10 +485,10 @@
           "buy_date": "2026-12-01",
           "sleeve": "Momentum",
           "rank": 4,
-          "last_price": 929.3,
-          "market_value": 39031.0,
-          "unrealized_pnl": 100.0,
-          "unrealized_pct": 0.26
+          "last_price": 907.3,
+          "market_value": 38107.0,
+          "unrealized_pnl": -824.0,
+          "unrealized_pct": -2.12
         },
         "COFORGE": {
           "qty": 17,
@@ -485,10 +496,10 @@
           "buy_date": "2026-12-15",
           "sleeve": "Momentum",
           "rank": 3,
-          "last_price": 2269.3,
-          "market_value": 38578.0,
-          "unrealized_pnl": -397.0,
-          "unrealized_pct": -1.02
+          "last_price": 2247.2,
+          "market_value": 38202.0,
+          "unrealized_pnl": -773.0,
+          "unrealized_pct": -1.98
         }
       },
       "journal": [
@@ -785,6 +796,17 @@
           "total_charges": 324.0,
           "return_pct": 0.21,
           "nifty_pct": -1.96
+        },
+        {
+          "date": "2026-12-24",
+          "equity": 198946.0,
+          "cash": 4619.0,
+          "invested": 194327.0,
+          "unrealized_pnl": 2168.0,
+          "realized_pnl": -3222.0,
+          "total_charges": 324.0,
+          "return_pct": -0.53,
+          "nifty_pct": -2.21
         }
       ]
     },
@@ -810,10 +832,10 @@
           "buy_date": "2026-12-01",
           "sleeve": "Gold (20%)",
           "rank": 0,
-          "last_price": 101.66,
-          "market_value": 39546.0,
-          "unrealized_pnl": -478.0,
-          "unrealized_pct": -1.2
+          "last_price": 102.75,
+          "market_value": 39970.0,
+          "unrealized_pnl": -54.0,
+          "unrealized_pct": -0.14
         },
         "LAURUSLABS": {
           "qty": 5,
@@ -821,10 +843,10 @@
           "buy_date": "2026-12-01",
           "sleeve": "Momentum (65%)",
           "rank": 1,
-          "last_price": 2881.3,
-          "market_value": 14407.0,
-          "unrealized_pnl": 1776.0,
-          "unrealized_pct": 14.06
+          "last_price": 2890.2,
+          "market_value": 14451.0,
+          "unrealized_pnl": 1821.0,
+          "unrealized_pct": 14.41
         },
         "HFCL": {
           "qty": 72,
@@ -832,10 +854,10 @@
           "buy_date": "2026-12-01",
           "sleeve": "Momentum (65%)",
           "rank": 2,
-          "last_price": 173.86,
-          "market_value": 12518.0,
-          "unrealized_pnl": -341.0,
-          "unrealized_pct": -2.65
+          "last_price": 175.3,
+          "market_value": 12622.0,
+          "unrealized_pnl": -237.0,
+          "unrealized_pct": -1.84
         },
         "MCX": {
           "qty": 3,
@@ -843,10 +865,10 @@
           "buy_date": "2026-12-01",
           "sleeve": "Momentum (65%)",
           "rank": 3,
-          "last_price": 3995.0,
-          "market_value": 11985.0,
-          "unrealized_pnl": -17.0,
-          "unrealized_pct": -0.14
+          "last_price": 3987.2,
+          "market_value": 11962.0,
+          "unrealized_pnl": -41.0,
+          "unrealized_pct": -0.34
         },
         "DIVISLAB": {
           "qty": 1,
@@ -854,10 +876,10 @@
           "buy_date": "2026-12-01",
           "sleeve": "Momentum (65%)",
           "rank": 4,
-          "last_price": 12887.0,
-          "market_value": 12887.0,
-          "unrealized_pnl": 720.0,
-          "unrealized_pct": 5.92
+          "last_price": 12825.0,
+          "market_value": 12825.0,
+          "unrealized_pnl": 658.0,
+          "unrealized_pct": 5.41
         },
         "SONACOMS": {
           "qty": 13,
@@ -865,10 +887,10 @@
           "buy_date": "2026-12-01",
           "sleeve": "Momentum (65%)",
           "rank": 5,
-          "last_price": 978.8,
-          "market_value": 12724.0,
-          "unrealized_pnl": 439.0,
-          "unrealized_pct": 3.57
+          "last_price": 981.05,
+          "market_value": 12754.0,
+          "unrealized_pnl": 468.0,
+          "unrealized_pct": 3.81
         },
         "CRAFTSMAN": {
           "qty": 1,
@@ -876,10 +898,10 @@
           "buy_date": "2026-12-01",
           "sleeve": "Momentum (65%)",
           "rank": 6,
-          "last_price": 13280.0,
-          "market_value": 13280.0,
-          "unrealized_pnl": 1037.0,
-          "unrealized_pct": 8.47
+          "last_price": 13344.0,
+          "market_value": 13344.0,
+          "unrealized_pnl": 1101.0,
+          "unrealized_pct": 8.99
         },
         "NAVINFLUOR": {
           "qty": 1,
@@ -887,10 +909,10 @@
           "buy_date": "2026-12-01",
           "sleeve": "Momentum (65%)",
           "rank": 7,
-          "last_price": 11778.0,
-          "market_value": 11778.0,
-          "unrealized_pnl": 1140.0,
-          "unrealized_pct": 10.72
+          "last_price": 11992.0,
+          "market_value": 11992.0,
+          "unrealized_pnl": 1354.0,
+          "unrealized_pct": 12.73
         },
         "ENGINERSIN": {
           "qty": 42,
@@ -898,10 +920,10 @@
           "buy_date": "2026-12-01",
           "sleeve": "Momentum (65%)",
           "rank": 8,
-          "last_price": 324.7,
-          "market_value": 13637.0,
-          "unrealized_pnl": 646.0,
-          "unrealized_pct": 4.97
+          "last_price": 321.75,
+          "market_value": 13514.0,
+          "unrealized_pnl": 522.0,
+          "unrealized_pct": 4.02
         },
         "BHEL": {
           "qty": 29,
@@ -909,10 +931,10 @@
           "buy_date": "2026-12-01",
           "sleeve": "Momentum (65%)",
           "rank": 10,
-          "last_price": 452.5,
-          "market_value": 13122.0,
-          "unrealized_pnl": 144.0,
-          "unrealized_pct": 1.11
+          "last_price": 450.0,
+          "market_value": 13050.0,
+          "unrealized_pnl": 71.0,
+          "unrealized_pct": 0.55
         }
       },
       "journal": [
@@ -1254,6 +1276,17 @@
           "total_charges": 179.0,
           "return_pct": 2.53,
           "nifty_pct": -1.42
+        },
+        {
+          "date": "2026-12-24",
+          "equity": 205665.0,
+          "cash": 49183.0,
+          "invested": 156482.0,
+          "unrealized_pnl": 5664.0,
+          "realized_pnl": 0.0,
+          "total_charges": 179.0,
+          "return_pct": 2.83,
+          "nifty_pct": -2.21
         }
       ]
     },
@@ -1263,7 +1296,7 @@
       "start_date": "2026-12-01",
       "nifty_start": 25893.25,
       "initial_capital": 200000.0,
-      "cash": 206910.16088900855,
+      "cash": 206955.31985269464,
       "realized_pnl": 6153.357171514814,
       "total_charges": 1019.2601385594297,
       "total_trades": 1,
@@ -1280,9 +1313,9 @@
           "buy_date": "2026-12-01",
           "sleeve": "5.5% Liquid Yield",
           "rank": 0,
-          "market_value": 206910.0,
-          "unrealized_pnl": 757.0,
-          "unrealized_pct": 3.46
+          "market_value": 206955.0,
+          "unrealized_pnl": 802.0,
+          "unrealized_pct": 3.48
         }
       },
       "journal": [
@@ -1534,10 +1567,21 @@
           "total_charges": 1019.0,
           "return_pct": 3.46,
           "nifty_pct": -1.42
+        },
+        {
+          "date": "2026-12-24",
+          "equity": 206955.0,
+          "cash": 206955.0,
+          "invested": 0.0,
+          "unrealized_pnl": 0.0,
+          "realized_pnl": 6153.0,
+          "total_charges": 1019.0,
+          "return_pct": 3.48,
+          "nifty_pct": -2.21
         }
       ],
       "open_option": null,
-      "status_note": "WAITING IN LIQUIDBEES (5.5% yield) \u2014 Need EMA10 (25695) > EMA50 (24981) & VIX >= 15 (currently VIX 13.07)"
+      "status_note": "WAITING IN LIQUIDBEES (5.5% yield) \u2014 Need EMA10 (25594) > EMA50 (25012) & VIX >= 15 (currently VIX 13.40)"
     },
     "plan_c_bn": {
       "id": "plan_c_bn",
@@ -1545,7 +1589,7 @@
       "start_date": "2026-12-01",
       "nifty_start": 25893.25,
       "initial_capital": 200000.0,
-      "cash": 200743.36057348058,
+      "cash": 200787.17360852638,
       "realized_pnl": 0.0,
       "total_charges": 0.0,
       "total_trades": 0,
@@ -1562,9 +1606,9 @@
           "buy_date": "2026-12-01",
           "sleeve": "5.5% Liquid Yield",
           "rank": 0,
-          "market_value": 200743.0,
-          "unrealized_pnl": 743.0,
-          "unrealized_pct": 0.37
+          "market_value": 200787.0,
+          "unrealized_pnl": 787.0,
+          "unrealized_pct": 0.39
         }
       },
       "journal": [],
@@ -1755,9 +1799,20 @@
           "total_charges": 0.0,
           "return_pct": 0.37,
           "nifty_pct": -1.42
+        },
+        {
+          "date": "2026-12-24",
+          "equity": 200787.0,
+          "cash": 200787.0,
+          "invested": 0.0,
+          "unrealized_pnl": 0.0,
+          "realized_pnl": 0.0,
+          "total_charges": 0.0,
+          "return_pct": 0.39,
+          "nifty_pct": -2.21
         }
       ],
-      "status_note": "WAITING IN LIQUIDBEES (5.5% yield) \u2014 Need BANKNIFTY (62990) > 10-Day High (64553)"
+      "status_note": "WAITING IN LIQUIDBEES (5.5% yield) \u2014 Need BANKNIFTY (62780) > 10-Day High (64553)"
     },
     "plan_dual": {
       "id": "plan_dual",
@@ -1765,14 +1820,14 @@
       "start_date": "2026-12-01",
       "nifty_start": 25893.25,
       "initial_capital": 200000.0,
-      "cash": 74200.1309142998,
+      "cash": 74216.32538731681,
       "realized_pnl": 922.6387878903997,
       "total_charges": 775.639089138927,
       "total_trades": 2,
       "win_trades": 1,
       "last_rebal_month": "2026-12",
       "last_rebal_date": "2026-12-15",
-      "days_since_rebal": 6,
+      "days_since_rebal": 7,
       "in_crash_shield": false,
       "holdings": {
         "MARICO": {
@@ -1781,10 +1836,10 @@
           "buy_date": "2026-12-01",
           "sleeve": "Pledged FIP-5 (65%)",
           "rank": 1,
-          "last_price": 952.85,
-          "market_value": 25727.0,
-          "unrealized_pnl": 206.0,
-          "unrealized_pct": 0.81
+          "last_price": 953.75,
+          "market_value": 25751.0,
+          "unrealized_pnl": 230.0,
+          "unrealized_pct": 0.9
         },
         "DIVISLAB": {
           "qty": 2,
@@ -1792,10 +1847,10 @@
           "buy_date": "2026-12-01",
           "sleeve": "Pledged FIP-5 (65%)",
           "rank": 2,
-          "last_price": 12887.0,
-          "market_value": 25774.0,
-          "unrealized_pnl": 1441.0,
-          "unrealized_pct": 5.92
+          "last_price": 12825.0,
+          "market_value": 25650.0,
+          "unrealized_pnl": 1317.0,
+          "unrealized_pct": 5.41
         },
         "AUROPHARMA": {
           "qty": 14,
@@ -1803,10 +1858,10 @@
           "buy_date": "2026-12-01",
           "sleeve": "Pledged FIP-5 (65%)",
           "rank": 8,
-          "last_price": 1934.6,
-          "market_value": 27084.0,
-          "unrealized_pnl": 1085.0,
-          "unrealized_pct": 4.17
+          "last_price": 1925.7,
+          "market_value": 26960.0,
+          "unrealized_pnl": 961.0,
+          "unrealized_pct": 3.7
         },
         "TECHM": {
           "qty": 28,
@@ -1814,10 +1869,10 @@
           "buy_date": "2026-12-01",
           "sleeve": "Pledged FIP-5 (65%)",
           "rank": 4,
-          "last_price": 929.3,
-          "market_value": 26020.0,
-          "unrealized_pnl": 66.0,
-          "unrealized_pct": 0.26
+          "last_price": 907.3,
+          "market_value": 25404.0,
+          "unrealized_pnl": -550.0,
+          "unrealized_pct": -2.12
         },
         "COFORGE": {
           "qty": 11,
@@ -1825,10 +1880,10 @@
           "buy_date": "2026-12-15",
           "sleeve": "Pledged FIP-5 (65%)",
           "rank": 3,
-          "last_price": 2269.3,
-          "market_value": 24962.0,
-          "unrealized_pnl": -257.0,
-          "unrealized_pct": -1.02
+          "last_price": 2247.2,
+          "market_value": 24719.0,
+          "unrealized_pnl": -500.0,
+          "unrealized_pct": -1.98
         }
       },
       "journal": [
@@ -2185,10 +2240,21 @@
           "total_charges": 776.0,
           "return_pct": 1.83,
           "nifty_pct": -1.96
+        },
+        {
+          "date": "2026-12-24",
+          "equity": 202701.0,
+          "cash": 74216.0,
+          "invested": 128485.0,
+          "unrealized_pnl": 1458.0,
+          "realized_pnl": 923.0,
+          "total_charges": 776.0,
+          "return_pct": 1.35,
+          "nifty_pct": -2.21
         }
       ],
       "open_option": null,
-      "status_note": "OPTIONS OVERLAY IDLE (VIX 13.07 < 15) \u2014 Equity & LiquidBees sleeves compounding normally"
+      "status_note": "OPTIONS OVERLAY IDLE (VIX 13.40 < 15) \u2014 Equity & LiquidBees sleeves compounding normally"
     },
     "plan_opt4": {
       "id": "plan_opt4",
@@ -2196,14 +2262,14 @@
       "start_date": "2026-12-01",
       "nifty_start": 25893.25,
       "initial_capital": 200000.0,
-      "cash": 178275.6486773993,
+      "cash": 178314.5580451662,
       "realized_pnl": -22347.937153879397,
       "total_charges": 1376.9371538794,
       "total_trades": 10,
       "win_trades": 6,
       "open_swing": null,
       "last_processed_date": "2026-12-23",
-      "status_note": "100% REAL Official NSE + BSE F&O Bhavcopy Dry-Run (auto-updated weekdays after 7:30 PM IST). Completed 10 expiry/swing cycles (6 wins) since 2026-12-01. Swing status: WAITING on Put-Wall Swing (VIX 13.11 < 14.5).",
+      "status_note": "100% REAL Official NSE + BSE F&O Bhavcopy Dry-Run (auto-updated weekdays after 7:30 PM IST). Completed 10 expiry/swing cycles (6 wins) since 2026-12-01. Swing status: WAITING on Put-Wall Swing (VIX 13.40 < 14.5).",
       "holdings": {},
       "journal": [
         {
