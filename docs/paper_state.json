@@ -1,5 +1,5 @@
 {
-  "last_updated_ist": "2026-12-24 12:47 IST",
+  "last_updated_ist": "2026-12-24 12:50 IST",
   "last_market_date": "2026-12-24",
   "portfolios": {
     "plan_a": {
@@ -3005,7 +3005,7 @@
       "win_trades": 0,
       "open_swing": null,
       "last_processed_date": null,
-      "status_note": "GCP LIVE STREAMING (12:46 IST \u00b7 NIFTY 25,330.0 \u00b7 SENSEX 82,358.6 \u00b7 VIX 13.19) \u2014 0 live hedged leg(s) open (MTM \u20b9+0) | 100% Real Bid/Ask + Upstox Brokerage API.",
+      "status_note": "GCP LIVE STREAMING (12:49 IST \u00b7 NIFTY 25,320.1 \u00b7 SENSEX 82,349.0 \u00b7 VIX 13.16) \u2014 0 live hedged leg(s) open (MTM \u20b9+0) | 100% Real Bid/Ask + Upstox Brokerage API.",
       "holdings": {},
       "journal": [],
       "equity_history": [
@@ -3018,7 +3018,7 @@
           "realized_pnl": 0.0,
           "total_charges": 0.0,
           "return_pct": 0.0,
-          "nifty_pct": -0.01
+          "nifty_pct": -0.05
         }
       ]
     }
