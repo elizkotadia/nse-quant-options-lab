@@ -1,5 +1,5 @@
 {
-  "last_updated_ist": "2026-12-24 13:37 IST",
+  "last_updated_ist": "2026-12-24 13:39 IST",
   "last_market_date": "2026-12-24",
   "portfolios": {
     "plan_a": {
@@ -3005,19 +3005,19 @@
       "win_trades": 0,
       "open_swing": null,
       "last_processed_date": null,
-      "status_note": "GCP LIVE STREAMING (13:37 IST \u00b7 NIFTY 25,282.5 \u00b7 SENSEX 82,213.9 \u00b7 VIX 13.16) \u2014 4 live hedged leg(s) open (MTM \u20b9+700) | 100% Real Bid/Ask + Upstox Brokerage API.",
+      "status_note": "GCP LIVE STREAMING (13:39 IST \u00b7 NIFTY 25,267.8 \u00b7 SENSEX 82,192.9 \u00b7 VIX 13.19) \u2014 4 live hedged leg(s) open (MTM \u20b9+548) | 100% Real Bid/Ask + Upstox Brokerage API.",
       "holdings": {
         "SENSEX 2026-12-24 82600CE": {
           "side": "SELL",
           "qty": 40,
           "avg_price": 43.0,
-          "last_price": 16.5,
+          "last_price": 12.1,
           "sl_px": 193.5,
           "tp_px": null,
           "exit_hhmm": "15:20",
-          "market_value": 2780.0,
-          "unrealized_pnl": 1060.0,
-          "unrealized_pct": 61.63,
+          "market_value": 2956.0,
+          "unrealized_pnl": 1236.0,
+          "unrealized_pct": 71.86,
           "sleeve": "FORTRESS SENSEX 13:00",
           "rank": null
         },
@@ -3025,13 +3025,13 @@
           "side": "SELL",
           "qty": 40,
           "avg_price": 21.1,
-          "last_price": 27.05,
+          "last_price": 35.1,
           "sl_px": 94.95,
           "tp_px": null,
           "exit_hhmm": "15:20",
-          "market_value": 606.0,
-          "unrealized_pnl": -238.0,
-          "unrealized_pct": -28.2,
+          "market_value": 284.0,
+          "unrealized_pnl": -560.0,
+          "unrealized_pct": -66.35,
           "sleeve": "FORTRESS SENSEX 13:00",
           "rank": null
         },
@@ -3039,13 +3039,13 @@
           "side": "BUY",
           "qty": 40,
           "avg_price": 2.5,
-          "last_price": 0.9,
+          "last_price": 0.8,
           "sl_px": null,
           "tp_px": null,
           "exit_hhmm": "15:20",
-          "market_value": 36.0,
-          "unrealized_pnl": -64.0,
-          "unrealized_pct": -64.0,
+          "market_value": 32.0,
+          "unrealized_pnl": -68.0,
+          "unrealized_pct": -68.0,
           "sleeve": "FORTRESS SENSEX 13:00",
           "rank": null
         },
@@ -3053,13 +3053,13 @@
           "side": "BUY",
           "qty": 40,
           "avg_price": 2.55,
-          "last_price": 1.1,
+          "last_price": 1.05,
           "sl_px": null,
           "tp_px": null,
           "exit_hhmm": "15:20",
-          "market_value": 44.0,
-          "unrealized_pnl": -58.0,
-          "unrealized_pct": -56.86,
+          "market_value": 42.0,
+          "unrealized_pnl": -60.0,
+          "unrealized_pct": -58.82,
           "sleeve": "FORTRESS SENSEX 13:00",
           "rank": null
         }
@@ -3129,18 +3129,89 @@
       "equity_history": [
         {
           "date": "2026-12-24",
-          "equity": 200602.0,
+          "equity": 200450.0,
           "cash": 199902.0,
           "margin_used": 459598.0,
           "free_margin": 0.0,
           "invested": 459598.0,
-          "unrealized_pnl": 700.0,
+          "unrealized_pnl": 548.0,
           "realized_pnl": 0.0,
           "total_charges": 98.0,
-          "return_pct": 0.3,
-          "nifty_pct": -0.2
+          "return_pct": 0.22,
+          "nifty_pct": -0.25
         }
-      ]
+      ],
+      "daily_audit": {
+        "date": "2026-12-24",
+        "ran_at_ist": "2026-12-24 13:37 IST",
+        "overall": "FAIL",
+        "passed": 9,
+        "warnings": 0,
+        "failed": 1,
+        "total": 10,
+        "checks": [
+          {
+            "id": "hedge",
+            "name": "Zero Naked Short Legs",
+            "status": "PASS",
+            "detail": "2 protective BUY wing(s) placed before 2 SELL leg(s)."
+          },
+          {
+            "id": "margin",
+            "name": "Real SEBI Margin Parity",
+            "status": "FAIL",
+            "detail": "Upstox required margin \u20b9585,022 (final \u20b9459,652) EXCEEDS capital \u20b9200,000! Tighten wings or cut lots."
+          },
+          {
+            "id": "overnight",
+            "name": "Zero Overnight Exposure",
+            "status": "PASS",
+            "detail": "Market open (13:37 IST) \u2014 4 intraday leg(s) scheduled for EOD exit."
+          },
+          {
+            "id": "accounting",
+            "name": "Cash & Journal Reconciliation",
+            "status": "PASS",
+            "detail": "Charges reconciled cleanly (\u20b998.43 across 4 ledger rows, diff \u20b90.00)."
+          },
+          {
+            "id": "stoploss",
+            "name": "Stop-Loss Guard on Short Legs",
+            "status": "PASS",
+            "detail": "All 2 open short leg(s) carry active hard SL levels."
+          },
+          {
+            "id": "liquidity",
+            "name": "Liquidity & Wing Price Sanity",
+            "status": "PASS",
+            "detail": "All 4 fills today passed price & spread sanity checks."
+          },
+          {
+            "id": "candle_match",
+            "name": "Live Fill vs Exchange 1m Candle",
+            "status": "PASS",
+            "detail": "Verified 4 fill(s) against Upstox 1-min exchange candles."
+          },
+          {
+            "id": "brokerage",
+            "name": "Upstox Brokerage API Integrity",
+            "status": "PASS",
+            "detail": "Exact Upstox charges logged on all fills today (\u20b998.43)."
+          },
+          {
+            "id": "killswitch",
+            "name": "Daily -4% Kill-Switch Guard",
+            "status": "PASS",
+            "detail": "Daily P&L +0.28% (\u20b9+558) safely inside -4.0% limit."
+          },
+          {
+            "id": "infra",
+            "name": "Static IPv6 & Token Health",
+            "status": "PASS",
+            "detail": "IPv6 2600:1900:4000:1548:: verified \u00b7 Upstox HTTP 200 \u00b7 Token valid (311.6d left)."
+          }
+        ]
+      }
     }
   }
 }
