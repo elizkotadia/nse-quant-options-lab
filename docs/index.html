@@ -1287,6 +1287,8 @@ function renderPaperTracker() {
 
   const openMtm = snap.unrealized_pnl || 0;
   const realPnl = snap.realized_pnl || 0;
+  const mUsed = snap.margin_used || 0;
+  const fMargin = snap.free_margin !== undefined ? snap.free_margin : Math.max(0, snap.cash - mUsed);
   document.getElementById('paper-kpis').innerHTML = `
     <div>
       <div class="metric-lbl">Portfolio Value</div>
@@ -1309,9 +1311,9 @@ function renderPaperTracker() {
       <div class="metric-sub">Upstox STT, GST &amp; DP</div>
     </div>
     <div>
-      <div class="metric-lbl">Free Cash</div>
-      <div class="metric-val">₹${Math.round(snap.cash).toLocaleString('en-IN')}</div>
-      <div class="metric-sub">${Math.round((snap.cash / Math.max(1, snap.equity)) * 100)}% cash / margin</div>
+      <div class="metric-lbl">${mUsed > 0 ? 'Free Margin' : 'Free Cash'}</div>
+      <div class="metric-val">₹${Math.round(mUsed > 0 ? fMargin : snap.cash).toLocaleString('en-IN')}</div>
+      <div class="metric-sub">${mUsed > 0 ? 'Blocked ₹' + Math.round(mUsed).toLocaleString('en-IN') : Math.round((snap.cash / Math.max(1, snap.equity)) * 100) + '% uninvested'}</div>
     </div>`;
 
   const fmtPx = v => Number(v || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });

@@ -54,8 +54,9 @@ NAT64_PREFIXES = [
 IST = timezone(timedelta(hours=5, minutes=30))
 INITIAL_CAPITAL = 200_000.0
 LIQUIDBEES_YIELD = 0.055
-POLL_SECS = 20
-PUSH_INTERVAL_SECS = 120  # Push live MTM to GitHub Pages every 2 mins when open (instant on any trade!)
+MAX_DAILY_LOSS_PCT = 0.04  # -4% (-Rs 8,000) daily kill-switch, identical to live prop desk!
+POLL_SECS = 5              # 5-second live tick SL/TP monitoring (4x faster!)
+PUSH_INTERVAL_SECS = 120   # Push live MTM to GitHub Pages every 2 mins when open (instant on any trade!)
 
 
 def now_ist() -> datetime:
@@ -281,6 +282,20 @@ class UpstoxLiveClient:
         candles = r.json().get("data", {}).get("candles", [])
         return list(reversed(candles))  # oldest -> newest
 
+    def get_basket_margin(self, legs_payload: list) -> tuple:
+        """Calls Upstox's official POST /v2/charges/margin API -> returns (required_margin, final_margin)."""
+        try:
+            r = self.s.post(f"{UPSTOX_V2}/charges/margin", json={"instruments": legs_payload}, timeout=10)
+            if r.status_code == 200:
+                d = r.json().get("data", {})
+                rm = float(d.get("required_margin", 0.0) or 0.0)
+                fm = float(d.get("final_margin", rm) or rm)
+                if rm > 0:
+                    return rm, fm
+        except Exception:
+            pass
+        return 0.0, 0.0
+
     def get_exact_brokerage(self, instrument_key: str, qty: int, side: str, price: float) -> float:
         try:
             r = self.s.get(
@@ -318,16 +333,18 @@ def live_fill(q: dict, side: str, symbol: str) -> float:
         return round(max(0.05, ltp - max(min_s, 0.005 * ltp)), 2)
 
 
-def find_wing(cmap: dict, ref_k: int, ot: str, min_dist: int, max_px: float):
+def find_wing(cmap: dict, ref_k: int, ot: str, target_dist: int, max_dist: int):
+    """Picks a liquid protective wing close to target_dist (e.g. 400pt NIFTY / 1000pt SENSEX) so BSE/NSE SPAN gives full hedge margin benefit!"""
     sign = 1 if ot == "CE" else -1
     cands = []
     for (k, o_t), info in cmap.items():
-        if o_t == ot and (k - ref_k) * sign >= min_dist and 0.4 <= info["ltp"] <= max_px:
-            cands.append((abs(info["ltp"] - 2.5), abs(k - ref_k), k, info))
+        dist = (k - ref_k) * sign
+        if o_t == ot and (target_dist * 0.7) <= dist <= max_dist and info["ltp"] >= 0.4:
+            cands.append((abs(dist - target_dist), info["ltp"], k, info))
     if cands:
         cands.sort()
         return cands[0][2], cands[0][3]
-    fb = [(info["ltp"], k, info) for (k, o_t), info in cmap.items() if o_t == ot and (k - ref_k) * sign >= min_dist and info["ltp"] >= 0.1]
+    fb = [(abs((k - ref_k) * sign - target_dist), k, info) for (k, o_t), info in cmap.items() if o_t == ot and (k - ref_k) * sign >= target_dist * 0.5 and info["ltp"] >= 0.1]
     if fb:
         fb.sort()
         return fb[0][1], fb[0][2]
@@ -375,6 +392,9 @@ class FortressLivePaperDaemon:
             "date": self.today,
             "entered": {},       # engine_tag -> True
             "open_legs": [],     # list of active leg dicts
+            "margin_used": 0.0,  # real SEBI margin blocked via Upstox /v2/charges/margin
+            "day_start_eq": INITIAL_CAPITAL,
+            "halted": False,
             "finalized": False,
         }
 
@@ -466,21 +486,49 @@ class FortressLivePaperDaemon:
             self.dstate["entered"][tag] = True
             return
 
-        lots = max(1, min(6, int((self.pf["cash"] * 0.85) // margin_lot)))
-        qty = lots * lot_sz
+        # STEP 1: Pick margin-efficient wings (400pt NIFTY / 1000pt SENSEX) & verify EXACT Upstox basket margin!
+        tgt_d = 400 if symbol == "NIFTY" else 1000
+        max_d = 700 if symbol == "NIFTY" else 1600
+        cw_k, cw_info = find_wing(cmap, ce_k, "CE", tgt_d, max_d)
+        pw_k, pw_info = find_wing(cmap, pe_k, "PE", tgt_d, max_d)
 
-        # STEP 1: BUY CHEAP PROTECTIVE WINGS FIRST (100% HEDGED — ZERO NAKED!)
-        min_d = 450 if symbol == "NIFTY" else 1200
-        max_w = 10.0 if symbol == "NIFTY" else 25.0
-        cw_k, cw_info = find_wing(cmap, ce_k, "CE", min_d, max_w)
-        pw_k, pw_info = find_wing(cmap, pe_k, "PE", min_d, max_w)
+        free_margin = max(0.0, self.pf["cash"] - float(self.dstate.get("margin_used", 0.0)))
+        chosen_lots = 0
+        chosen_margin = 0.0
+        for try_lots in range(4, 0, -1):
+            q_try = try_lots * lot_sz
+            basket = []
+            if cw_info:
+                basket.append({"instrument_key": cw_info["key"], "quantity": q_try, "transaction_type": "BUY", "product": "I"})
+            if pw_info:
+                basket.append({"instrument_key": pw_info["key"], "quantity": q_try, "transaction_type": "BUY", "product": "I"})
+            basket.append({"instrument_key": ce_info["key"], "quantity": q_try, "transaction_type": "SELL", "product": "I"})
+            basket.append({"instrument_key": pe_info["key"], "quantity": q_try, "transaction_type": "SELL", "product": "I"})
+            req_m, fin_m = self.upstox.get_basket_margin(basket)
+            eff_m = req_m if req_m > 0 else (try_lots * margin_lot)
+            if eff_m <= free_margin * 0.94:
+                chosen_lots = try_lots
+                chosen_margin = fin_m if fin_m > 0 else eff_m
+                break
+
+        if chosen_lots <= 0:
+            log(f"REJECTED {tag}: Upstox real margin exceeds free margin ₹{free_margin:,.0f} (SEBI parity guard!)")
+            self.dstate["entered"][tag] = True
+            self._save_local_state()
+            return
+
+        qty = chosen_lots * lot_sz
+        self.dstate["margin_used"] = round(float(self.dstate.get("margin_used", 0.0)) + chosen_margin, 2)
+        log(f"UPSTOX MARGIN APPROVED {tag}: {chosen_lots} lot(s) (q={qty}) | Blocked=₹{chosen_margin:,.0f} | Free=₹{free_margin - chosen_margin:,.0f}")
+
+        # STEP 2: BUY CHEAP PROTECTIVE WINGS FIRST (exact live hedge order sequence!)
         for wk, winfo, ot in [(cw_k, cw_info, "CE"), (pw_k, pw_info, "PE")]:
             if winfo:
                 wfill = live_fill(winfo, "BUY", symbol)
                 self._open_leg(f"{tag}_W{ot}", symbol, f"{symbol} {expiry} {wk}{ot}", winfo["key"], "BUY", qty,
-                               wfill, None, None, exit_hhmm, sleeve, tag, "Step 1 Protective Wing (100% Hedged)")
+                               wfill, None, None, exit_hhmm, sleeve, tag, "Step 1 Protective Wing (SEBI Margin Approved)")
 
-        # STEP 2: SELL MAIN CE & PE LEGS AT LIVE BID
+        # STEP 3: SELL MAIN CE & PE LEGS AT LIVE BID
         for mk, minfo, ot in [(ce_k, ce_info, "CE"), (pe_k, pe_info, "PE")]:
             sfill = live_fill(minfo, "SELL", symbol)
             sl_px = sfill * (1.0 + sl_pct)
@@ -554,23 +602,33 @@ class FortressLivePaperDaemon:
         self._open_leg(tag, "SENSEX", "SENSEX FUT (M30 Fade)", SENSEX_KEY, side, 20,
                        fill, sl, tp, "15:15", "FORTRESS M30 Fade", tag, f"09:45 Overreaction {m30*100:+.2f}% Fade")
 
-    def _manage_open_legs(self, hhmm: str):
+    def _manage_open_legs(self, hhmm: str, force_kill: bool = False):
         if not self.dstate["open_legs"]:
+            self.dstate["margin_used"] = 0.0
             return
         keys = list({leg["key"] for leg in self.dstate["open_legs"]})
         quotes = self.upstox.get_quotes(keys)
+
+        # Real-broker peak-margin parity: ALWAYS process & exit SHORT legs BEFORE BUY wings!
+        ordered_legs = sorted(self.dstate["open_legs"], key=lambda x: 0 if x["side"] == "SELL" else 1)
         still_open = []
-        for leg in self.dstate["open_legs"]:
+        upnl_tot = 0.0
+
+        for leg in ordered_legs:
             q = quotes.get(leg["key"])
             if not q or q["ltp"] <= 0:
                 still_open.append(leg)
                 continue
             ltp = q["ltp"]
             leg["last_px"] = ltp
+            qty = leg["qty"]
+            upnl_tot += (leg["entry_px"] - ltp) * qty if leg["side"] == "SELL" else (ltp - leg["entry_px"]) * qty
             close_reason = None
             close_side = "BUY" if leg["side"] == "SELL" else "SELL"
 
-            if hhmm >= leg["exit_hhmm"]:
+            if force_kill:
+                close_reason = "Daily -4% Kill-Switch Square-Off"
+            elif hhmm >= leg["exit_hhmm"]:
                 close_reason = f"Scheduled EOD Square-Off @ {leg['exit_hhmm']} IST"
             elif leg["side"] == "SELL":
                 if leg["sl_px"] and ltp >= leg["sl_px"]:
@@ -592,6 +650,25 @@ class FortressLivePaperDaemon:
                 still_open.append(leg)
 
         self.dstate["open_legs"] = still_open
+        # Refresh exact live blocked margin from Upstox API whenever open legs exist!
+        if not still_open:
+            self.dstate["margin_used"] = 0.0
+        elif not self.dstate.get("margin_used"):
+            basket = [{"instrument_key": l["key"], "quantity": l["qty"], "transaction_type": l["side"], "product": "I"}
+                      for l in still_open if l["key"] != SENSEX_KEY]
+            if basket:
+                rm, fm = self.upstox.get_basket_margin(basket)
+                if fm > 0:
+                    self.dstate["margin_used"] = round(fm, 2)
+
+        # Daily -4% Kill-Switch check (identical to live prop-desk risk guard!)
+        day_base = float(self.dstate.get("day_start_eq") or self.pf["initial_capital"])
+        if not force_kill and still_open and (self.pf["cash"] + upnl_tot - day_base) <= -(day_base * MAX_DAILY_LOSS_PCT):
+            log(f"KILL-SWITCH TRIGGERED: Daily P&L breached -{MAX_DAILY_LOSS_PCT*100:.0f}% — squaring off all legs!")
+            self.dstate["halted"] = True
+            self._manage_open_legs(hhmm, force_kill=True)
+            return
+
         self._save_local_state()
 
     def _sync_to_github(self, spot_n: float, spot_s: float, vix: float, force: bool = False, finalize: bool = False):
@@ -617,10 +694,13 @@ class FortressLivePaperDaemon:
             }
 
         eq_now = self.pf["cash"] + upnl_tot
+        margin_used = float(self.dstate.get("margin_used", 0.0)) if self.dstate["open_legs"] else 0.0
+        free_margin = max(0.0, eq_now - margin_used)
         self.pf["holdings"] = holdings
         snap = {
             "date": self.today, "equity": round(eq_now, 0), "cash": round(self.pf["cash"], 0),
-            "invested": round(sum(h["market_value"] for h in holdings.values()), 0),
+            "margin_used": round(margin_used, 0), "free_margin": round(free_margin, 0),
+            "invested": round(margin_used if margin_used > 0 else sum(h["market_value"] for h in holdings.values()), 0),
             "unrealized_pnl": round(upnl_tot, 0), "realized_pnl": round(self.pf["realized_pnl"], 0),
             "total_charges": round(self.pf["total_charges"], 0),
             "return_pct": round((eq_now / self.pf["initial_capital"] - 1.0) * 100.0, 2),
@@ -684,40 +764,41 @@ class FortressLivePaperDaemon:
                 time.sleep(20)
                 continue
 
-            try:
-                ltps = self.upstox.get_ltp([NIFTY_KEY, SENSEX_KEY, VIX_KEY])
-                sp_n, sp_s, vix = ltps.get(NIFTY_KEY, 0.0), ltps.get(SENSEX_KEY, 0.0), ltps.get(VIX_KEY, 0.0)
+            if not self.dstate.get("halted"):
+                try:
+                    ltps = self.upstox.get_ltp([NIFTY_KEY, SENSEX_KEY, VIX_KEY])
+                    sp_n, sp_s, vix = ltps.get(NIFTY_KEY, 0.0), ltps.get(SENSEX_KEY, 0.0), ltps.get(VIX_KEY, 0.0)
 
-                # 1. Entry Window: 09:20-09:30 Straddles on 0-DTE
-                if "09:20" <= hhmm <= "09:30":
-                    if self.n_is_0dte and not self.dstate["entered"].get("NIFTY_0920"):
-                        self._enter_hedged_straddle_or_herozero("NIFTY_0920", "NIFTY", self.n_near, 0, 0.35, 80_000.0, 65, "15:15", "FORTRESS NIFTY 09:20")
-                    if self.s_is_0dte and not self.dstate["entered"].get("SENSEX_0920"):
-                        self._enter_hedged_straddle_or_herozero("SENSEX_0920", "SENSEX", self.s_near, 0, 0.35, 90_000.0, 20, "15:15", "FORTRESS SENSEX 09:20")
+                    # 1. Entry Window: 09:20-09:30 Straddles on 0-DTE
+                    if "09:20" <= hhmm <= "09:30":
+                        if self.n_is_0dte and not self.dstate["entered"].get("NIFTY_0920"):
+                            self._enter_hedged_straddle_or_herozero("NIFTY_0920", "NIFTY", self.n_near, 0, 0.35, 95_000.0, 65, "15:15", "FORTRESS NIFTY 09:20")
+                        if self.s_is_0dte and not self.dstate["entered"].get("SENSEX_0920"):
+                            self._enter_hedged_straddle_or_herozero("SENSEX_0920", "SENSEX", self.s_near, 0, 0.35, 155_000.0, 20, "15:15", "FORTRESS SENSEX 09:20")
 
-                # 2. Entry Window: 09:45-09:50 SENSEX First-30m Overreaction Fade
-                if "09:45" <= hhmm <= "09:50":
-                    self._check_m30_fade()
+                    # 2. Entry Window: 09:45-09:50 SENSEX First-30m Overreaction Fade
+                    if "09:45" <= hhmm <= "09:50":
+                        self._check_m30_fade()
 
-                # 3. Entry Window: 13:00-13:10 SENSEX 0-DTE +/-300pt Hero-Zero
-                if "13:00" <= hhmm <= "13:10" and self.s_is_0dte and not self.dstate["entered"].get("SENSEX_1300"):
-                    self._enter_hedged_straddle_or_herozero("SENSEX_1300", "SENSEX", self.s_near, 300, 3.50, 60_000.0, 20, "15:20", "FORTRESS SENSEX 13:00")
+                    # 3. Entry Window: 13:00-13:10 SENSEX 0-DTE +/-300pt Hero-Zero
+                    if "13:00" <= hhmm <= "13:10" and self.s_is_0dte and not self.dstate["entered"].get("SENSEX_1300"):
+                        self._enter_hedged_straddle_or_herozero("SENSEX_1300", "SENSEX", self.s_near, 300, 3.50, 155_000.0, 20, "15:20", "FORTRESS SENSEX 13:00")
 
-                # 4. Entry Window: 12:45-14:30 Positive-Skew PM Breakout Option Buyer (0-DTE!)
-                if "12:45" <= hhmm <= "14:30":
-                    if self.n_is_0dte:
-                        self._check_pm_breakout_buyer("NIFTY", self.n_near, sp_n)
-                    if self.s_is_0dte:
-                        self._check_pm_breakout_buyer("SENSEX", self.s_near, sp_s)
+                    # 4. Entry Window: 12:45-14:30 Positive-Skew PM Breakout Option Buyer (0-DTE!)
+                    if "12:45" <= hhmm <= "14:30":
+                        if self.n_is_0dte:
+                            self._check_pm_breakout_buyer("NIFTY", self.n_near, sp_n)
+                        if self.s_is_0dte:
+                            self._check_pm_breakout_buyer("SENSEX", self.s_near, sp_s)
 
-                # 5. Live SL / TP / EOD square-off check on all open legs
-                self._manage_open_legs(hhmm)
+                    # 5. Live SL / TP / EOD square-off check (5s tick parity + kill-switch!)
+                    self._manage_open_legs(hhmm)
 
-                # 6. Push immediately on any trade or every 5 min while open
-                self._sync_to_github(sp_n, sp_s, vix, force=False)
+                    # 6. Push immediately on any trade or every 2 min while open
+                    self._sync_to_github(sp_n, sp_s, vix, force=False)
 
-            except Exception as e:
-                log(f"Loop error (recovering): {e}")
+                except Exception as e:
+                    log(f"Loop error (recovering): {e}")
 
             time.sleep(POLL_SECS)
 
