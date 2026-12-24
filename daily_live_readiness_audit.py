@@ -266,10 +266,9 @@ def run_daily_audit(push_to_gh: bool = True) -> dict:
     for c in checks:
         print(f"  [{c['status']:4s}] {c['name']:34s} | {c['detail']}")
 
-    # Push audit summary into docs/paper_state.json on GitHub Pages
+    # Push audit summary into docs/paper_state.json on GitHub Pages (reuse already-fetched state!)
     if push_to_gh and gh and full_state:
         try:
-            full_state = gh.fetch_paper_state()
             if "plan_opt4_1m" in full_state.get("portfolios", {}):
                 full_state["portfolios"]["plan_opt4_1m"]["daily_audit"] = report
                 full_state["last_updated_ist"] = t_str
