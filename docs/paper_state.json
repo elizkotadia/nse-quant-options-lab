@@ -1,5 +1,5 @@
 {
-  "last_updated_ist": "2026-12-24 15:20 IST",
+  "last_updated_ist": "2026-12-24 15:23 IST",
   "last_market_date": "2026-12-24",
   "portfolios": {
     "plan_a": {
@@ -2998,14 +2998,14 @@
       "start_date": "2026-12-24",
       "nifty_start": 25332.2,
       "initial_capital": 200000.0,
-      "cash": 202094.77,
+      "cash": 202138.87798551586,
       "realized_pnl": 2094.77,
       "total_charges": 169.23,
       "total_trades": 4,
       "win_trades": 2,
       "open_swing": null,
-      "last_processed_date": null,
-      "status_note": "GCP LIVE STREAMING (15:20 IST \u00b7 NIFTY 25,267.3 \u00b7 SENSEX 82,155.0 \u00b7 VIX 12.75) \u2014 0 live hedged leg(s) open (MTM \u20b9+0) | 100% Real Bid/Ask + Upstox Brokerage API.",
+      "last_processed_date": "2026-12-24",
+      "status_note": "GCP LIVE DAEMON COMPLETE (2026-12-24 @ 15:23 IST) \u2014 100% Hedged, Flat Overnight in LiquidBees. Equity: \u20b9202,139 (+1.07%) | Trades: 4 (2 wins) | Exact Upstox Charges: \u20b9169.23.",
       "holdings": {},
       "journal": [
         {
@@ -3132,16 +3132,16 @@
       "equity_history": [
         {
           "date": "2026-12-24",
-          "equity": 202095.0,
-          "cash": 202095.0,
+          "equity": 202139.0,
+          "cash": 202139.0,
           "margin_used": 0.0,
-          "free_margin": 202095.0,
+          "free_margin": 202139.0,
           "invested": 0,
           "unrealized_pnl": 0.0,
           "realized_pnl": 2095.0,
           "total_charges": 169.0,
-          "return_pct": 1.05,
-          "nifty_pct": -0.26
+          "return_pct": 1.07,
+          "nifty_pct": -0.23
         }
       ],
       "daily_audit": {
