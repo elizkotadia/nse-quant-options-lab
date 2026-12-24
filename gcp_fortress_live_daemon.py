@@ -360,7 +360,7 @@ class UpstoxLiveClient:
             sq = min(rem, max_slice)
             slices.append({
                 "quantity": sq,
-                "product": "I",
+                "product": "D",          # NRML / Delivery: ZERO ₹59/leg broker RMS auto-square-off penalty!
                 "validity": "IOC",
                 "price": limit_px,
                 "tag": ALGO_NAME,
@@ -902,11 +902,14 @@ class FortressLivePaperDaemon:
                     close_reason = f"Live TP Hit (LTP ₹{ltp:.2f} >= ₹{leg['tp_px']:.2f})"
 
             if close_reason:
-                # NEVER skip selling a valuable BUY option on expiry (ITM Exercise STT trap!)
-                is_worthless = (ltp <= 0.15 and hhmm >= "15:15" and leg["key"] != SENSEX_KEY and (leg["side"] == "SELL" or ltp <= 0.10))
+                # On NRML expiry EOD (>= 15:15 IST): let clearly-OTM worthless dust wings (<= Rs 0.25, or bid <= Rs 0.10 & ltp <= Rs 0.50)
+                # expire at Rs 0.00 (saves Rs 23.60 brokerage + Rs 0 STT!), while ALWAYS selling any valuable/ITM BUY option (> Rs 0.50)!
+                bid_px = float(q.get("bid", 0.0) or 0.0)
+                is_otm_dust_wing = (leg["side"] == "BUY" and (ltp <= 0.25 or (bid_px <= 0.10 and ltp <= 0.50)))
+                is_worthless = (hhmm >= "15:15" and leg["key"] != SENSEX_KEY and (is_otm_dust_wing or (leg["side"] == "SELL" and ltp <= 0.15)))
                 xfill = 0.0 if is_worthless else live_fill(q, close_side, leg["symbol"])
                 if xfill == 0.0:
-                    close_reason = "Expired Worthless @ ₹0.05"
+                    close_reason = "Expired Worthless OTM @ ₹0.00 (₹0 Brokerage)"
                 self._close_leg(leg, xfill, close_reason, quote=q)
             else:
                 still_open.append(leg)
@@ -1218,9 +1221,9 @@ class FortressLivePaperDaemon:
                     if "09:45" <= hhmm <= "09:50":
                         self._check_m30_fade()
 
-                    # 3. Entry Window: 13:00-13:10 SENSEX 0-DTE +/-400pt Hero-Zero (SEBI 1L verified: -3.3% DD, 1.03 OOS Sharpe!)
+                    # 3. Entry Window: 13:00-13:10 SENSEX 0-DTE +/-400pt Hero-Zero (exits 15:15 IST — 5m ahead of broker RMS!)
                     if "13:00" <= hhmm <= "13:10" and self.s_is_0dte and not self.dstate["entered"].get("SENSEX_1300"):
-                        self._enter_hedged_straddle_or_herozero("SENSEX_1300", "SENSEX", self.s_near, 400, 3.00, 155_000.0, 20, "15:20", "FORTRESS SENSEX 13:00 (±400)")
+                        self._enter_hedged_straddle_or_herozero("SENSEX_1300", "SENSEX", self.s_near, 400, 3.00, 155_000.0, 20, "15:15", "FORTRESS SENSEX 13:00 (±400)")
 
                     # 4. Entry Window: 12:45-14:30 Positive-Skew PM Breakout Option Buyer (0-DTE!)
                     if "12:45" <= hhmm <= "14:30":
