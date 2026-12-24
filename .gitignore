@@ -2,6 +2,8 @@
 __pycache__/
 *.pyc
 .env
+opt4_live_journal.csv
+trade_journal.csv
 data/*.pkl
 data/*.parquet
 data/intraday_1m/

@@ -25,7 +25,15 @@ UPSTOX_BASE = "https://api.upstox.com/v2"
 
 
 def upstox_headers():
-    token = os.environ.get("UPSTOX_ACCESS_TOKEN", "")
+    token = os.environ.get("UPSTOX_ACCESS_TOKEN", "").strip()
+    if not token:
+        env_path = os.path.join(ROOT_DIR, ".env")
+        if os.path.exists(env_path):
+            for line in open(env_path):
+                line = line.strip()
+                if line.startswith("UPSTOX_ACCESS_TOKEN="):
+                    token = line.split("=", 1)[1].strip().strip('"').strip("'")
+                    break
     if not token:
         return None
     return {

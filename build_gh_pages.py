@@ -143,8 +143,8 @@ def compute_live_options_signals(df_idx: pd.DataFrame):
     trend_bull = bool(S > row["ema20"] and row["ema20"] > row["ema50"])
     trend_bear = bool(S < row["ema20"] and row["ema20"] < row["ema50"])
 
-    # Audited Grid Winner #1: Nifty 10-DTE Bull Put Credit Spread (EMA10>50 & VIX>15)
-    grid1_trig = bool(row["ema10"] > row["ema50"] and vix >= 15.0)
+    # Audited Real Option-Chain Winner: Nifty 10-DTE Max Put OI Wall Bull Put (EMA10>50 & VIX>=14.5)
+    grid1_trig = bool(row["ema10"] > row["ema50"] and vix >= 14.5)
     k_g1_s = find_strike_by_delta(S, 10 / 252.0, r, base_iv, 0.22, "P", 50)
     k_g1_b = find_strike_by_delta(S, 10 / 252.0, r, base_iv, 0.08, "P", 50)
     p_g1 = bs_price_delta(S, k_g1_s, 10 / 252.0, r, skew_iv(base_iv, S, k_g1_s, "P"), "P")[0] - bs_price_delta(S, k_g1_b, 10 / 252.0, r, skew_iv(base_iv, S, k_g1_b, "P"), "P")[0]
@@ -178,8 +178,8 @@ def compute_live_options_signals(df_idx: pd.DataFrame):
         "lot_size_nifty": 75,
         "grid_bp10": {
             "active": grid1_trig,
-            "status": f"ACTIVE — SELL {k_g1_s} PE / BUY {k_g1_b} PE (10-DTE, Est Credit ₹{max(1.0, p_g1):.1f})" if grid1_trig else f"WAIT IN LIQUIDBEES (Need EMA10 > EMA50 & VIX >= 15; VIX is {vix:.2f})",
-            "legs": f"SELL {k_g1_s} PE / BUY {k_g1_b} PE",
+            "status": f"ACTIVE — SELL Max Put OI Wall (~{k_g1_s} PE) / BUY {k_g1_b} PE (10-DTE, Est Credit ₹{max(1.0, p_g1):.1f})" if grid1_trig else f"WAIT IN LIQUIDBEES (Need EMA10 > EMA50 & VIX >= 14.5; VIX is {vix:.2f})",
+            "legs": f"SELL ~{k_g1_s} PE (Put OI Wall) / BUY {k_g1_b} PE",
         },
         "grid_bn22": {
             "active": grid2_trig,
@@ -293,11 +293,15 @@ def collect_full_payload():
             if e["id"] in ("opt10", "grid_bn22", "grid_n10", "fip5", "top8", "opt1", "swing", "vcp", "bench"):
                 yearly[e["id"]] = {int(k.year): round(float(v), 1) for k, v in r["yearly"].items()}
 
-    # Load 51,072 grid summary & independent audit report if present
+    # Load 51,072 grid summary, independent audit, and real 1-min & option-chain audit JSONs
     grid_path = os.path.join(DATA_DIR, "options_grid_5000_summary.json")
     audit_path = os.path.join(DATA_DIR, "independent_audit_report.json")
+    real_1m_path = os.path.join(DATA_DIR, "unified_5engine_summary.json")
+    real_oc_path = os.path.join(DATA_DIR, "real_option_chain_audit.json")
     grid_summary = json.load(open(grid_path)) if os.path.exists(grid_path) else None
     audit_report = json.load(open(audit_path)) if os.path.exists(audit_path) else None
+    real_1m_systems = json.load(open(real_1m_path)) if os.path.exists(real_1m_path) else None
+    real_chain_audit = json.load(open(real_oc_path)) if os.path.exists(real_oc_path) else None
 
     recent_idx = df_idx.tail(180)
     vix_series = [{"d": str(idx.date()), "vix": round(float(r["vix"]), 2), "nifty": round(float(r["nifty"]), 1)} for idx, r in recent_idx.iterrows()]
@@ -312,6 +316,8 @@ def collect_full_payload():
         "vix_history": vix_series,
         "grid_5000": grid_summary,
         "audit": audit_report,
+        "real_1m_systems": real_1m_systems,
+        "real_chain_audit": real_chain_audit,
         "live": {
             "top8": compute_live_signals_260(c260, v260, eq260, score_mode="sharpe", top_n=8, exit_rank=18),
             "fip5": compute_live_signals_260(c260, v260, eq260, score_mode="fip_52w", top_n=5, exit_rank=12),

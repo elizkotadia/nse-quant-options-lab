@@ -25,6 +25,7 @@ Usage:
 
 import os
 import sys
+import csv
 import time
 import json
 import math
@@ -37,6 +38,16 @@ UPSTOX_BASE = "https://api.upstox.com/v2"
 NIFTY_KEY = "NSE_INDEX|Nifty 50"
 SENSEX_KEY = "BSE_INDEX|SENSEX"
 VIX_KEY = "NSE_INDEX|India VIX"
+JOURNAL_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "opt4_live_journal.csv")
+
+
+def log_opt4(mode: str, engine: str, symbol: str, action: str, qty: int, price: float, note: str):
+    exists = os.path.exists(JOURNAL_PATH)
+    with open(JOURNAL_PATH, "a", newline="") as f:
+        w = csv.writer(f)
+        if not exists:
+            w.writerow(["timestamp_ist", "mode", "engine", "symbol", "action", "qty", "price", "note"])
+        w.writerow([datetime.now().strftime("%Y-%m-%d %H:%M:%S"), mode, engine, symbol, action, qty, round(price, 2), note])
 
 
 def load_token():
@@ -279,9 +290,89 @@ def mode_synpanic(client: UpstoxClient, dry_run: bool = True):
         time.sleep(60)
 
 
+def mode_optimal(client: UpstoxClient, capital: float = 200_000.0, dry_run: bool = True):
+    """
+    One-Command OPT-4 Most Optimal Real-Price Options Dispatcher:
+      - NIFTY Expiry Day  -> Engine 1: 09:20 NIFTY Deep-Wing ATM Straddle (35% SL, buy wings FIRST!)
+      - SENSEX Expiry Day -> Engine 2: 13:00 SENSEX +/-300pt Hero-Zero Harvester (350% Tail SL, buy wings FIRST!)
+      - Non-Expiry Day    -> Engine 3: 09:35-14:30 Live 1-Min NIFTY Synthetic-Basis Put-Panic (Delay-1, 40% SL, 45m)
+      - Daily Check       -> Engine 4: Bi-Weekly Max Put OI Wall Bull Put (ONLY when VIX >= 14.5)
+    """
+    today_str = date.today().strftime("%Y-%m-%d")
+    mode_lbl = "DRY-RUN" if dry_run else "LIVE"
+    ltps = client.get_ltp([NIFTY_KEY, SENSEX_KEY, VIX_KEY])
+    n_spot, s_spot, vix = ltps.get(NIFTY_KEY, 0.0), ltps.get(SENSEX_KEY, 0.0), ltps.get(VIX_KEY, 0.0)
+    n_exps = client.get_expiries(NIFTY_KEY)
+    s_exps = client.get_expiries(SENSEX_KEY)
+    n_near = n_exps[0] if n_exps else None
+    s_near = s_exps[0] if s_exps else None
+
+    print(f"\n=== OPT-4 MOST OPTIMAL ENGINE DISPATCHER [{mode_lbl}] ({datetime.now().strftime('%Y-%m-%d %H:%M:%S')} IST) ===")
+    print(f"Capital: ₹{capital:,.0f} | NIFTY: {n_spot:.1f} (Exp {n_near}) | SENSEX: {s_spot:.1f} (Exp {s_near}) | VIX: {vix:.2f}")
+
+    if n_near == today_str:
+        lots = max(1, int((capital * 0.85) // 80_000))
+        qty = lots * 65
+        ch = client.get_option_chain(NIFTY_KEY, n_near)
+        info = parse_chain_summary(ch, n_spot, 50)
+        atm, cw, pw = info["atm"], info["ce_wing"], info["pe_wing"]
+        print(f"\n[OPT-4 ENGINE 1 ACTIVE] NIFTY 0-DTE 09:20 Deep-Wing ATM Straddle ({lots} lots = {qty} qty)")
+        if atm and cw and pw:
+            # STEP 1: Buy cheap deep wings FIRST for Rs 80k SEBI margin benefit!
+            client.place_order(cw["ce_key"], qty, "BUY", price=cw["ce_ask"], order_type="MARKET", dry_run=dry_run)
+            client.place_order(pw["pe_key"], qty, "BUY", price=pw["pe_ask"], order_type="MARKET", dry_run=dry_run)
+            log_opt4(mode_lbl, "NIFTY_0DTE_920", f"NIFTY {cw['strike']:.0f}CE+{pw['strike']:.0f}PE", "BUY_WINGS", qty, cw["ce_ask"] + pw["pe_ask"], "Step 1 SEBI Margin Hedge")
+            # STEP 2: Sell ATM CE & PE + attach 35% SL orders
+            client.place_order(atm["ce_key"], qty, "SELL", price=atm["ce_bid"], order_type="MARKET", dry_run=dry_run)
+            client.place_order(atm["pe_key"], qty, "SELL", price=atm["pe_bid"], order_type="MARKET", dry_run=dry_run)
+            ce_sl = round(atm["ce_ltp"] * 1.35, 1)
+            pe_sl = round(atm["pe_ltp"] * 1.35, 1)
+            client.place_order(atm["ce_key"], qty, "BUY", price=round(ce_sl * 1.02, 1), order_type="SL", trigger_price=ce_sl, dry_run=dry_run)
+            client.place_order(atm["pe_key"], qty, "BUY", price=round(pe_sl * 1.02, 1), order_type="SL", trigger_price=pe_sl, dry_run=dry_run)
+            log_opt4(mode_lbl, "NIFTY_0DTE_920", f"NIFTY {atm['strike']:.0f} STRADDLE", "SELL_STRADDLE", qty, atm["ce_bid"] + atm["pe_bid"], f"35% SL CE={ce_sl} PE={pe_sl}; square off 15:15")
+            print(f"  Logged to {JOURNAL_PATH}. Square off surviving legs at 15:15 IST.")
+
+    elif s_near == today_str:
+        lots = max(1, int((capital * 0.85) // 60_000))
+        qty = lots * 20
+        now = datetime.now()
+        print(f"\n[OPT-4 ENGINE 2 ACTIVE TODAY] SENSEX 0-DTE 13:00 Hero-Zero Harvester ({lots} lots = {qty} qty)")
+        if now.hour < 13:
+            print(f"  Current time is {now.strftime('%H:%M')} IST — Engine 2 fires strictly at 13:00 IST!")
+            print("  Showing live preview of strikes right now (re-run at 13:00 IST for exact 13:00 centered strikes):")
+        ch = client.get_option_chain(SENSEX_KEY, s_near)
+        info = parse_chain_summary(ch, s_spot, 100)
+        atm_k = round(s_spot / 100) * 100
+        ce_300 = min(info["rows"], key=lambda r: abs(r["strike"] - (atm_k + 300)))
+        pe_300 = min(info["rows"], key=lambda r: abs(r["strike"] - (atm_k - 300)))
+        cw, pw = info["ce_wing"], info["pe_wing"]
+        if cw and pw:
+            exec_dry = dry_run or (now.hour < 13)  # Safety guard: NEVER fire live before 13:00 IST!
+            if not dry_run and now.hour < 13:
+                print("  [SAFETY GUARD] Forcing dry-run preview before 13:00 IST. Re-run at 13:00 IST with --live.")
+            client.place_order(cw["ce_key"], qty, "BUY", price=cw["ce_ask"], order_type="MARKET", dry_run=exec_dry)
+            client.place_order(pw["pe_key"], qty, "BUY", price=pw["pe_ask"], order_type="MARKET", dry_run=exec_dry)
+            client.place_order(ce_300["ce_key"], qty, "SELL", price=ce_300["ce_bid"], order_type="MARKET", dry_run=exec_dry)
+            client.place_order(pe_300["pe_key"], qty, "SELL", price=pe_300["pe_bid"], order_type="MARKET", dry_run=exec_dry)
+            ce_sl = round(ce_300["ce_ltp"] * 4.50, 1)
+            pe_sl = round(pe_300["pe_ltp"] * 4.50, 1)
+            client.place_order(ce_300["ce_key"], qty, "BUY", price=round(ce_sl * 1.02, 1), order_type="SL", trigger_price=ce_sl, dry_run=exec_dry)
+            client.place_order(pe_300["pe_key"], qty, "BUY", price=round(pe_sl * 1.02, 1), order_type="SL", trigger_price=pe_sl, dry_run=exec_dry)
+            log_opt4("DRY-RUN" if exec_dry else "LIVE", "SENSEX_0DTE_1300", f"SENSEX {ce_300['strike']:.0f}CE+{pe_300['strike']:.0f}PE", "SELL_HEROZERO", qty, ce_300["ce_bid"] + pe_300["pe_bid"], f"Wings {cw['strike']:.0f}/{pw['strike']:.0f}; 350% Tail SL CE={ce_sl} PE={pe_sl}")
+            print(f"  Logged to {JOURNAL_PATH}. Hold to 15:20 IST.")
+
+    else:
+        print("\n[OPT-4 ENGINE 3 ACTIVE] Non-Expiry Day -> Launching Live NIFTY 1-Min Synthetic-Basis Put-Panic Monitor!")
+        mode_synpanic(client, dry_run=dry_run)
+
+    # Always print Engine 4 Swing Put-Wall status too
+    mode_scan(client, dry_run=True)
+
+
 def main():
     ap = argparse.ArgumentParser(description="Live Upstox 1-Min Options Scanner & Bot (Safe Dry-Run Default)")
-    ap.add_argument("--mode", choices=["scan", "synpanic"], default="scan")
+    ap.add_argument("--mode", choices=["scan", "synpanic", "optimal"], default="scan")
+    ap.add_argument("--capital", type=float, default=200_000.0)
     ap.add_argument("--live", action="store_true", help="Actually submit orders to Upstox (default: dry-run)")
     args = ap.parse_args()
 
@@ -291,6 +382,8 @@ def main():
         mode_scan(client, dry_run=not args.live)
     elif args.mode == "synpanic":
         mode_synpanic(client, dry_run=not args.live)
+    elif args.mode == "optimal":
+        mode_optimal(client, capital=args.capital, dry_run=not args.live)
 
 
 if __name__ == "__main__":
