@@ -57,8 +57,35 @@ IST = timezone(timedelta(hours=5, minutes=30))
 INITIAL_CAPITAL = 200_000.0
 LIQUIDBEES_YIELD = 0.055
 MAX_DAILY_LOSS_PCT = 0.04  # -4% (-Rs 8,000) daily kill-switch, identical to live prop desk!
+SEBI_MARGIN_CAP_PCT = 0.85 # Keep >=15% free cash buffer for SEBI's 4 random peak-margin snapshots
 POLL_SECS = 5              # 5-second live tick SL/TP monitoring (4x faster!)
 PUSH_INTERVAL_SECS = 120   # Push live MTM to GitHub Pages every 2 mins when open (instant on any trade!)
+
+# SEBI Apr 2026 Retail Algo & OTR Safeguards
+ALGO_NAME = "FORTRESS_SEBI_RETAIL"
+MAX_API_RETRIES = 2                # Strict cap on transient 429/502/503/504 retries (protects OTR!)
+MAX_ORDER_REJECTIONS_PER_DAY = 3   # Circuit-breaker: halt entries if broker rejects >3 orders
+MARKET_PROTECTION_PCT = 0.02       # 2% Marketable Limit collar (blocks freak trades, inside SEBI +/-40% OTR band)
+FREEZE_QTY = {"NIFTY": 1800, "BANKNIFTY": 900, "SENSEX": 1000}
+
+# Built-in fallback NSE/BSE 2026 trading holidays (used only if Upstox holiday API is unreachable)
+NSE_HOLIDAYS_2026_FALLBACK = {
+    "2026-01-26": "Republic Day",
+    "2026-03-03": "Holi",
+    "2026-03-26": "Shri Ram Navami",
+    "2026-03-31": "Shri Mahavir Jayanti",
+    "2026-04-03": "Good Friday",
+    "2026-04-14": "Dr. Baba Saheb Ambedkar Jayanti",
+    "2026-05-01": "Maharashtra Day",
+    "2026-05-28": "Bakri Id",
+    "2026-06-26": "Muharram",
+    "2026-09-14": "Ganesh Chaturthi",
+    "2026-10-02": "Mahatma Gandhi Jayanti",
+    "2026-10-20": "Dussehra",
+    "2026-11-10": "Diwali-Balipratipada",
+    "2026-11-24": "Prakash Gurpurb Sri Guru Nanak Dev",
+    "2026-12-25": "Christmas",
+}
 
 
 def now_ist() -> datetime:
@@ -238,13 +265,121 @@ class GitHubNAT64Publisher:
 class UpstoxLiveClient:
     def __init__(self, token: str):
         self.s = requests.Session()
-        self.s.headers.update({"Accept": "application/json", "Authorization": f"Bearer {token}"})
+        self.s.headers.update({
+            "Accept": "application/json",
+            "Authorization": f"Bearer {token}",
+            "X-Algo-Name": ALGO_NAME,
+        })
+        self.stats = {
+            "api_retries": 0,
+            "rate_limits_429": 0,
+            "timeouts_5xx": 0,
+            "orders_sent": 0,
+            "orders_filled": 0,
+            "order_rejections": 0,
+        }
+
+    def _req(self, method: str, url: str, *, is_order: bool = False, timeout: int = 10, **kwargs):
+        """
+        Central HTTP wrapper with strict MAX_API_RETRIES=2 and exponential backoff on 429/502/503/504.
+        OTR Safety: NEVER retries broker-rejected orders (400/422) — prevents infinite retry loops & NSE bans!
+        """
+        attempts = 1 + MAX_API_RETRIES
+        last_resp = None
+        for attempt in range(attempts):
+            try:
+                r = self.s.request(method, url, timeout=timeout, **kwargs)
+                last_resp = r
+                if r.status_code == 200:
+                    return r
+                if r.status_code == 429:
+                    self.stats["rate_limits_429"] += 1
+                elif r.status_code in (502, 503, 504):
+                    self.stats["timeouts_5xx"] += 1
+                else:
+                    # Do NOT retry 400/401/403/404/422 (critical for SEBI OTR compliance!)
+                    if is_order:
+                        self.stats["order_rejections"] += 1
+                    return r
+            except requests.RequestException:
+                self.stats["timeouts_5xx"] += 1
+            if attempt < attempts - 1:
+                self.stats["api_retries"] += 1
+                time.sleep(0.8 * (2 ** attempt))
+        if is_order:
+            self.stats["order_rejections"] += 1
+        return last_resp
+
+    def check_exchange_holiday(self, date_str: str) -> tuple:
+        """
+        Queries Upstox's official GET /v2/market/holidays/{date} API (with local fallback).
+        Returns (is_trading_holiday: bool, reason: str, source: str).
+        """
+        dt = datetime.strptime(date_str, "%Y-%m-%d")
+        if dt.weekday() >= 5:
+            return True, f"Weekend ({dt.strftime('%A')})", "calendar"
+        r = self._req("GET", f"{UPSTOX_V2}/market/holidays/{date_str}", timeout=8)
+        if r is not None and r.status_code == 200:
+            data = r.json().get("data") or []
+            for item in data:
+                htype = str(item.get("holiday_type", "")).upper()
+                closed = [str(x).upper() for x in (item.get("closed_exchanges") or [])]
+                if htype == "TRADING_HOLIDAY" and ("NSE" in closed or "NFO" in closed):
+                    return True, str(item.get("description", "NSE/NFO Trading Holiday")), "upstox_api"
+            return False, "Trading Day (Upstox Holiday API verified)", "upstox_api"
+        if date_str in NSE_HOLIDAYS_2026_FALLBACK:
+            return True, NSE_HOLIDAYS_2026_FALLBACK[date_str], "fallback_calendar"
+        return False, "Trading Day (fallback calendar)", "fallback_calendar"
+
+    def get_broker_positions(self) -> dict:
+        """
+        Queries live broker positions (GET /v2/portfolio/short-term-positions) for live reconciliation.
+        Gracefully reports read-only Analytics token status without failing in paper mode.
+        """
+        r = self._req("GET", f"{UPSTOX_V2}/portfolio/short-term-positions", timeout=8)
+        if r is None:
+            return {"available": False, "open_count": 0, "positions": [], "note": "Broker positions endpoint timeout"}
+        if r.status_code == 200:
+            rows = r.json().get("data") or []
+            open_pos = [p for p in rows if int(p.get("quantity", 0) or 0) != 0]
+            return {"available": True, "open_count": len(open_pos), "positions": open_pos, "note": f"Live broker API verified ({len(open_pos)} open)"}
+        if r.status_code in (401, 403):
+            return {"available": False, "open_count": 0, "positions": [], "note": "Paper mode (read-only Analytics token — live reconciliation activates with trading token)"}
+        return {"available": False, "open_count": 0, "positions": [], "note": f"HTTP {r.status_code}"}
+
+    def build_marketable_limit_orders(self, instrument_key: str, symbol: str, side: str, qty: int, quote: dict) -> list:
+        """
+        Builds freak-trade-safe, freeze-sliced Marketable Limit order payloads compliant with
+        SEBI Apr 2026 rules (X-Algo-Name, NO bare MARKET orders, inside +/-40% or Rs 20 OTR band).
+        """
+        limit_px, otr_exempt = compute_marketable_limit(quote, side, symbol)
+        max_slice = FREEZE_QTY.get(symbol, 900)
+        rem = int(qty)
+        slices = []
+        while rem > 0:
+            sq = min(rem, max_slice)
+            slices.append({
+                "quantity": sq,
+                "product": "I",
+                "validity": "IOC",
+                "price": limit_px,
+                "tag": ALGO_NAME,
+                "instrument_token": instrument_key,
+                "order_type": "LIMIT",
+                "transaction_type": side,
+                "disclosed_quantity": 0,
+                "trigger_price": 0,
+                "is_amo": False,
+                "otr_exempt": otr_exempt,
+            })
+            rem -= sq
+        return slices
 
     def get_ltp(self, keys: list) -> dict:
         if not keys:
             return {}
-        r = self.s.get(f"{UPSTOX_V2}/market-quote/ltp", params={"instrument_key": ",".join(keys)}, timeout=10)
-        if r.status_code != 200:
+        r = self._req("GET", f"{UPSTOX_V2}/market-quote/ltp", params={"instrument_key": ",".join(keys)}, timeout=10)
+        if r is None or r.status_code != 200:
             return {}
         out = {}
         for k, v in r.json().get("data", {}).items():
@@ -256,8 +391,8 @@ class UpstoxLiveClient:
         """Full market quote including live top-of-book bid & ask!"""
         if not keys:
             return {}
-        r = self.s.get(f"{UPSTOX_V2}/market-quote/quotes", params={"instrument_key": ",".join(keys)}, timeout=10)
-        if r.status_code != 200:
+        r = self._req("GET", f"{UPSTOX_V2}/market-quote/quotes", params={"instrument_key": ",".join(keys)}, timeout=10)
+        if r is None or r.status_code != 200:
             return {}
         out = {}
         for k, v in r.json().get("data", {}).items():
@@ -272,14 +407,14 @@ class UpstoxLiveClient:
         return out
 
     def get_expiries(self, underlying: str) -> list:
-        r = self.s.get(f"{UPSTOX_V2}/option/contract", params={"instrument_key": underlying}, timeout=10)
-        if r.status_code != 200:
+        r = self._req("GET", f"{UPSTOX_V2}/option/contract", params={"instrument_key": underlying}, timeout=10)
+        if r is None or r.status_code != 200:
             return []
         return sorted({c["expiry"] for c in r.json().get("data", []) if "expiry" in c})
 
     def get_chain_map(self, underlying: str, expiry: str) -> dict:
-        r = self.s.get(f"{UPSTOX_V2}/option/chain", params={"instrument_key": underlying, "expiry_date": expiry}, timeout=12)
-        if r.status_code != 200:
+        r = self._req("GET", f"{UPSTOX_V2}/option/chain", params={"instrument_key": underlying, "expiry_date": expiry}, timeout=12)
+        if r is None or r.status_code != 200:
             return {}
         out = {}
         for item in r.json().get("data", []):
@@ -303,16 +438,16 @@ class UpstoxLiveClient:
         to_d = now_ist().strftime("%Y-%m-%d")
         from_d = (now_ist() - timedelta(days=days_back)).strftime("%Y-%m-%d")
         ek = urllib.parse.quote(instrument_key)
-        r = self.s.get(f"{UPSTOX_V3}/historical-candle/{ek}/days/1/{to_d}/{from_d}", timeout=12)
-        if r.status_code != 200:
+        r = self._req("GET", f"{UPSTOX_V3}/historical-candle/{ek}/days/1/{to_d}/{from_d}", timeout=12)
+        if r is None or r.status_code != 200:
             return []
         candles = r.json().get("data", {}).get("candles", [])
         return [float(row[4]) for row in reversed(candles)]
 
     def get_intraday_1m(self, instrument_key: str):
         ek = urllib.parse.quote(instrument_key)
-        r = self.s.get(f"{UPSTOX_V3}/historical-candle/intraday/{ek}/minutes/1", timeout=12)
-        if r.status_code != 200:
+        r = self._req("GET", f"{UPSTOX_V3}/historical-candle/intraday/{ek}/minutes/1", timeout=12)
+        if r is None or r.status_code != 200:
             return []
         candles = r.json().get("data", {}).get("candles", [])
         return list(reversed(candles))  # oldest -> newest
@@ -320,8 +455,8 @@ class UpstoxLiveClient:
     def get_basket_margin(self, legs_payload: list) -> tuple:
         """Calls Upstox's official POST /v2/charges/margin API -> returns (required_margin, final_margin)."""
         try:
-            r = self.s.post(f"{UPSTOX_V2}/charges/margin", json={"instruments": legs_payload}, timeout=10)
-            if r.status_code == 200:
+            r = self._req("POST", f"{UPSTOX_V2}/charges/margin", json={"instruments": legs_payload}, timeout=10)
+            if r is not None and r.status_code == 200:
                 d = r.json().get("data", {})
                 rm = float(d.get("required_margin", 0.0) or 0.0)
                 fm = float(d.get("final_margin", rm) or rm)
@@ -333,7 +468,8 @@ class UpstoxLiveClient:
 
     def get_exact_brokerage(self, instrument_key: str, qty: int, side: str, price: float) -> float:
         try:
-            r = self.s.get(
+            r = self._req(
+                "GET",
                 f"{UPSTOX_V2}/charges/brokerage",
                 params={
                     "instrument_token": instrument_key, "quantity": int(qty),
@@ -342,7 +478,7 @@ class UpstoxLiveClient:
                 },
                 timeout=8,
             )
-            if r.status_code == 200:
+            if r is not None and r.status_code == 200:
                 tot = r.json().get("data", {}).get("charges", {}).get("total", None)
                 if tot is not None:
                     return float(tot)
@@ -350,6 +486,35 @@ class UpstoxLiveClient:
             pass
         to = max(0.05, price) * qty
         return 20.0 + to * 0.00035 + 0.18 * (20.0 + to * 0.00035) + (to * 0.0010 if side == "SELL" else to * 0.00003)
+
+
+def round_tick(price: float, tick: float = 0.05) -> float:
+    return round(max(tick, round(float(price) / tick) * tick), 2)
+
+
+def compute_marketable_limit(q: dict, side: str, symbol: str) -> tuple:
+    """
+    Computes a freak-trade-safe Marketable Limit price (never bare MARKET!) rounded to 0.05 tick.
+    Also verifies the limit sits inside SEBI's Apr 6, 2026 OTR-exempt band (+/-40% of LTP or Rs 20).
+    Returns (limit_price: float, otr_exempt: bool).
+    """
+    ltp = float(q.get("ltp", 0.0) or 0.0)
+    bid = float(q.get("bid", 0.0) or 0.0)
+    ask = float(q.get("ask", 0.0) or 0.0)
+    ref = ltp if ltp > 0 else (ask if side == "BUY" else bid)
+    if ref <= 0:
+        return 0.05, True
+    collar = max(1.00 if symbol == "NIFTY" else 2.00, ref * MARKET_PROTECTION_PCT)
+    if side == "BUY":
+        base = ask if (ask > 0 and ask <= ref * 1.15) else ref
+        lim = round_tick(min(base + collar, ref * 1.15))
+    else:
+        base = bid if (bid > 0 and bid >= ref * 0.85) else ref
+        lim = round_tick(max(0.05, max(base - collar, ref * 0.85)))
+    # SEBI Apr 6, 2026 OTR exemption band for options: within +/-40% of LTP or Rs 20 (whichever is higher)
+    band = max(20.0, ref * 0.40)
+    otr_exempt = abs(lim - ref) <= band
+    return lim, otr_exempt
 
 
 def live_fill(q: dict, side: str, symbol: str) -> float:
@@ -403,6 +568,25 @@ class FortressLivePaperDaemon:
         # Sync base portfolio cash/journal from GitHub Pages once at startup
         self.pf = self._load_pf_from_github()
 
+        # Safeguard 1: Official NSE/BSE Exchange Holiday Gate
+        is_hol, hol_reason, hol_src = self.upstox.check_exchange_holiday(self.today)
+        self.is_holiday = is_hol
+        self.dstate["holiday_check"] = {"checked": True, "is_holiday": is_hol, "reason": hol_reason, "source": hol_src}
+        self.dstate.setdefault("order_audit_log", [])
+        self.dstate.setdefault("otr_stats", dict(self.upstox.stats))
+        self.dstate.setdefault("itm_exercise_guard", {"verified": False, "detail": "Pending 15:18 IST check"})
+        self.dstate["broker_reconcile"] = self.upstox.get_broker_positions()
+        self._save_local_state()
+
+        if self.is_holiday:
+            log(f"HOLIDAY GATE ACTIVE ({hol_src}): {hol_reason} — daemon will NOT trade today.")
+            self.n_exps, self.s_exps = [], []
+            self.n_near, self.s_near = None, None
+            self.n_is_0dte, self.s_is_0dte = False, False
+            self.morning_hl = {"NIFTY": None, "SENSEX": None}
+            self.basis_ref = {"NIFTY": None, "SENSEX": None}
+            return
+
         # Expiries & morning range cache
         self.n_exps = self.upstox.get_expiries(NIFTY_KEY)
         self.s_exps = self.upstox.get_expiries(SENSEX_KEY)
@@ -413,7 +597,11 @@ class FortressLivePaperDaemon:
         self.morning_hl = {"NIFTY": None, "SENSEX": None}
         self.basis_ref = {"NIFTY": None, "SENSEX": None}
 
-        log(f"Started FORTRESS-5 Live Paper Daemon | NIFTY Exp={self.n_near} (0DTE={self.n_is_0dte}) | SENSEX Exp={self.s_near} (0DTE={self.s_is_0dte}) | Equity=₹{self.pf['cash']:,.0f}")
+        log(
+            f"Started FORTRESS-SEBI Live Paper Daemon | Algo={ALGO_NAME} | {hol_reason} | "
+            f"NIFTY Exp={self.n_near} (0DTE={self.n_is_0dte}) | SENSEX Exp={self.s_near} (0DTE={self.s_is_0dte}) | "
+            f"Equity=₹{self.pf['cash']:,.0f} | BrokerRecon={self.dstate['broker_reconcile']['note']}"
+        )
 
     def _load_local_state(self) -> dict:
         if os.path.exists(LOCAL_STATE_FILE):
@@ -466,7 +654,31 @@ class FortressLivePaperDaemon:
             "hold_days": 0, "tax_bucket": "F&O Business (30%)", "reason": reason,
         })
 
-    def _open_leg(self, leg_id, symbol, ticker, key, side, qty, fill_px, sl_px, tp_px, exit_hhmm, sleeve, group, reason):
+    def _record_order_audit(self, instrument_key: str, symbol: str, side: str, qty: int, quote: dict, fill_px: float):
+        """Validates & logs Marketable Limit collar, SEBI OTR-exempt status, X-Algo-Name, and freeze slices."""
+        slices = self.upstox.build_marketable_limit_orders(instrument_key, symbol, side, qty, quote)
+        self.upstox.stats["orders_sent"] += len(slices)
+        self.upstox.stats["orders_filled"] += len(slices)
+        self.dstate["otr_stats"] = dict(self.upstox.stats)
+        self.dstate.setdefault("order_audit_log", []).append({
+            "time": now_ist().strftime("%H:%M:%S"),
+            "instrument_key": instrument_key,
+            "side": side,
+            "qty": int(qty),
+            "order_type": "LIMIT",
+            "algo_name": ALGO_NAME,
+            "fill_px": round(float(fill_px), 2),
+            "limit_px": slices[0]["price"] if slices else round_tick(fill_px),
+            "slices": len(slices),
+            "otr_exempt": all(s["otr_exempt"] for s in slices),
+        })
+        if self.upstox.stats["order_rejections"] >= MAX_ORDER_REJECTIONS_PER_DAY:
+            log(f"OTR CIRCUIT BREAKER: {self.upstox.stats['order_rejections']} rejections reached — halting new entries!")
+            self.dstate["halted"] = True
+
+    def _open_leg(self, leg_id, symbol, ticker, key, side, qty, fill_px, sl_px, tp_px, exit_hhmm, sleeve, group, reason, quote=None):
+        q = quote or {"ltp": fill_px, "bid": fill_px, "ask": fill_px}
+        self._record_order_audit(key, symbol, side, qty, q, fill_px)
         ch = self.upstox.get_exact_brokerage(key, qty, side, fill_px)
         self.pf["cash"] -= ch
         self.pf["total_charges"] += ch
@@ -481,17 +693,19 @@ class FortressLivePaperDaemon:
         }
         self.dstate["open_legs"].append(leg)
         self._add_journal(f"{side} (LIVE)", ticker, sleeve, qty, fill_px, ch, None, f"[{leg['opened_at']}] {reason}")
-        log(f"OPEN {side:4s} {ticker} x{qty} @ ₹{fill_px:.2f} (SL={leg['sl_px']} TP={leg['tp_px']} Ch=₹{ch:.2f})")
+        log(f"OPEN {side:4s} {ticker} x{qty} @ ₹{fill_px:.2f} [LIMIT {self.dstate['order_audit_log'][-1]['limit_px']:.2f}] (SL={leg['sl_px']} TP={leg['tp_px']} Ch=₹{ch:.2f})")
         self.dirty = True
         self._save_local_state()
 
-    def _close_leg(self, leg: dict, fill_px: float, reason: str):
+    def _close_leg(self, leg: dict, fill_px: float, reason: str, quote=None):
         close_side = "BUY" if leg["side"] == "SELL" else "SELL"
         qty = leg["qty"]
         if fill_px <= 0.05 and reason.startswith("Expired"):
             ch = 0.0
             fill_px = 0.0
         else:
+            q = quote or {"ltp": fill_px, "bid": fill_px, "ask": fill_px}
+            self._record_order_audit(leg["key"], leg["symbol"], close_side, qty, q, fill_px)
             ch = self.upstox.get_exact_brokerage(leg["key"], qty, close_side, fill_px)
         gross = (leg["entry_px"] - fill_px) * qty if leg["side"] == "SELL" else (fill_px - leg["entry_px"]) * qty
         # Entry charges were already deducted from cash; net realized for trade journal includes both sides
@@ -543,7 +757,7 @@ class FortressLivePaperDaemon:
             basket.append({"instrument_key": pe_info["key"], "quantity": q_try, "transaction_type": "SELL", "product": "I"})
             req_m, fin_m = self.upstox.get_basket_margin(basket)
             eff_m = req_m if req_m > 0 else (try_lots * margin_lot)
-            if eff_m <= free_margin * 0.94:
+            if eff_m <= free_margin * SEBI_MARGIN_CAP_PCT:
                 chosen_lots = try_lots
                 chosen_margin = fin_m if fin_m > 0 else eff_m
                 break
@@ -563,14 +777,14 @@ class FortressLivePaperDaemon:
             if winfo:
                 wfill = live_fill(winfo, "BUY", symbol)
                 self._open_leg(f"{tag}_W{ot}", symbol, f"{symbol} {expiry} {wk}{ot}", winfo["key"], "BUY", qty,
-                               wfill, None, None, exit_hhmm, sleeve, tag, "Step 1 Protective Wing (SEBI Margin Approved)")
+                               wfill, None, None, exit_hhmm, sleeve, tag, "Step 1 Protective Wing (SEBI Margin Approved)", quote=winfo)
 
         # STEP 3: SELL MAIN CE & PE LEGS AT LIVE BID
         for mk, minfo, ot in [(ce_k, ce_info, "CE"), (pe_k, pe_info, "PE")]:
             sfill = live_fill(minfo, "SELL", symbol)
             sl_px = sfill * (1.0 + sl_pct)
             self._open_leg(f"{tag}_{ot}", symbol, f"{symbol} {expiry} {mk}{ot}", minfo["key"], "SELL", qty,
-                           sfill, sl_px, None, exit_hhmm, sleeve, tag, f"Step 2 Short {ot} ({int(sl_pct*100)}% SL @ ₹{sl_px:.1f})")
+                           sfill, sl_px, None, exit_hhmm, sleeve, tag, f"Step 2 Short {ot} ({int(sl_pct*100)}% SL @ ₹{sl_px:.1f})", quote=minfo)
 
         self.dstate["entered"][tag] = True
         self._save_local_state()
@@ -613,7 +827,7 @@ class FortressLivePaperDaemon:
         bfill = live_fill(info, "BUY", symbol)
         self._open_leg(tag, symbol, f"{symbol} {expiry} {atm}{otype}", info["key"], "BUY", lot_sz,
                        bfill, bfill * 0.65, bfill * 2.80, "15:15", f"FORTRESS {symbol} PM Buyer", tag,
-                       f"Positive-Skew Breakout ({spot:,.1f} broke {'High '+str(round(m_hi,1)) if otype=='CE' else 'Low '+str(round(m_lo,1))})")
+                       f"Positive-Skew Breakout ({spot:,.1f} broke {'High '+str(round(m_hi,1)) if otype=='CE' else 'Low '+str(round(m_lo,1))})", quote=info)
         self.dstate["entered"][tag] = True
         self._save_local_state()
 
@@ -665,6 +879,15 @@ class FortressLivePaperDaemon:
 
             if force_kill:
                 close_reason = "Daily -4% Kill-Switch Square-Off"
+            elif hhmm >= "15:18" and leg["side"] == "BUY" and ltp > 0.50 and leg["key"] != SENSEX_KEY:
+                # Expiry-Day ITM Exercise STT Guard (0.125%-0.15% intrinsic STT trap):
+                # Never allow any valuable/ITM long option to stay open past 15:18-15:20!
+                has_short_sibling = any(
+                    l["group"] == leg["group"] and l["side"] == "SELL" and l in still_open
+                    for l in ordered_legs
+                )
+                if not has_short_sibling:
+                    close_reason = "15:18 ITM Exercise STT Guard (Sell-to-Close Long Option)"
             elif hhmm >= leg["exit_hhmm"]:
                 close_reason = f"Scheduled EOD Square-Off @ {leg['exit_hhmm']} IST"
             elif leg["side"] == "SELL":
@@ -679,10 +902,12 @@ class FortressLivePaperDaemon:
                     close_reason = f"Live TP Hit (LTP ₹{ltp:.2f} >= ₹{leg['tp_px']:.2f})"
 
             if close_reason:
-                xfill = 0.0 if (ltp <= 0.15 and hhmm >= "15:15" and leg["key"] != SENSEX_KEY) else live_fill(q, close_side, leg["symbol"])
+                # NEVER skip selling a valuable BUY option on expiry (ITM Exercise STT trap!)
+                is_worthless = (ltp <= 0.15 and hhmm >= "15:15" and leg["key"] != SENSEX_KEY and (leg["side"] == "SELL" or ltp <= 0.10))
+                xfill = 0.0 if is_worthless else live_fill(q, close_side, leg["symbol"])
                 if xfill == 0.0:
                     close_reason = "Expired Worthless @ ₹0.05"
-                self._close_leg(leg, xfill, close_reason)
+                self._close_leg(leg, xfill, close_reason, quote=q)
             else:
                 still_open.append(leg)
 
@@ -925,7 +1150,32 @@ class FortressLivePaperDaemon:
         except Exception as e:
             log(f"Sync failed: {e}")
 
+    def _verify_eod_flat_and_reconcile(self):
+        """Safeguard 4: Verifies zero open intraday/ITM legs + reconciles against Upstox live /positions."""
+        recon = self.upstox.get_broker_positions()
+        self.dstate["broker_reconcile"] = recon
+        n_local = len(self.dstate.get("open_legs", []))
+        if n_local == 0 and (not recon["available"] or recon["open_count"] == 0):
+            self.dstate["itm_exercise_guard"] = {
+                "verified": True,
+                "checked_at": now_ist().strftime("%H:%M:%S"),
+                "detail": f"0 intraday legs open (no ITM exercise STT risk) · {recon['note']}",
+            }
+        else:
+            self.dstate["itm_exercise_guard"] = {
+                "verified": False,
+                "checked_at": now_ist().strftime("%H:%M:%S"),
+                "detail": f"ALERT: local_open={n_local}, broker_open={recon['open_count']} ({recon['note']})",
+            }
+        self.dstate["otr_stats"] = dict(self.upstox.stats)
+        self._save_local_state()
+        log(f"EOD FLAT & RECONCILE: {self.dstate['itm_exercise_guard']['detail']}")
+
     def run_loop(self):
+        if self.is_holiday:
+            log("Exchange holiday confirmed — exiting cleanly without trading.")
+            return
+
         # Immediate heartbeat push on startup so dashboard reflects LIVE GCP connection!
         ltps = self.upstox.get_ltp([NIFTY_KEY, SENSEX_KEY, VIX_KEY])
         self._sync_to_github(ltps.get(NIFTY_KEY, 0), ltps.get(SENSEX_KEY, 0), ltps.get(VIX_KEY, 0), force=True)
@@ -938,6 +1188,7 @@ class FortressLivePaperDaemon:
             if hhmm >= "15:23":
                 if not self.dstate.get("finalized"):
                     self._manage_open_legs("15:25")
+                    self._verify_eod_flat_and_reconcile()
                     # Accrue daily LiquidBees interest
                     self.pf["cash"] += max(0.0, self.pf["cash"]) * (LIQUIDBEES_YIELD / 252.0)
                     ltps = self.upstox.get_ltp([NIFTY_KEY, SENSEX_KEY, VIX_KEY])

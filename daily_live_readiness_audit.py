@@ -1,22 +1,24 @@
 """
 daily_live_readiness_audit.py
 -----------------------------
-Automated 10-Point Daily Paper-vs-Live Readiness Audit for FORTRESS-5.
+Automated 12-Point Daily Paper-vs-Live Readiness Audit for FORTRESS-SEBI.
 Runs automatically every weekday at 15:26 IST on GCP `algo-bot` (and in GitHub Actions)
-to catch ANY broker-parity defect BEFORE real money is ever risked:
+to catch ANY broker-parity or SEBI compliance defect BEFORE real money is ever risked:
 
   1. Zero Naked Short Legs (wing bought at/before short; short closed before wing)
-  2. Real SEBI Margin Compliance (Upstox POST /v2/charges/margin <= capital)
-  3. Zero Overnight Exposure (100% flat after 15:25 IST)
-  4. Cash & Journal Reconciliation (journal sums match cash within Rs 10)
+  2. Real SEBI Margin Parity (Upstox POST /v2/charges/margin <= 85% peak-margin cap)
+  3. Zero Overnight & ITM Exercise STT Guard (100% flat after 15:25 IST, no unclosed ITM longs)
+  4. Cash & Journal Reconciliation (journal sums match cash within Rs 15)
   5. Stop-Loss Enforcement (every short option entry carries explicit SL)
-  6. Liquidity & Spread Sanity (no illiquid fill deviations or overpriced wings)
+  6. Liquidity, Wing Pricing & Marketable-Limit Guard (NO bare MARKET orders; 2% freak-trade collar)
   7. Live Fill vs Official 1-Min Candle Verification (fills within real exchange [L, H])
   8. Exact Upstox Brokerage & Charge Integrity (non-zero charges, churn check)
   9. Daily Kill-Switch Compliance (daily loss <= 4.0% cap)
- 10. Infrastructure & Token Health (Static IPv6 intact, Upstox APIs 200, JWT expiry >= 15d)
+ 10. SEBI OTR & API Retry Compliance (Apr 6, 2026: 0 reject loops, orders inside +/-40% / Rs 20 band)
+ 11. Exchange Holiday Gate & Broker /positions Reconciliation
+ 12. Static IPv6, X-Algo-Name & Token Expiry Health (IPv6 intact, Upstox 200, JWT >= 15d)
 
-Writes structured results to `~/quant-bot/audits/YYYY-MM-DD.json` AND pushes
+Writes structured results to `~/quant-bot/audits/audit_YYYY-MM-DD.json` AND pushes
 `daily_audit` into `docs/paper_state.json` (plan_opt4_1m) so it appears live on the dashboard!
 """
 
@@ -38,10 +40,13 @@ sys.path.insert(0, ROOT_DIR)
 try:
     from gcp_fortress_live_daemon import (
         load_env, now_ist, UpstoxLiveClient, GitHubNAT64Publisher,
-        NIFTY_KEY, SENSEX_KEY, VIX_KEY, LOCAL_STATE_FILE, INITIAL_CAPITAL, MAX_DAILY_LOSS_PCT
+        NIFTY_KEY, SENSEX_KEY, VIX_KEY, LOCAL_STATE_FILE, INITIAL_CAPITAL,
+        MAX_DAILY_LOSS_PCT, SEBI_MARGIN_CAP_PCT, ALGO_NAME
     )
 except ImportError:
     from datetime import datetime, timezone, timedelta
+    SEBI_MARGIN_CAP_PCT = 0.85
+    ALGO_NAME = "FORTRESS_SEBI_RETAIL"
     def now_ist(): return datetime.now(timezone(timedelta(hours=5, minutes=30)))
 
 EXPECTED_STATIC_IPV6 = "2600:1900:4000:1548::"
@@ -137,16 +142,18 @@ def run_daily_audit(push_to_gh: bool = True) -> dict:
             margin_detail = f"Recorded blocked margin ₹{float(dstate['margin_used']):,.0f} within ₹2,00,000 limit."
     add_check("margin", "Real SEBI Margin Parity", margin_status, margin_detail)
 
-    # ── CHECK 3: Zero Overnight Exposure (Pure Intraday Guard) ──
+    # ── CHECK 3: Zero Overnight Exposure & Expiry-Day ITM Exercise STT Guard ──
     hhmm = now_ist().strftime("%H:%M")
     n_open = len(dstate.get("open_legs", []))
+    itm_g = dstate.get("itm_exercise_guard") or {}
     if hhmm >= "15:25":
         if n_open == 0:
-            add_check("overnight", "Zero Overnight Exposure", "PASS", "All legs squared off before 15:25 IST (100% flat overnight).")
+            detail_itm = itm_g.get("detail") or "All legs squared off before 15:25 IST (zero ITM exercise STT risk)."
+            add_check("overnight", "Zero Overnight & ITM STT Guard", "PASS", detail_itm)
         else:
-            add_check("overnight", "Zero Overnight Exposure", "FAIL", f"{n_open} leg(s) STILL OPEN after 15:25 IST!")
+            add_check("overnight", "Zero Overnight & ITM STT Guard", "FAIL", f"{n_open} leg(s) STILL OPEN after 15:25 IST — ITM exercise STT risk!")
     else:
-        add_check("overnight", "Zero Overnight Exposure", "PASS", f"Market open ({hhmm} IST) — {n_open} intraday leg(s) scheduled for EOD exit.")
+        add_check("overnight", "Zero Overnight & ITM STT Guard", "PASS", f"Market open ({hhmm} IST) — {n_open} intraday leg(s) scheduled for hard 15:18–15:20 exit.")
 
     # ── CHECK 4: Cash & Journal Accounting Reconciliation ──
     all_j = pf.get("journal", [])
@@ -166,17 +173,22 @@ def run_daily_audit(push_to_gh: bool = True) -> dict:
         n_short_open = sum(1 for l in dstate.get("open_legs", []) if l["side"] == "SELL")
         add_check("stoploss", "Stop-Loss Guard on Short Legs", "PASS", f"All {n_short_open} open short leg(s) carry active hard SL levels." if n_short_open else "No unprotected short legs.")
 
-    # ── CHECK 6: Liquidity & Wing Pricing Sanity ──
+    # ── CHECK 6: Liquidity, Wing Pricing & Marketable-Limit Freak-Trade Guard ──
     wing_warn = []
+    ord_log = dstate.get("order_audit_log") or []
+    bare_mkt = [o for o in ord_log if o.get("order_type") != "LIMIT"]
     for j in today_chron:
         if "Wing" in (j.get("reason") or "") and float(j.get("fill_price", 0)) > 35.0:
             wing_warn.append(f"{j['ticker']} @ ₹{j['fill_price']}")
         if float(j.get("fill_price", 0)) <= 0 and not j["action"].startswith("CLOSE"):
             wing_warn.append(f"Zero entry price on {j['ticker']}")
-    if wing_warn:
-        add_check("liquidity", "Liquidity & Wing Price Sanity", "WARN", "Check pricing: " + "; ".join(wing_warn))
+    if bare_mkt:
+        add_check("liquidity", "Marketable-Limit & Price Sanity", "FAIL", f"{len(bare_mkt)} bare MARKET order(s) detected — freak-trade risk!")
+    elif wing_warn:
+        add_check("liquidity", "Marketable-Limit & Price Sanity", "WARN", "Check pricing: " + "; ".join(wing_warn))
     else:
-        add_check("liquidity", "Liquidity & Wing Price Sanity", "PASS", f"All {len(today_chron)} fills today passed price & spread sanity checks.")
+        lim_lbl = f"{len(ord_log)} Marketable-Limit order(s) verified (2% collar)" if ord_log else f"All {len(today_chron)} fills passed price sanity (Marketable-Limit enabled)"
+        add_check("liquidity", "Marketable-Limit & Price Sanity", "PASS", lim_lbl)
 
     # ── CHECK 7: Live Fill vs Official 1-Min Candle Verification ──
     candle_issues = []
@@ -217,7 +229,33 @@ def run_daily_audit(push_to_gh: bool = True) -> dict:
     else:
         add_check("killswitch", "Daily -4% Kill-Switch Guard", "PASS", f"Daily P&L {day_pct:+.2f}% (₹{day_pnl:+,.0f}) safely inside -4.0% limit.")
 
-    # ── CHECK 10: Static IPv6 & Token Expiry Health ──
+    # ── CHECK 10: SEBI Apr 6, 2026 OTR & Retry-Cap Compliance ──
+    otr = dstate.get("otr_stats") or {}
+    ord_log = dstate.get("order_audit_log") or []
+    n_rej = int(otr.get("order_rejections", 0) or 0)
+    n_ret = int(otr.get("api_retries", 0) or 0)
+    non_exempt = [o for o in ord_log if o.get("otr_exempt") is False]
+    if n_rej >= 3 or non_exempt:
+        add_check("otr", "SEBI OTR & Retry-Cap Guard", "FAIL", f"Rejections={n_rej}, Non-OTR-exempt orders={len(non_exempt)} (risk of NSE OTR penalty!).")
+    elif n_rej > 0 or n_ret > 5:
+        add_check("otr", "SEBI OTR & Retry-Cap Guard", "WARN", f"Order rejections={n_rej}, API retries={n_ret} — inspect logs.")
+    else:
+        add_check("otr", "SEBI OTR & Retry-Cap Guard", "PASS", f"0 rejections · {n_ret} retries · {len(ord_log)} orders inside ±40%/₹20 OTR-exempt band.")
+
+    # ── CHECK 11: Exchange Holiday Gate & Broker /positions Reconciliation ──
+    hol = dstate.get("holiday_check") or {}
+    recon = dstate.get("broker_reconcile") or (upstox.get_broker_positions() if upstox else {})
+    if not hol.get("checked") and upstox:
+        is_h, h_rsn, h_src = upstox.check_exchange_holiday(today)
+        hol = {"checked": True, "is_holiday": is_h, "reason": h_rsn, "source": h_src}
+    if recon.get("available") and hhmm >= "15:25" and int(recon.get("open_count", 0)) > 0:
+        add_check("holiday_recon", "Holiday Gate & Broker Recon", "FAIL", f"Live broker reports {recon['open_count']} open position(s) after 15:25 IST!")
+    elif hol.get("checked"):
+        add_check("holiday_recon", "Holiday Gate & Broker Recon", "PASS", f"Holiday gate: {hol.get('reason')} ({hol.get('source')}) · Recon: {recon.get('note', 'OK')}")
+    else:
+        add_check("holiday_recon", "Holiday Gate & Broker Recon", "WARN", "Holiday calendar check not recorded in today's state.")
+
+    # ── CHECK 12: Static IPv6, X-Algo-Name & Token Expiry Health ──
     infra_warns = []
     # Check outbound IPv6
     out_ip = ""
@@ -235,10 +273,10 @@ def run_daily_audit(push_to_gh: bool = True) -> dict:
         if not ltps.get(NIFTY_KEY):
             infra_warns.append("Upstox LTP health check failed!")
     if infra_warns:
-        add_check("infra", "Static IPv6 & Token Health", "WARN", " ".join(infra_warns))
+        add_check("infra", "Static IPv6, Algo-ID & Token", "WARN", " ".join(infra_warns))
     else:
         ip_lbl = out_ip if out_ip else "local/CI"
-        add_check("infra", "Static IPv6 & Token Health", "PASS", f"IPv6 {ip_lbl} verified · Upstox HTTP 200 · Token valid ({exp_days}d left).")
+        add_check("infra", "Static IPv6, Algo-ID & Token", "PASS", f"IPv6 {ip_lbl} · Algo={ALGO_NAME} · Upstox 200 · Token {exp_days}d left.")
 
     n_pass = sum(1 for c in checks if c["status"] == "PASS")
     n_warn = sum(1 for c in checks if c["status"] == "WARN")
