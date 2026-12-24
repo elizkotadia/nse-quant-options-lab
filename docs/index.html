@@ -895,32 +895,32 @@
           </thead>
           <tbody>
             <tr>
-              <td class="left"><b>FORTRESS-5 (Pure Intraday)</b></td>
-              <td class="left wrap-cell">Zero overnight risk: NIFTY + SENSEX 0-DTE hedged straddles, SENSEX 13:00 hero-zero, afternoon breakout option buyers (crash hedge), hedged SynPanic &amp; M30 fade.</td>
-              <td class="num pos"><b>+46.2% to +54.3%</b></td>
-              <td class="num neg">-14.6%</td>
-              <td class="left"><span class="pill pill-info">2.03 Sharpe</span></td>
+              <td class="left"><b>SEBI-FORTRESS-D (All-Weather)</b></td>
+              <td class="left wrap-cell">100% live-SEBI-margin verified: 2L NIFTY 09:20, 1L SENSEX ±400pt Hero-Zero, PM Breakout Buyers, + NIFTY VIX-Crush (96% win) &amp; BN PutWall TP60 (93% win).</td>
+              <td class="num pos"><b>+43.6% to +50.0%</b></td>
+              <td class="num neg">-15.2%</td>
+              <td class="left"><span class="pill pill-info">1.91 Sharpe</span></td>
             </tr>
             <tr>
-              <td class="left"><b>FORTRESS-3 (Pure Options)</b></td>
-              <td class="left wrap-cell">100% liquid options (no futures): 0-DTE hedged straddles + positive-skew PM breakout buyers + Put-Wall TP60 (96% win rate).</td>
-              <td class="num pos"><b>+42.6% to +49.1%</b></td>
-              <td class="num neg">-13.7%</td>
-              <td class="left"><span class="pill pill-pos">Lowest DD</span></td>
+              <td class="left"><b>5Y Ultra-Safe Swing Options</b></td>
+              <td class="left wrap-cell">Zero 0-DTE stress: NIFTY VIX-Spike (+8%) Vol-Crush + BANKNIFTY Max Put-OI Wall (both 60% early profit-take, 94.5% win rate across 91 trades).</td>
+              <td class="num pos"><b>+15.0%</b></td>
+              <td class="num neg">-8.1%</td>
+              <td class="left"><span class="pill pill-pos">1.96 OOS Sh</span></td>
             </tr>
             <tr>
-              <td class="left"><b>Plan A (Monthly Stocks)</b></td>
+              <td class="left"><b>PEAD Vol-Shock / Ensemble Stocks</b></td>
+              <td class="left wrap-cell">Zero-leverage Top-6 NSE stocks showing institutional volume surges + quiet accumulation (inverse-vol weighted, 200-DMA Gold shield).</td>
+              <td class="num pos"><b>+24.2% to +28.9%</b></td>
+              <td class="num neg">-19.5%</td>
+              <td class="left"><span class="pill pill-pos">1.27 OOS Sh</span></td>
+            </tr>
+            <tr>
+              <td class="left"><b>Plan A (Monthly Top-8 Stocks)</b></td>
               <td class="left wrap-cell">Own the top 8 NSE momentum stocks once a month; rotate to Gold ETF when Nifty drops below its 200-day average.</td>
               <td class="num pos"><b>~21.2%</b></td>
               <td class="num neg">-37.0%</td>
               <td class="left"><span class="pill pill-pos">5 min / mo</span></td>
-            </tr>
-            <tr>
-              <td class="left"><b>SUPER-5A (All-in-One)</b></td>
-              <td class="left wrap-cell">65% Quiet-Accum stocks + 35% LiquidBees pledged under SEBI 50:50 to power hedged options on the same ₹2L capital.</td>
-              <td class="num pos"><b>+40.2% to +57.2%</b></td>
-              <td class="num neg">-29.4%</td>
-              <td class="left"><span class="pill pill-warn">SEBI 50:50</span></td>
             </tr>
           </tbody>
         </table>
@@ -1565,10 +1565,10 @@ function renderToday() {
             <td class="num"><b>${lotsS9} lots</b></td>
           </tr>
           <tr>
-            <td class="left"><b>3. SENSEX Hero-Zero</b></td>
+            <td class="left"><b>3. SENSEX Hero-Zero (±400pt)</b></td>
             <td class="left num">SENSEX Expiry · 13:00–15:20</td>
-            <td class="left wrap-cell">Buy cheap deep wings first, then sell ATM ±300 CE &amp; PE with 350% tail stop-loss.</td>
-            <td class="num"><b>${lotsS} lots</b></td>
+            <td class="left wrap-cell">Buy 1,000pt wings first (1L = ₹1.51L real SEBI margin), then sell ATM ±400 CE &amp; PE with 300% SL (-3.3% DD, 1.03 OOS Sh).</td>
+            <td class="num"><b>1 lot</b></td>
           </tr>
           <tr>
             <td class="left"><b>4. PM Breakout Buyer</b></td>
@@ -1577,16 +1577,16 @@ function renderToday() {
             <td class="num"><b>1 lot</b></td>
           </tr>
           <tr>
-            <td class="left"><b>5. Hedged 1m SynPanic</b></td>
-            <td class="left num">Non-Expiry · 09:35–14:30</td>
-            <td class="left wrap-cell">NIFTY Put-Panic (-25pt basis) &amp; SENSEX Call-Panic (+80pt basis), protective wing bought first (40% SL, 45m exit).</td>
-            <td class="num"><b>1 lot</b></td>
+            <td class="left"><b>5. NIFTY VIX-Spike Vol-Crush</b></td>
+            <td class="left num">Swing · 15:05 IST Check</td>
+            <td class="left wrap-cell">When 3-day VIX spikes ≥ +8% &amp; EMA10 &gt; EMA50, sell 1.0σ OTM Bull Put Spread (400pt wing, 60% early TP — 96.3% win, 1.92 OOS Sh).</td>
+            <td class="num"><b>1–2 lots</b></td>
           </tr>
           <tr>
-            <td class="left"><b>6. SENSEX M30 Fade</b></td>
-            <td class="left num">Any Day · 09:45–15:15</td>
-            <td class="left wrap-cell">If first 30-min move ≥ 0.60%, fade intraday with 0.40% SL / 0.60% TP (-0.108 corr with options).</td>
-            <td class="num"><b>1 lot</b></td>
+            <td class="left"><b>6. BANKNIFTY Put-OI Wall</b></td>
+            <td class="left num">Swing · 15:05 IST Check</td>
+            <td class="left wrap-cell">When BANKNIFTY &gt; 10-Day High &amp; VIX ≥ 14.5, sell Max Put-OI Support Wall (800pt wing, 60% early TP — 92.5% win, -6.7% 5Y DD).</td>
+            <td class="num"><b>1–2 lots</b></td>
           </tr>
         </tbody>
       </table></div>`;
