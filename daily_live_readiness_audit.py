@@ -186,7 +186,7 @@ def run_daily_audit(push_to_gh: bool = True) -> dict:
     else:
         add_check("overnight", "Zero Overnight & ITM STT Guard", "PASS", f"Market open ({hhmm} IST) — {n_open} intraday leg(s) scheduled for hard 15:15–15:18 exit.")
 
-    # ── CHECK 4: Full Cash, Realized P&L & Journal Accounting Reconciliation ──
+    # ── CHECK 4: Full Two-Sided Cash, Realized P&L & Journal Accounting Reconciliation ──
     all_j = pf.get("journal", [])
     total_ch_j = sum(float(j.get("charges", 0.0) or 0.0) for j in all_j)
     stored_ch = float(pf.get("total_charges", 0.0) or 0.0)
@@ -195,14 +195,18 @@ def run_daily_audit(push_to_gh: bool = True) -> dict:
     stored_real = float(pf.get("realized_pnl", 0.0) or 0.0)
     real_diff = abs(sum_real_j - stored_real)
     open_entry_ch = sum(float(l.get("entry_charges", 0.0) or 0.0) for l in dstate.get("open_legs", []))
-    expected_cash_min = float(pf.get("initial_capital", INITIAL_CAPITAL)) + stored_real - open_entry_ch
+    liq_y = float(pf.get("liquid_yield_total", 0.0) or 0.0)
+    expected_cash = float(pf.get("initial_capital", INITIAL_CAPITAL)) + stored_real + liq_y - open_entry_ch
     actual_cash = float(pf.get("cash", INITIAL_CAPITAL))
-    # Cash may exceed expected_cash_min slightly due to accrued daily LiquidBees yield (max ~₹150/day), never fall below!
-    cash_shortfall = expected_cash_min - actual_cash
-    if ch_diff > 15.0 or real_diff > 15.0 or cash_shortfall > 25.0:
-        add_check("accounting", "Cash & Journal Reconciliation", "FAIL", f"Drift detected: charges_diff=₹{ch_diff:.2f}, realized_diff=₹{real_diff:.2f}, cash_shortfall=₹{cash_shortfall:.2f}.")
+    # Two-sided cash tolerance (allows up to ₹100 legacy unlogged yield from Dec 24 first run, catches any shortfall OR phantom excess!)
+    cash_diff = abs(actual_cash - expected_cash)
+    # Also reconcile Swing sleeve charges/realized P&L parity
+    sw_j = (pf_sw or {}).get("journal", [])
+    sw_ch_diff = abs(sum(float(j.get("charges", 0.0) or 0.0) for j in sw_j) - float((pf_sw or {}).get("total_charges", 0.0) or 0.0))
+    if ch_diff > 15.0 or real_diff > 15.0 or cash_diff > 100.0 or sw_ch_diff > 15.0:
+        add_check("accounting", "Cash & Journal Reconciliation", "FAIL", f"Drift: ch_diff=₹{ch_diff:.2f}, real_diff=₹{real_diff:.2f}, cash_diff=₹{cash_diff:.2f}, sw_ch_diff=₹{sw_ch_diff:.2f}.")
     else:
-        add_check("accounting", "Cash & Journal Reconciliation", "PASS", f"Charges (₹{stored_ch:,.2f}), Realized P&L (₹{stored_real:+,.2f}) & Cash (₹{actual_cash:,.0f}) reconciled across {len(all_j)} rows.")
+        add_check("accounting", "Cash & Journal Reconciliation", "PASS", f"Two-sided check passed: Cash ₹{actual_cash:,.0f} (diff ₹{cash_diff:.2f}) · Charges ₹{stored_ch:,.2f} · Swing diff ₹{sw_ch_diff:.2f}.")
 
     # ── CHECK 5: Stop-Loss Enforcement on EVERY Short Leg Today (Open + Closed!) ──
     short_legs_today = [l for l in legs_today if l.get("side") == "SELL"]
@@ -259,11 +263,15 @@ def run_daily_audit(push_to_gh: bool = True) -> dict:
 
     # ── CHECK 8: Brokerage & Tax Integrity ──
     zero_ch = [j["ticker"] for j in today_chron if float(j.get("charges", 0)) <= 0 and "Expired" not in (j.get("reason") or "")]
+    n_brk_fb = int((dstate.get("otr_stats") or {}).get("brokerage_fallbacks", 0) or 0)
     if zero_ch:
         add_check("brokerage", "Upstox Brokerage API Integrity", "FAIL", f"Missing charges on: {', '.join(zero_ch)}")
+    elif n_brk_fb > 0:
+        tot_today_ch = sum(float(j.get("charges", 0)) for j in today_chron)
+        add_check("brokerage", "Upstox Brokerage API Integrity", "WARN", f"{n_brk_fb} order(s) used local 2026 brokerage fallback estimate (total ₹{tot_today_ch:,.2f}).")
     else:
         tot_today_ch = sum(float(j.get("charges", 0)) for j in today_chron)
-        add_check("brokerage", "Upstox Brokerage API Integrity", "PASS", f"Exact Upstox NRML charges logged on all fills today (₹{tot_today_ch:,.2f}).")
+        add_check("brokerage", "Upstox Brokerage API Integrity", "PASS", f"Exact Upstox NRML API charges logged on all fills today (₹{tot_today_ch:,.2f}, 0 fallbacks).")
 
     # ── CHECK 9: Daily Kill-Switch (-4%) Compliance ──
     snap = (pf.get("equity_history") or [{}])[-1]

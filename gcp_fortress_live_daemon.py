@@ -136,13 +136,18 @@ def log(msg: str):
 
 
 def atomic_write_json(path: str, data: dict):
-    """Crash-safe atomic JSON write (temp file + fsync + os.replace) so mid-write OOM/reboot never corrupts state."""
+    """Crash-safe atomic JSON write (temp file + fsync + os.replace + parent dir fsync)."""
     tmp = f"{path}.tmp.{os.getpid()}"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2)
         f.flush()
         os.fsync(f.fileno())
     os.replace(tmp, path)
+    dir_fd = os.open(os.path.dirname(os.path.abspath(path)) or ".", os.O_RDONLY)
+    try:
+        os.fsync(dir_fd)
+    finally:
+        os.close(dir_fd)
 
 
 # ==============================================================================
@@ -331,6 +336,8 @@ class UpstoxLiveClient:
             "orders_sent": 0,
             "orders_filled": 0,
             "order_rejections": 0,
+            "auth_errors": 0,
+            "brokerage_fallbacks": 0,
         }
 
     def _req(self, method: str, url: str, *, is_order: bool = False, timeout: int = 10, **kwargs):
@@ -567,6 +574,7 @@ class UpstoxLiveClient:
         except Exception:
             pass
         # Apr 2026 Indian options fallback: 0.15% sell-side STT + Rs 20 brokerage + NSE txn + 18% GST
+        self.stats["brokerage_fallbacks"] = self.stats.get("brokerage_fallbacks", 0) + 1
         to = max(0.05, price) * qty
         return 20.0 + to * 0.00035 + 0.18 * (20.0 + to * 0.00035) + (to * 0.0015 if side == "SELL" else to * 0.00003)
 
@@ -644,6 +652,7 @@ class FortressLivePaperDaemon:
         self.today = now_ist().strftime("%Y-%m-%d")
         self.running = True
         self.last_push_ts = 0.0
+        self.last_margin_poll_ts = 0.0
         self.dirty = False
 
         # Local per-day state (crash-safe atomic persistence!)
@@ -762,10 +771,15 @@ class FortressLivePaperDaemon:
         }
 
     def _save_local_state(self):
+        self.dstate["otr_stats"] = dict(self.upstox.stats)
         atomic_write_json(LOCAL_STATE_FILE, self.dstate)
         if hasattr(self, "pf") and hasattr(self, "pf_swing"):
+            ts_now = round(time.time(), 3)
+            self.pf["updated_ts"] = ts_now
+            self.pf_swing["updated_ts"] = ts_now
             atomic_write_json(LOCAL_PF_BACKUP_FILE, {
                 "saved_at": now_ist().strftime("%Y-%m-%d %H:%M:%S IST"),
+                "saved_ts": ts_now,
                 "plan_opt4_1m": self.pf,
                 "plan_swing": self.pf_swing,
             })
@@ -783,10 +797,20 @@ class FortressLivePaperDaemon:
                 local_bak = json.load(open(LOCAL_PF_BACKUP_FILE))
             except Exception:
                 pass
-        # Prefer local backup if it has newer trades/journal than GitHub (protects against mid-day crash before sync!)
-        gh_pf = ports.get("plan_opt4_1m")
-        lb_pf = local_bak.get("plan_opt4_1m")
-        pf = lb_pf if (lb_pf and (not gh_pf or len(lb_pf.get("journal", [])) > len(gh_pf.get("journal", [])))) else gh_pf
+        def pick_newer(gh_p, lb_p):
+            if lb_p and not gh_p:
+                return lb_p
+            if gh_p and not lb_p:
+                return gh_p
+            if lb_p and gh_p:
+                lb_ts = float(lb_p.get("updated_ts", 0.0) or 0.0)
+                gh_ts = float(gh_p.get("updated_ts", 0.0) or 0.0)
+                if lb_ts > gh_ts or len(lb_p.get("journal", [])) > len(gh_p.get("journal", [])):
+                    return lb_p
+                return gh_p
+            return None
+
+        pf = pick_newer(ports.get("plan_opt4_1m"), local_bak.get("plan_opt4_1m"))
         if not pf:
             pf = {
                 "id": "plan_opt4_1m",
@@ -801,9 +825,7 @@ class FortressLivePaperDaemon:
             }
         pf["name"] = "FORTRESS-SEBI Intraday Options (100% Hedged, Zero Overnight)"
 
-        gh_sw = ports.get("plan_swing")
-        lb_sw = local_bak.get("plan_swing")
-        pf_sw = lb_sw if (lb_sw and (not gh_sw or len(lb_sw.get("journal", [])) > len(gh_sw.get("journal", [])) or len(lb_sw.get("open_swings", [])) > len(gh_sw.get("open_swings", [])))) else gh_sw
+        pf_sw = pick_newer(ports.get("plan_swing"), local_bak.get("plan_swing"))
         if not pf_sw:
             pf_sw = {
                 "id": "plan_swing",
@@ -1108,10 +1130,11 @@ class FortressLivePaperDaemon:
 
         self.dstate["open_legs"] = still_open
 
-        # Refresh exact live NRML blocked margin whenever ANY leg closes (never stays stuck at ₹1.55L!)
+        # Refresh exact live NRML blocked margin on leg close OR every 15 min while shorts are open (captures VIX/SPAN expansion!)
+        now_ts = time.time()
         if not still_open:
             self.dstate["margin_used"] = 0.0
-        elif any_closed or not self.dstate.get("margin_used"):
+        elif any_closed or not self.dstate.get("margin_used") or (now_ts - self.last_margin_poll_ts >= 900):
             basket = [{"instrument_key": l["key"], "quantity": l["qty"], "transaction_type": l["side"], "product": PRODUCT_TYPE}
                       for l in still_open]
             has_short = any(l["side"] == "SELL" for l in still_open)
@@ -1122,6 +1145,7 @@ class FortressLivePaperDaemon:
                 if rm > 0:
                     self.dstate["margin_used"] = round(rm, 2)
                     self.dstate["peak_margin_used"] = round(max(float(self.dstate.get("peak_margin_used", 0.0)), rm), 2)
+                    self.last_margin_poll_ts = now_ts
 
         # Daily -4% Kill-Switch check: compute upnl ONLY on still_open legs (zero double-counting with closed cash!)
         upnl_still_open = sum(
@@ -1486,10 +1510,14 @@ class FortressLivePaperDaemon:
                         time.sleep(POLL_SECS)
                         continue
                     self._verify_eod_flat_and_reconcile()
-                    # Accrue daily LiquidBees interest on idle cash (90% collateral haircut parity)
-                    self.pf["cash"] += max(0.0, self.pf["cash"] * 0.90) * (LIQUIDBEES_YIELD / 252.0)
+                    # Accrue daily LiquidBees interest on idle cash (90% collateral haircut parity) & track explicitly for 2-sided audit!
+                    y_intra = round(max(0.0, self.pf["cash"] * 0.90) * (LIQUIDBEES_YIELD / 252.0), 2)
+                    self.pf["cash"] += y_intra
+                    self.pf["liquid_yield_total"] = round(float(self.pf.get("liquid_yield_total", 0.0)) + y_intra, 2)
                     sw_used = sum(float(sw.get("margin_used", 0.0)) for sw in self.pf_swing.get("open_swings", []))
-                    self.pf_swing["cash"] += max(0.0, (self.pf_swing["cash"] - sw_used) * 0.90) * (LIQUIDBEES_YIELD / 252.0)
+                    y_sw = round(max(0.0, (self.pf_swing["cash"] - sw_used) * 0.90) * (LIQUIDBEES_YIELD / 252.0), 2)
+                    self.pf_swing["cash"] += y_sw
+                    self.pf_swing["liquid_yield_total"] = round(float(self.pf_swing.get("liquid_yield_total", 0.0)) + y_sw, 2)
                     ltps = self.upstox.get_ltp([NIFTY_KEY, SENSEX_KEY, VIX_KEY])
                     self._sync_to_github(ltps.get(NIFTY_KEY, 0), ltps.get(SENSEX_KEY, 0), ltps.get(VIX_KEY, 0), force=True, finalize=True)
                     self.dstate["finalized"] = True

@@ -824,7 +824,7 @@
           <div class="step-num">03</div>
           <div>
             <b>Monthly Core Equity Rebalance (Plan S4 Top-8)</b>
-            <p>Rebalances on the first Friday of each month so T+1 Zerodha pledge settlement completes Monday — never overlapping Tuesday NIFTY or Thursday SENSEX expiry mornings.</p>
+            <p>GitHub Actions checks weekdays 1st–7th at 8:30 PM IST and executes once per month on the first Friday (fallback day ≥ 5) so T+1 Zerodha pledge settlement completes Monday — never colliding with Tuesday NIFTY or Thursday SENSEX expiry mornings.</p>
           </div>
         </div>
       </div>
@@ -1521,17 +1521,18 @@ function renderToday() {
     vBox.className = 'notice info';
     vBox.innerHTML = `<b>FORTRESS-5 Pure Intraday (VIX ${o.vix.toFixed(2)}):</b> 100% wing-hedged, zero overnight gap risk, flat in LiquidBees every night. Combines short-theta straddles with negatively correlated positive-skew afternoon breakout buyers (+46.2% to +54.3% real-price backtest, 2.03 Sharpe, -14.6% DD).`;
 
-    const lotsN = Math.max(1, Math.floor((cap * 0.85) / 78000));
-    const lotsS = Math.max(1, Math.floor((cap * 0.85) / 155000));
+    const lotsN = Math.floor((cap * 0.85) / 78000);
+    const lotsS = Math.floor((cap * 0.85) / 155000);
+    const fmtLot = (n, minReq) => n > 0 ? `<b>${n} lot(s)</b>` : `<span class="neg">0 lots (need ₹${(minReq/1000).toFixed(0)}k+)</span>`;
 
     body.innerHTML = `
       <div class="table-wrap"><table>
         <thead>
           <tr>
-            <th class="left">FORTRESS-SEBI Engine</th>
+            <th class="left">FORTRESS-SEBI Engine (Paper Simulation Rules)</th>
             <th class="left">Schedule (IST)</th>
             <th class="left">Execution Rule (100% Hedged — Zero Naked)</th>
-            <th>Position Size</th>
+            <th>Est. Size (Live Margin Checked)</th>
           </tr>
         </thead>
         <tbody>
@@ -1539,19 +1540,19 @@ function renderToday() {
             <td class="left"><b>1. NIFTY 0-DTE Straddle</b></td>
             <td class="left num">NIFTY Expiry · 09:20–15:15</td>
             <td class="left wrap-cell">Buy 400pt CE &amp; PE wings first (~₹78k NRML margin/lot), then sell ATM straddle with 35% per-leg SL (delayed to 10:30 on RBI MPC; skipped on Budget/VIX≥22).</td>
-            <td class="num"><b>${lotsN} lot(s)</b></td>
+            <td class="num">${fmtLot(lotsN, 92000)}</td>
           </tr>
           <tr>
             <td class="left"><b>2. SENSEX 0-DTE Straddle</b></td>
             <td class="left num">SENSEX Expiry · 09:20–15:15</td>
             <td class="left wrap-cell">Buy 1,000pt wings first (~₹1.55L NRML margin/lot), then sell ATM straddle with 35% SL.</td>
-            <td class="num"><b>${lotsS} lot(s)</b></td>
+            <td class="num">${fmtLot(lotsS, 183000)}</td>
           </tr>
           <tr>
             <td class="left"><b>3. SENSEX Hero-Zero (±400pt)</b></td>
             <td class="left num">SENSEX Expiry · 13:00–15:15</td>
             <td class="left wrap-cell">Buy 1,000pt wings first (1L = ~₹1.55L real SEBI margin), then sell ATM ±400 CE &amp; PE with 300% SL (-3.3% DD, 1.03 OOS Sh). Exits 15:15 IST.</td>
-            <td class="num"><b>${lotsS} lot(s)</b></td>
+            <td class="num">${fmtLot(lotsS, 183000)}</td>
           </tr>
           <tr>
             <td class="left"><b>4. PM Breakout Buyer</b></td>
