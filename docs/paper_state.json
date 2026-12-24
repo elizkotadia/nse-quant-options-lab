@@ -1,5 +1,5 @@
 {
-  "last_updated_ist": "2026-12-24 14:27 IST",
+  "last_updated_ist": "2026-12-24 14:28 IST",
   "last_market_date": "2026-12-24",
   "portfolios": {
     "plan_a": {
@@ -3005,19 +3005,19 @@
       "win_trades": 0,
       "open_swing": null,
       "last_processed_date": null,
-      "status_note": "GCP LIVE STREAMING (14:27 IST \u00b7 NIFTY 25,271.2 \u00b7 SENSEX 82,167.6 \u00b7 VIX 13.21) \u2014 4 live hedged leg(s) open (MTM \u20b9+1,582) | 100% Real Bid/Ask + Upstox Brokerage API.",
+      "status_note": "GCP LIVE STREAMING (14:28 IST \u00b7 NIFTY 25,282.5 \u00b7 SENSEX 82,209.3 \u00b7 VIX 13.18) \u2014 4 live hedged leg(s) open (MTM \u20b9+1,702) | 100% Real Bid/Ask + Upstox Brokerage API.",
       "holdings": {
         "SENSEX 2026-12-24 82600CE": {
           "side": "SELL",
           "qty": 40,
           "avg_price": 43.0,
-          "last_price": 4.25,
+          "last_price": 4.05,
           "sl_px": 193.5,
           "tp_px": null,
           "exit_hhmm": "15:20",
-          "market_value": 3270.0,
-          "unrealized_pnl": 1550.0,
-          "unrealized_pct": 90.12,
+          "market_value": 3278.0,
+          "unrealized_pnl": 1558.0,
+          "unrealized_pct": 90.58,
           "sleeve": "FORTRESS SENSEX 13:00",
           "rank": null
         },
@@ -3025,13 +3025,13 @@
           "side": "SELL",
           "qty": 40,
           "avg_price": 21.1,
-          "last_price": 17.15,
+          "last_price": 14.2,
           "sl_px": 94.95,
           "tp_px": null,
           "exit_hhmm": "15:20",
-          "market_value": 1002.0,
-          "unrealized_pnl": 158.0,
-          "unrealized_pct": 18.72,
+          "market_value": 1120.0,
+          "unrealized_pnl": 276.0,
+          "unrealized_pct": 32.7,
           "sleeve": "FORTRESS SENSEX 13:00",
           "rank": null
         },
@@ -3039,13 +3039,13 @@
           "side": "BUY",
           "qty": 40,
           "avg_price": 2.5,
-          "last_price": 0.8,
+          "last_price": 0.7,
           "sl_px": null,
           "tp_px": null,
           "exit_hhmm": "15:20",
-          "market_value": 32.0,
-          "unrealized_pnl": -68.0,
-          "unrealized_pct": -68.0,
+          "market_value": 28.0,
+          "unrealized_pnl": -72.0,
+          "unrealized_pct": -72.0,
           "sleeve": "FORTRESS SENSEX 13:00",
           "rank": null
         },
@@ -3053,13 +3053,13 @@
           "side": "BUY",
           "qty": 40,
           "avg_price": 2.55,
-          "last_price": 1.1,
+          "last_price": 1.05,
           "sl_px": null,
           "tp_px": null,
           "exit_hhmm": "15:20",
-          "market_value": 44.0,
-          "unrealized_pnl": -58.0,
-          "unrealized_pct": -56.86,
+          "market_value": 42.0,
+          "unrealized_pnl": -60.0,
+          "unrealized_pct": -58.82,
           "sleeve": "FORTRESS SENSEX 13:00",
           "rank": null
         }
@@ -3129,26 +3129,26 @@
       "equity_history": [
         {
           "date": "2026-12-24",
-          "equity": 201484.0,
+          "equity": 201604.0,
           "cash": 199902.0,
           "margin_used": 459598.0,
           "free_margin": 0.0,
           "invested": 459598.0,
-          "unrealized_pnl": 1582.0,
+          "unrealized_pnl": 1702.0,
           "realized_pnl": 0.0,
           "total_charges": 98.0,
-          "return_pct": 0.74,
-          "nifty_pct": -0.24
+          "return_pct": 0.8,
+          "nifty_pct": -0.2
         }
       ],
       "daily_audit": {
         "date": "2026-12-24",
-        "ran_at_ist": "2026-12-24 13:37 IST",
+        "ran_at_ist": "2026-12-24 14:27 IST",
         "overall": "FAIL",
-        "passed": 9,
+        "passed": 11,
         "warnings": 0,
         "failed": 1,
-        "total": 10,
+        "total": 12,
         "checks": [
           {
             "id": "hedge",
@@ -3160,13 +3160,13 @@
             "id": "margin",
             "name": "Real SEBI Margin Parity",
             "status": "FAIL",
-            "detail": "Upstox required margin \u20b9585,022 (final \u20b9459,652) EXCEEDS capital \u20b9200,000! Tighten wings or cut lots."
+            "detail": "Upstox required margin \u20b9584,721 (final \u20b9460,323) EXCEEDS capital \u20b9200,000! Tighten wings or cut lots."
           },
           {
             "id": "overnight",
-            "name": "Zero Overnight Exposure",
+            "name": "Zero Overnight & ITM STT Guard",
             "status": "PASS",
-            "detail": "Market open (13:37 IST) \u2014 4 intraday leg(s) scheduled for EOD exit."
+            "detail": "Market open (14:27 IST) \u2014 4 intraday leg(s) scheduled for hard 15:18\u201315:20 exit."
           },
           {
             "id": "accounting",
@@ -3182,9 +3182,9 @@
           },
           {
             "id": "liquidity",
-            "name": "Liquidity & Wing Price Sanity",
+            "name": "Marketable-Limit & Price Sanity",
             "status": "PASS",
-            "detail": "All 4 fills today passed price & spread sanity checks."
+            "detail": "All 4 fills passed price sanity (Marketable-Limit enabled)"
           },
           {
             "id": "candle_match",
@@ -3202,13 +3202,25 @@
             "id": "killswitch",
             "name": "Daily -4% Kill-Switch Guard",
             "status": "PASS",
-            "detail": "Daily P&L +0.28% (\u20b9+558) safely inside -4.0% limit."
+            "detail": "Daily P&L +0.74% (\u20b9+1,484) safely inside -4.0% limit."
+          },
+          {
+            "id": "otr",
+            "name": "SEBI OTR & Retry-Cap Guard",
+            "status": "PASS",
+            "detail": "0 rejections \u00b7 0 retries \u00b7 0 orders inside \u00b140%/\u20b920 OTR-exempt band."
+          },
+          {
+            "id": "holiday_recon",
+            "name": "Holiday Gate & Broker Recon",
+            "status": "PASS",
+            "detail": "Holiday gate: Trading Day (Upstox Holiday API verified) (upstox_api) \u00b7 Recon: Paper mode (read-only Analytics token \u2014 live reconciliation activates with trading token)"
           },
           {
             "id": "infra",
-            "name": "Static IPv6 & Token Health",
+            "name": "Static IPv6, Algo-ID & Token",
             "status": "PASS",
-            "detail": "IPv6 2600:1900:4000:1548:: verified \u00b7 Upstox HTTP 200 \u00b7 Token valid (311.6d left)."
+            "detail": "IPv6 2600:1900:4000:1548:: \u00b7 Algo=FORTRESS_SEBI_RETAIL \u00b7 Upstox 200 \u00b7 Token 311.5d left."
           }
         ]
       },
