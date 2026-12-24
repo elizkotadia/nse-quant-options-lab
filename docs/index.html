@@ -764,6 +764,13 @@
           <tbody id="paper-journal-tbody"></tbody>
         </table>
       </div>
+
+      <div id="paper-audit-wrap" style="display:none;margin-top:24px;border-top:1px solid var(--border)">
+        <details class="acc" id="paper-audit-acc" style="border-bottom:none;padding-bottom:0">
+          <summary id="paper-audit-summary">Daily Live-Readiness Audit</summary>
+          <div class="acc-body" id="paper-audit-body"></div>
+        </details>
+      </div>
     </div>
   </section>
 
@@ -1356,6 +1363,26 @@ function renderPaperTracker() {
         <td class="left wrap-cell">${j.reason || j.sleeve}</td>
       </tr>`;
   }).join('') : '<tr><td colspan="8" class="left muted">No trades logged yet. Next automated Upstox 1-minute capture runs today at 3:45 PM IST.</td></tr>';
+
+  const auditWrap = document.getElementById('paper-audit-wrap');
+  const aud = pf.daily_audit;
+  if (aud && aud.checks?.length) {
+    auditWrap.style.display = 'block';
+    const badgeCls = aud.overall === 'PASS' ? 'pill-pos' : (aud.overall === 'WARN' ? 'pill-warn' : 'pill-neg');
+    document.getElementById('paper-audit-summary').innerHTML = `
+      <span style="display:inline-flex;align-items:center;gap:10px">
+        <span>Daily Live-Readiness Audit</span>
+        <span class="pill ${badgeCls}">${aud.overall} · ${aud.passed}/${aud.total}</span>
+        <span class="muted num" style="font-weight:400;font-size:0.76rem">${aud.ran_at_ist}</span>
+      </span>`;
+    document.getElementById('paper-audit-acc').open = (aud.overall === 'FAIL');
+    document.getElementById('paper-audit-body').innerHTML = aud.checks.map(c => {
+      const pCls = c.status === 'PASS' ? 'pill-pos' : (c.status === 'WARN' ? 'pill-warn' : 'pill-neg');
+      return `<div class="audit-row"><div><span class="pill ${pCls}">${c.status}</span></div><div><b style="color:var(--text)">${c.name}</b><br><span>${c.detail}</span></div></div>`;
+    }).join('');
+  } else {
+    auditWrap.style.display = 'none';
+  }
 
   drawPaperChart();
 }
