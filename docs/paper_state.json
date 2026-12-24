@@ -1,5 +1,5 @@
 {
-  "last_updated_ist": "2026-12-24 15:11 IST",
+  "last_updated_ist": "2026-12-24 15:14 IST",
   "last_market_date": "2026-12-24",
   "portfolios": {
     "plan_a": {
@@ -3005,19 +3005,19 @@
       "win_trades": 0,
       "open_swing": null,
       "last_processed_date": null,
-      "status_note": "GCP LIVE STREAMING (15:11 IST \u00b7 NIFTY 25,259.2 \u00b7 SENSEX 82,149.6 \u00b7 VIX 12.83) \u2014 4 live hedged leg(s) open (MTM \u20b9+2,306) | 100% Real Bid/Ask + Upstox Brokerage API.",
+      "status_note": "GCP LIVE STREAMING (15:13 IST \u00b7 NIFTY 25,265.3 \u00b7 SENSEX 82,164.9 \u00b7 VIX 12.80) \u2014 4 live hedged leg(s) open (MTM \u20b9+2,306) | 100% Real Bid/Ask + Upstox Brokerage API.",
       "holdings": {
         "SENSEX 2026-12-24 82600CE": {
           "side": "SELL",
           "qty": 40,
           "avg_price": 43.0,
-          "last_price": 0.65,
+          "last_price": 0.7,
           "sl_px": 193.5,
           "tp_px": null,
           "exit_hhmm": "15:20",
-          "market_value": 3414.0,
-          "unrealized_pnl": 1694.0,
-          "unrealized_pct": 98.49,
+          "market_value": 3412.0,
+          "unrealized_pnl": 1692.0,
+          "unrealized_pct": 98.37,
           "sleeve": "FORTRESS SENSEX 13:00",
           "rank": null
         },
@@ -3053,13 +3053,13 @@
           "side": "BUY",
           "qty": 40,
           "avg_price": 2.55,
-          "last_price": 0.1,
+          "last_price": 0.15,
           "sl_px": null,
           "tp_px": null,
           "exit_hhmm": "15:20",
-          "market_value": 4.0,
-          "unrealized_pnl": -98.0,
-          "unrealized_pct": -96.08,
+          "market_value": 6.0,
+          "unrealized_pnl": -96.0,
+          "unrealized_pct": -94.12,
           "sleeve": "FORTRESS SENSEX 13:00",
           "rank": null
         }
@@ -3138,7 +3138,7 @@
           "realized_pnl": 0.0,
           "total_charges": 98.0,
           "return_pct": 1.1,
-          "nifty_pct": -0.29
+          "nifty_pct": -0.26
         }
       ],
       "daily_audit": {
