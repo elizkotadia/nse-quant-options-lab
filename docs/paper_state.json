@@ -1,5 +1,5 @@
 {
-  "last_updated_ist": "2026-12-24 10:35 IST",
+  "last_updated_ist": "2026-12-24 11:30 IST",
   "last_market_date": "2026-12-24",
   "portfolios": {
     "plan_a": {
@@ -2994,7 +2994,7 @@
     },
     "plan_opt4_1m": {
       "id": "plan_opt4_1m",
-      "name": "OPT-4 Live 1-Min Upstox Dry-Run (100% Hedged, Exact Brokerage)",
+      "name": "FORTRESS-5 Live 1-Min Upstox (100% Hedged, Zero Overnight Risk)",
       "start_date": "2026-12-24",
       "nifty_start": 25332.2,
       "initial_capital": 200000.0,
@@ -3005,7 +3005,7 @@
       "win_trades": 0,
       "open_swing": null,
       "last_processed_date": null,
-      "status_note": "LIVE UPSTOX 1-MIN CONNECTED (80/375 candles captured @ 10:35 IST, VIX 13.42). Active Engine Today: SENSEX 0-DTE 13:00 \u00b1300pt Hero-Zero (100% Hedged). Full 1-minute Upstox replay & exact /v2/charges/brokerage logs automatically at 3:45 PM IST after market close!",
+      "status_note": "FORTRESS-5 UPSTOX 1-MIN LIVE (135/375 candles @ 11:30 IST, VIX 13.12). Active Today: SENSEX 0-DTE 09:20 Straddle + 13:00 Hero-Zero + PM Breakout Option Buyer (100% Hedged, Zero Overnight Risk). Full 1-minute replay & exact /v2/charges/brokerage logs automatically at 3:45 PM IST.",
       "holdings": {},
       "journal": [],
       "equity_history": [

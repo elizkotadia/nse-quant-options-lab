@@ -660,7 +660,7 @@
 
     <div class="selector-bar">
       <div class="seg-group" role="tablist" aria-label="Core paper portfolios">
-        <button class="seg-btn active" id="pp-plan_opt4_1m" onclick="setPaperPlan('plan_opt4_1m')">Options (1-Min Hedged)</button>
+        <button class="seg-btn active" id="pp-plan_opt4_1m" onclick="setPaperPlan('plan_opt4_1m')">FORTRESS-5 (1-Min Hedged)</button>
         <button class="seg-btn" id="pp-plan_a" onclick="setPaperPlan('plan_a')">Momentum Stocks</button>
         <button class="seg-btn" id="pp-plan_s4" onclick="setPaperPlan('plan_s4')">S4 (65/20/15)</button>
         <button class="seg-btn" id="pp-plan_dual" onclick="setPaperPlan('plan_dual')">All-in-One Stack</button>
@@ -754,7 +754,7 @@
 
     <div class="selector-bar">
       <div class="seg-group" role="tablist" aria-label="Execution strategy">
-        <button class="seg-btn active" id="ord-opt" onclick="selectPlan('opt')">OPT-4 Hedged Options</button>
+        <button class="seg-btn active" id="ord-opt" onclick="selectPlan('opt')">FORTRESS-5 (Pure Intraday)</button>
         <button class="seg-btn" id="ord-top8" onclick="selectPlan('top8')">Plan A: Monthly Stocks</button>
         <button class="seg-btn" id="ord-fip5" onclick="selectPlan('fip5')">Plan B: Quiet-Accum (Top 5)</button>
       </div>
@@ -809,22 +809,22 @@
         <div class="step-item">
           <div class="step-num">01</div>
           <div>
-            <b>Skip Paid Kite Connect API at ₹2L</b>
-            <p>Kite Connect costs up to ₹24,000/yr (12% drag on ₹2L). Use Zerodha Kite Baskets instead — ₹0 equity delivery brokerage and 5 minutes once a month.</p>
+            <b>Kite Connect Personal API (₹0/mo) or Official Kite CLI (₹0)</b>
+            <p>Zerodha's Personal API is now free for order placement (pair with your free Upstox Analytics Token for live data) — or use Zerodha's free open-source <code>kite</code> CLI (<code>github.com/zerodha/kite-cli</code>) for fast terminal rebalances with safe default dry-run previews.</p>
           </div>
         </div>
         <div class="step-item">
           <div class="step-num">02</div>
           <div>
-            <b>Monthly Rebalance (1st Trading Day, 9:20 AM IST)</b>
-            <p>Sell any held stock that dropped below the hold buffer using Limit orders, then place the new stock quantities shown above via Orders → Baskets.</p>
+            <b>Monthly Stocks (₹0 Delivery Brokerage)</b>
+            <p>On the 1st trading day at 9:20 AM IST, rebalance via Kite Baskets or <code>kite orders place --confirm</code> — ₹0 CNC equity delivery brokerage.</p>
           </div>
         </div>
         <div class="step-item">
           <div class="step-num">03</div>
           <div>
-            <b>Optional Margin Pledge for Options Overlay</b>
-            <p>In Console → Holdings, pledge LiquidBees/equity (~70% collateral) to power hedged NIFTY credit spreads without adding extra cash.</p>
+            <b>Automated Options &amp; Static IP (SEBI 2026)</b>
+            <p>For unattended API bots, host on an Always-Free Google Cloud IPv6 <code>e2-micro</code> VM (₹0/mo) and whitelist its static IPv6 once in Kite Developer Console.</p>
           </div>
         </div>
       </div>
@@ -861,11 +861,18 @@
           </thead>
           <tbody>
             <tr>
-              <td class="left"><b>OPT-4 (Hedged Options)</b></td>
-              <td class="left wrap-cell">4 zero-correlation real-price engines: NIFTY 9:20 straddle, SENSEX 13:00 hero-zero, 1m Put-Panic, and Put-Wall swing — 100% wing-hedged.</td>
-              <td class="num pos"><b>+37.6% to +56.2%</b></td>
-              <td class="num neg">-27.5%</td>
-              <td class="left"><span class="pill pill-info">Automated</span></td>
+              <td class="left"><b>FORTRESS-5 (Pure Intraday)</b></td>
+              <td class="left wrap-cell">Zero overnight risk: NIFTY + SENSEX 0-DTE hedged straddles, SENSEX 13:00 hero-zero, afternoon breakout option buyers (crash hedge), hedged SynPanic &amp; M30 fade.</td>
+              <td class="num pos"><b>+46.2% to +54.3%</b></td>
+              <td class="num neg">-14.6%</td>
+              <td class="left"><span class="pill pill-info">2.03 Sharpe</span></td>
+            </tr>
+            <tr>
+              <td class="left"><b>FORTRESS-3 (Pure Options)</b></td>
+              <td class="left wrap-cell">100% liquid options (no futures): 0-DTE hedged straddles + positive-skew PM breakout buyers + Put-Wall TP60 (96% win rate).</td>
+              <td class="num pos"><b>+42.6% to +49.1%</b></td>
+              <td class="num neg">-13.7%</td>
+              <td class="left"><span class="pill pill-pos">Lowest DD</span></td>
             </tr>
             <tr>
               <td class="left"><b>Plan A (Monthly Stocks)</b></td>
@@ -875,15 +882,8 @@
               <td class="left"><span class="pill pill-pos">5 min / mo</span></td>
             </tr>
             <tr>
-              <td class="left"><b>Plan B (Quiet-Accum)</b></td>
-              <td class="left wrap-cell">Bi-weekly top 5 stocks selected by pure OHLCV institutional volume accumulation with daily Gold crash shield.</td>
-              <td class="num pos"><b>~26.5%</b></td>
-              <td class="num neg">-34.8%</td>
-              <td class="left"><span class="pill pill-pos">Zero Leverage</span></td>
-            </tr>
-            <tr>
               <td class="left"><b>SUPER-5A (All-in-One)</b></td>
-              <td class="left wrap-cell">65% Quiet-Accum stocks + 35% LiquidBees pledged under SEBI 50:50 to power OPT-4 on the same ₹2L capital.</td>
+              <td class="left wrap-cell">65% Quiet-Accum stocks + 35% LiquidBees pledged under SEBI 50:50 to power hedged options on the same ₹2L capital.</td>
               <td class="num pos"><b>+40.2% to +57.2%</b></td>
               <td class="num neg">-29.4%</td>
               <td class="left"><span class="pill pill-warn">SEBI 50:50</span></td>
@@ -1176,7 +1176,7 @@ function updateTicker() {
 /* ── View 1: Paper Tracker ── */
 const PRIMARY_PAPER_TABS = ['plan_opt4_1m', 'plan_a', 'plan_s4', 'plan_dual'];
 const PAPER_DESCS = {
-  plan_opt4_1m: '100% hedged Upstox 1-minute dry-run (NIFTY 09:20, SENSEX 13:00 Hero-Zero, 1m Put-Panic). Auto-runs at 3:45 PM IST.',
+  plan_opt4_1m: 'FORTRESS-5 Pure Intraday Upstox 1-min dry-run (100% wing-hedged, zero overnight risk, +PM breakout option buyers). Auto-runs at 3:45 PM IST.',
   plan_opt4:    'Official NSE + BSE EOD Bhavcopy options replay started Dec 1, 2026.',
   plan_a:       'Monthly Top-8 NSE momentum stocks with 200-DMA Gold ETF crash shield.',
   plan_b:       'Bi-weekly Top-5 pure-OHLCV Quiet-Accumulation stocks with daily Gold shield.',
@@ -1421,48 +1421,59 @@ function renderToday() {
   if (currentPlan === 'opt') {
     const o = DATA.live.options;
     document.getElementById('today-date').textContent = `Signal date: ${o.as_of}`;
-    const swingOn = o.grid_bp10?.active;
-    vBox.className = 'notice ' + (swingOn ? '' : 'info');
-    vBox.innerHTML = `<b>OPT-4 Hedged Options (VIX ${o.vix.toFixed(2)}):</b> All 4 engines are strictly wing-hedged (zero naked legs). ${swingOn ? 'Put-Wall swing is active today.' : 'Intraday expiry engines run on schedule; Put-Wall swing waits in cash until VIX ≥ 14.5.'}`;
+    vBox.className = 'notice info';
+    vBox.innerHTML = `<b>FORTRESS-5 Pure Intraday (VIX ${o.vix.toFixed(2)}):</b> 100% wing-hedged, zero overnight gap risk, flat in LiquidBees every night. Combines short-theta straddles with negatively correlated positive-skew afternoon breakout buyers (+46.2% to +54.3% real-price backtest, 2.03 Sharpe, -14.6% DD).`;
 
     const lotsN = Math.max(1, Math.floor((cap * 0.85) / 80000));
     const lotsS = Math.max(1, Math.floor((cap * 0.85) / 60000));
-    const lotsPW = Math.max(1, Math.floor((cap * 0.45) / 55000));
+    const lotsS9 = Math.max(1, Math.floor((cap * 0.55) / 60000));
 
     body.innerHTML = `
       <div class="table-wrap"><table>
         <thead>
           <tr>
-            <th class="left">Engine</th>
+            <th class="left">FORTRESS-5 Engine</th>
             <th class="left">Schedule (IST)</th>
-            <th class="left">Execution Rule (Buy Wings First)</th>
+            <th class="left">Execution Rule (100% Hedged — Zero Naked)</th>
             <th>Position Size</th>
           </tr>
         </thead>
         <tbody>
           <tr>
-            <td class="left"><b>NIFTY 0-DTE Straddle</b></td>
+            <td class="left"><b>1. NIFTY 0-DTE Straddle</b></td>
             <td class="left num">NIFTY Expiry · 09:20–15:15</td>
             <td class="left wrap-cell">Buy cheap far CE &amp; PE wings first, then sell ATM straddle with 35% per-leg stop-loss.</td>
             <td class="num"><b>${lotsN} lots</b></td>
           </tr>
           <tr>
-            <td class="left"><b>SENSEX Hero-Zero</b></td>
+            <td class="left"><b>2. SENSEX 0-DTE Straddle</b></td>
+            <td class="left num">SENSEX Expiry · 09:20–15:15</td>
+            <td class="left wrap-cell">Buy cheap far wings first, then sell ATM straddle with 35% SL (-0.166 corr with 13:00 leg).</td>
+            <td class="num"><b>${lotsS9} lots</b></td>
+          </tr>
+          <tr>
+            <td class="left"><b>3. SENSEX Hero-Zero</b></td>
             <td class="left num">SENSEX Expiry · 13:00–15:20</td>
             <td class="left wrap-cell">Buy cheap deep wings first, then sell ATM ±300 CE &amp; PE with 350% tail stop-loss.</td>
             <td class="num"><b>${lotsS} lots</b></td>
           </tr>
           <tr>
-            <td class="left"><b>NIFTY 1m Put-Panic</b></td>
-            <td class="left num">Non-Expiry · 09:35–14:30</td>
-            <td class="left wrap-cell">When synthetic basis drops &gt;25 pts, buy -300pt Put wing and sell ATM PE (40% SL, 45m exit).</td>
+            <td class="left"><b>4. PM Breakout Buyer</b></td>
+            <td class="left num">Both Expiries · 12:45–15:15</td>
+            <td class="left wrap-cell">Positive-skew crash hedge: buy 1 lot ATM CE/PE if spot breaks morning high/low by 0.12% (35% SL / 180% TP).</td>
             <td class="num"><b>1 lot</b></td>
           </tr>
           <tr>
-            <td class="left"><b>Max Put-OI Wall Swing</b></td>
-            <td class="left num">Bi-Weekly · VIX ≥ 14.5</td>
-            <td class="left wrap-cell">${o.grid_bp10?.status || 'Bull Put Spread at highest Put OI strike when Nifty EMA10 > EMA50.'}</td>
-            <td class="num"><b>${lotsPW} lot</b></td>
+            <td class="left"><b>5. Hedged 1m SynPanic</b></td>
+            <td class="left num">Non-Expiry · 09:35–14:30</td>
+            <td class="left wrap-cell">NIFTY Put-Panic (-25pt basis) &amp; SENSEX Call-Panic (+80pt basis), protective wing bought first (40% SL, 45m exit).</td>
+            <td class="num"><b>1 lot</b></td>
+          </tr>
+          <tr>
+            <td class="left"><b>6. SENSEX M30 Fade</b></td>
+            <td class="left num">Any Day · 09:45–15:15</td>
+            <td class="left wrap-cell">If first 30-min move ≥ 0.60%, fade intraday with 0.40% SL / 0.60% TP (-0.108 corr with options).</td>
+            <td class="num"><b>1 lot</b></td>
           </tr>
         </tbody>
       </table></div>`;
