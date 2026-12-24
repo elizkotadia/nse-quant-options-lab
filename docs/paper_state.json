@@ -1,5 +1,5 @@
 {
-  "last_updated_ist": "2026-12-24 13:50 IST",
+  "last_updated_ist": "2026-12-24 13:52 IST",
   "last_market_date": "2026-12-24",
   "portfolios": {
     "plan_a": {
@@ -3005,19 +3005,19 @@
       "win_trades": 0,
       "open_swing": null,
       "last_processed_date": null,
-      "status_note": "GCP LIVE STREAMING (13:50 IST \u00b7 NIFTY 25,281.0 \u00b7 SENSEX 82,202.3 \u00b7 VIX 13.18) \u2014 4 live hedged leg(s) open (MTM \u20b9+930) | 100% Real Bid/Ask + Upstox Brokerage API.",
+      "status_note": "GCP LIVE STREAMING (13:52 IST \u00b7 NIFTY 25,278.3 \u00b7 SENSEX 82,222.8 \u00b7 VIX 13.18) \u2014 4 live hedged leg(s) open (MTM \u20b9+910) | 100% Real Bid/Ask + Upstox Brokerage API.",
       "holdings": {
         "SENSEX 2026-12-24 82600CE": {
           "side": "SELL",
           "qty": 40,
           "avg_price": 43.0,
-          "last_price": 14.0,
+          "last_price": 12.55,
           "sl_px": 193.5,
           "tp_px": null,
           "exit_hhmm": "15:20",
-          "market_value": 2880.0,
-          "unrealized_pnl": 1160.0,
-          "unrealized_pct": 67.44,
+          "market_value": 2938.0,
+          "unrealized_pnl": 1218.0,
+          "unrealized_pct": 70.81,
           "sleeve": "FORTRESS SENSEX 13:00",
           "rank": null
         },
@@ -3025,13 +3025,13 @@
           "side": "SELL",
           "qty": 40,
           "avg_price": 21.1,
-          "last_price": 24.15,
+          "last_price": 26.1,
           "sl_px": 94.95,
           "tp_px": null,
           "exit_hhmm": "15:20",
-          "market_value": 722.0,
-          "unrealized_pnl": -122.0,
-          "unrealized_pct": -14.45,
+          "market_value": 644.0,
+          "unrealized_pnl": -200.0,
+          "unrealized_pct": -23.7,
           "sleeve": "FORTRESS SENSEX 13:00",
           "rank": null
         },
@@ -3129,16 +3129,16 @@
       "equity_history": [
         {
           "date": "2026-12-24",
-          "equity": 200832.0,
+          "equity": 200812.0,
           "cash": 199902.0,
           "margin_used": 459598.0,
           "free_margin": 0.0,
           "invested": 459598.0,
-          "unrealized_pnl": 930.0,
+          "unrealized_pnl": 910.0,
           "realized_pnl": 0.0,
           "total_charges": 98.0,
-          "return_pct": 0.42,
-          "nifty_pct": -0.2
+          "return_pct": 0.41,
+          "nifty_pct": -0.21
         }
       ],
       "daily_audit": {
