@@ -182,7 +182,7 @@ class GitHubNAT64Publisher:
                 stdin_data = json.dumps(payload).encode("utf-8")
             res = subprocess.run(cmd, input=stdin_data, capture_output=True, timeout=30)
             out = res.stdout.decode("utf-8", errors="replace")
-            if "__HTTP_CODE__:" in out:
+            if res.returncode == 0 and "__HTTP_CODE__:" in out:
                 body, code_s = out.rsplit("__HTTP_CODE__:", 1)
                 code = int(code_s.strip() or 0)
                 if code > 0:
