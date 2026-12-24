@@ -21,6 +21,7 @@ if __name__ == "__main__":
         "build_gh_pages.py",
         "paper_trader.py",
         "opt4_paper_engine.py",
+        "upstox_1m_cloud_dryrun.py",
     ]:
         run(s)
     print("\nAll live NSE/VIX datasets and GitHub Pages artifacts updated successfully!")

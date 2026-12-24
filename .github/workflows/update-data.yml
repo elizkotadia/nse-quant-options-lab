@@ -2,8 +2,8 @@ name: Daily NSE & Options Live Data Refresh
 
 on:
   schedule:
-    # Runs Mon-Fri at 4:00 PM IST (equities/close) AND 8:00 PM IST (after NSE+BSE F&O Bhavcopy publish!)
-    - cron: '30 10 * * 1-5'
+    # Runs Mon-Fri at 3:45 PM IST (10:15 UTC — True 1-Min Upstox Dry-Run + Equities) & 8:00 PM IST (EOD NSE+BSE Bhavcopy)
+    - cron: '15 10 * * 1-5'
     - cron: '30 14 * * 1-5'
   workflow_dispatch:
 
@@ -25,7 +25,9 @@ jobs:
       - name: Install dependencies
         run: pip install --no-cache-dir pandas numpy yfinance matplotlib requests
 
-      - name: Fetch live NSE, Smallcaps, Commodities & India VIX data and rebuild docs/data.json
+      - name: Fetch live NSE, Upstox 1-Min Candles & India VIX data and rebuild docs/data.json
+        env:
+          UPSTOX_ANALYTICS_TOKEN: ${{ secrets.UPSTOX_ANALYTICS_TOKEN }}
         run: python update_github_pages.py
 
       - name: Commit updated live signals & backtest data

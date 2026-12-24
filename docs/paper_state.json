@@ -1,6 +1,6 @@
 {
-  "last_updated_ist": "2026-12-24 10:22 IST",
-  "last_market_date": "2026-12-24",
+  "last_updated_ist": "2026-12-24 10:33 IST",
+  "last_market_date": "2026-12-23",
   "portfolios": {
     "plan_a": {
       "id": "plan_a",
@@ -2989,6 +2989,36 @@
           "total_charges": 1377.0,
           "return_pct": -10.86,
           "nifty_pct": -1.7
+        }
+      ]
+    },
+    "plan_opt4_1m": {
+      "id": "plan_opt4_1m",
+      "name": "OPT-4 Live 1-Min Upstox Dry-Run (100% Hedged, Exact Brokerage)",
+      "start_date": "2026-12-24",
+      "nifty_start": 25332.2,
+      "initial_capital": 200000.0,
+      "cash": 200000.0,
+      "realized_pnl": 0.0,
+      "total_charges": 0.0,
+      "total_trades": 0,
+      "win_trades": 0,
+      "open_swing": null,
+      "last_processed_date": null,
+      "status_note": "LIVE UPSTOX 1-MIN CONNECTED (78/375 candles captured @ 10:33 IST, VIX 13.40). Active Engine Today: SENSEX 0-DTE 13:00 \u00b1300pt Hero-Zero (100% Hedged). Full 1-minute Upstox replay & exact /v2/charges/brokerage logs automatically at 3:45 PM IST after market close!",
+      "holdings": {},
+      "journal": [],
+      "equity_history": [
+        {
+          "date": "2026-12-24",
+          "equity": 200000.0,
+          "cash": 200000.0,
+          "invested": 0,
+          "unrealized_pnl": 0,
+          "realized_pnl": 0,
+          "total_charges": 0,
+          "return_pct": 0.0,
+          "nifty_pct": 0.0
         }
       ]
     }
