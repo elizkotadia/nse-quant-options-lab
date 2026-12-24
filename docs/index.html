@@ -3,467 +3,952 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>₹2 Lakh Indian Trading Plan — Simple Quant &amp; Options Guide</title>
+<title>₹2L Quant Lab — Indian Trading Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap" rel="stylesheet" />
 <style>
   :root, [data-theme="light"] {
-    --bg: #f6f8fb;
-    --surface: #ffffff;
-    --surface-2: #f8fafc;
-    --border: #e2e8f0;
-    --border-hi: #cbd5e1;
-    --shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
-    --text: #0f172a;
-    --dim: #475569;
-    --mute: #64748b;
-    --green: #059669;
-    --green-bg: #ecfdf5;
-    --green-bd: #a7f3d0;
-    --green-tx: #065f46;
-    --blue: #2563eb;
-    --blue-bg: #eff6ff;
-    --blue-bd: #bfdbfe;
-    --blue-tx: #1e40af;
-    --amber: #d97706;
-    --amber-bg: #fffbeb;
-    --amber-bd: #fde68a;
-    --amber-tx: #92400e;
-    --red: #dc2626;
-    --red-bg: #fef2f2;
-    --red-bd: #fecaca;
-    --red-tx: #991b1b;
-    --canvas: #fafbfd;
-    --code-bg: #0f172a;
-    --code-tx: #e2e8f0;
-    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-    --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+    --bg: #FBFBFA;
+    --surface: #FFFFFF;
+    --surface-subtle: #F5F4F1;
+    --border: #EAEAE6;
+    --border-strong: #D6D5D0;
+    --text: #191918;
+    --secondary: #5C5B57;
+    --muted: #8A8984;
+
+    --pos-bg: #EDF3EC;
+    --pos-tx: #2E6132;
+    --pos-line: #2E7D32;
+
+    --neg-bg: #FDEBEC;
+    --neg-tx: #9F2F2D;
+    --neg-line: #C62828;
+
+    --warn-bg: #FBF3DB;
+    --warn-tx: #8A5A00;
+
+    --info-bg: #E8F1F8;
+    --info-tx: #1F5B8C;
+
+    --accent: #191918;
+    --accent-hover: #333330;
+    --accent-tx: #FFFFFF;
+
+    --code-bg: #F5F4F1;
+    --code-tx: #191918;
+
+    --serif: "Newsreader", Georgia, "Times New Roman", serif;
+    --sans: "SF Pro Display", -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+    --mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
   }
+
   [data-theme="dark"] {
-    --bg: #0b1120;
-    --surface: #111827;
-    --surface-2: #172033;
-    --border: #243047;
-    --border-hi: #364766;
-    --shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
-    --text: #f1f5f9;
-    --dim: #94a3b8;
-    --mute: #64748b;
-    --green: #10b981;
-    --green-bg: rgba(16, 185, 129, 0.14);
-    --green-bd: rgba(16, 185, 129, 0.35);
-    --green-tx: #6ee7b7;
-    --blue: #38bdf8;
-    --blue-bg: rgba(56, 189, 248, 0.14);
-    --blue-bd: rgba(56, 189, 248, 0.35);
-    --blue-tx: #7dd3fc;
-    --amber: #f59e0b;
-    --amber-bg: rgba(245, 158, 11, 0.14);
-    --amber-bd: rgba(245, 158, 11, 0.35);
-    --amber-tx: #fcd34d;
-    --red: #f43f5e;
-    --red-bg: rgba(244, 63, 94, 0.14);
-    --red-bd: rgba(244, 63, 94, 0.35);
-    --red-tx: #fda4af;
-    --canvas: #090f1d;
-    --code-bg: #050811;
-    --code-tx: #cbd5e1;
+    --bg: #111110;
+    --surface: #181816;
+    --surface-subtle: #20201D;
+    --border: #2A2A26;
+    --border-strong: #3C3C36;
+    --text: #F0EFEA;
+    --secondary: #A6A59E;
+    --muted: #767570;
+
+    --pos-bg: rgba(74, 158, 92, 0.14);
+    --pos-tx: #7FD192;
+    --pos-line: #58B86E;
+
+    --neg-bg: rgba(217, 83, 79, 0.14);
+    --neg-tx: #F28B88;
+    --neg-line: #E06666;
+
+    --warn-bg: rgba(217, 160, 56, 0.14);
+    --warn-tx: #E8C06A;
+
+    --info-bg: rgba(91, 163, 217, 0.14);
+    --info-tx: #8DC4EB;
+
+    --accent: #F0EFEA;
+    --accent-hover: #D6D5D0;
+    --accent-tx: #111110;
+
+    --code-bg: #20201D;
+    --code-tx: #E5E4DF;
   }
+
   * { box-sizing: border-box; margin: 0; padding: 0; }
+
   body {
-    font-family: var(--sans); background: var(--bg); color: var(--text);
-    line-height: 1.55; -webkit-font-smoothing: antialiased;
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
   }
+
+  button:focus:not(:focus-visible) { outline: none; }
+  button:focus-visible, select:focus-visible, input:focus-visible {
+    outline: 2px solid var(--border-strong);
+    outline-offset: 2px;
+  }
+
   .num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
-  .pos { color: var(--green); }
-  .neg { color: var(--red); }
+  .pos { color: var(--pos-tx); }
+  .neg { color: var(--neg-tx); }
+  .muted { color: var(--muted); }
 
-  /* Top Bar */
+  /* ── Top Navigation Bar ── */
   .topbar {
-    background: var(--surface); border-bottom: 1px solid var(--border);
-    padding: 10px 20px; display: flex; flex-wrap: wrap; justify-content: space-between;
-    align-items: center; gap: 12px; position: sticky; top: 0; z-index: 40; font-size: 0.8rem;
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
   }
-  .ticks { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; }
-  .tick { display: flex; align-items: center; gap: 6px; }
-  .tick span:first-child { color: var(--mute); font-weight: 700; font-size: 0.7rem; text-transform: uppercase; }
-  .tick b { font-family: var(--mono); }
-  .dot-live { width: 8px; height: 8px; border-radius: 50%; background: var(--green); display: inline-block; }
-  .btn {
-    background: var(--surface-2); border: 1px solid var(--border-hi); color: var(--text);
-    padding: 6px 12px; border-radius: 7px; font-size: 0.78rem; font-weight: 600; cursor: pointer;
+  .topbar-inner {
+    max-width: 1040px;
+    margin: 0 auto;
+    padding: 0 24px;
+    min-height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
   }
-  .btn:hover { border-color: var(--blue); }
-  .btn.primary { background: #2563eb; border-color: #2563eb; color: #fff; }
-
-  .wrap { max-width: 1140px; margin: 0 auto; padding: 26px 20px 60px; }
-
-  .hero { margin-bottom: 24px; }
-  .hero h1 { font-size: 1.75rem; font-weight: 800; letter-spacing: -0.025em; }
-  .hero p { color: var(--dim); font-size: 0.95rem; margin-top: 6px; max-width: 780px; }
-
-  .section-title { font-size: 1.15rem; font-weight: 800; margin: 28px 0 12px; letter-spacing: -0.015em; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
-  .section-sub { font-size: 0.84rem; color: var(--dim); font-weight: 400; }
-
-  /* Plan Cards */
-  .plan-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
-  .plan-card {
-    background: var(--surface); border: 2px solid var(--border); border-radius: 14px;
-    padding: 20px; box-shadow: var(--shadow); cursor: pointer; transition: all 0.15s;
-    display: flex; flex-direction: column; justify-content: space-between;
+  .brand-nav {
+    display: flex;
+    align-items: center;
+    gap: 28px;
   }
-  .plan-card:hover { border-color: var(--blue); transform: translateY(-1px); }
-  .plan-card.selected { border-color: var(--blue); box-shadow: 0 0 0 3px var(--blue-bg); }
-  .tag {
-    display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 0.72rem;
-    font-weight: 700; margin-bottom: 10px;
+  .brand {
+    font-family: var(--serif);
+    font-size: 1.15rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--text);
+    white-space: nowrap;
   }
-  .tag-green { background: var(--green-bg); color: var(--green-tx); border: 1px solid var(--green-bd); }
-  .tag-blue { background: var(--blue-bg); color: var(--blue-tx); border: 1px solid var(--blue-bd); }
-  .tag-amber { background: var(--amber-bg); color: var(--amber-tx); border: 1px solid var(--amber-bd); }
-  .plan-card h3 { font-size: 1.08rem; font-weight: 800; margin-bottom: 6px; }
-  .plan-desc { font-size: 0.86rem; color: var(--dim); margin-bottom: 14px; }
-  .plan-stats {
-    display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
-    background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px;
+  .nav-tabs {
+    display: flex;
+    align-items: center;
+    gap: 4px;
   }
-  .ps-lbl { font-size: 0.69rem; text-transform: uppercase; color: var(--mute); font-weight: 700; }
-  .ps-val { font-size: 1.15rem; font-weight: 800; font-family: var(--mono); margin-top: 2px; }
-  .plan-foot { margin-top: 12px; font-size: 0.79rem; color: var(--mute); }
-
-  /* Card */
-  .card {
-    background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
-    padding: 20px; box-shadow: var(--shadow); margin-bottom: 18px;
+  .nav-tab {
+    background: transparent;
+    border: none;
+    color: var(--secondary);
+    font-family: var(--sans);
+    font-size: 0.875rem;
+    font-weight: 500;
+    padding: 17px 12px 15px;
+    border-bottom: 2px solid transparent;
+    cursor: pointer;
+    transition: color 0.15s ease, border-color 0.15s ease;
+    white-space: nowrap;
+  }
+  .nav-tab:hover { color: var(--text); }
+  .nav-tab.active {
+    color: var(--text);
+    font-weight: 600;
+    border-bottom-color: var(--text);
   }
 
-  /* Action Bar */
-  .action-bar {
-    display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end;
-    background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
-    padding: 14px 16px; margin-bottom: 16px;
+  .top-right {
+    display: flex;
+    align-items: center;
+    gap: 14px;
   }
-  .field label { display: block; font-size: 0.72rem; text-transform: uppercase; font-weight: 700; color: var(--dim); margin-bottom: 5px; }
-  .field input, .field select {
-    background: var(--surface); border: 1px solid var(--border-hi); color: var(--text);
-    padding: 8px 12px; border-radius: 7px; font-size: 0.92rem; font-weight: 700; font-family: var(--mono);
+  .market-strip {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 0.78rem;
+    color: var(--secondary);
   }
-  .verdict-box {
-    border-radius: 10px; padding: 14px 16px; margin-bottom: 16px; font-size: 0.9rem;
-    border: 1px solid var(--green-bd); background: var(--green-bg); color: var(--green-tx);
+  .market-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
   }
-  .verdict-box.wait { border-color: var(--amber-bd); background: var(--amber-bg); color: var(--amber-tx); }
+  .market-item b {
+    font-family: var(--mono);
+    font-weight: 600;
+    color: var(--text);
+  }
+  .live-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--pos-line);
+    flex-shrink: 0;
+  }
 
-  /* Tables */
+  .icon-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--secondary);
+    height: 30px;
+    padding: 0 10px;
+    border-radius: 6px;
+    font-family: var(--sans);
+    font-size: 0.78rem;
+    font-weight: 500;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: border-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+  }
+  .icon-btn:hover { border-color: var(--border-strong); color: var(--text); }
+  .icon-btn:active { transform: scale(0.98); }
+  .icon-btn:disabled { opacity: 0.5; cursor: wait; }
+
+  .btn-primary {
+    background: var(--accent);
+    color: var(--accent-tx);
+    border: 1px solid var(--accent);
+    height: 34px;
+    padding: 0 14px;
+    border-radius: 6px;
+    font-family: var(--sans);
+    font-size: 0.82rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.15s ease, transform 0.1s ease;
+  }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-primary:active { transform: scale(0.98); }
+
+  /* ── Main Layout ── */
+  .wrap {
+    max-width: 1040px;
+    margin: 0 auto;
+    padding: 36px 24px 80px;
+  }
+
+  .view { display: none; }
+  .view.active { display: block; }
+
+  .page-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 28px;
+  }
+  .page-title {
+    font-family: var(--serif);
+    font-size: 1.95rem;
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.15;
+    color: var(--text);
+  }
+  .page-sub {
+    color: var(--secondary);
+    font-size: 0.9rem;
+    margin-top: 6px;
+    max-width: 64ch;
+  }
+  .meta-stamp {
+    font-size: 0.78rem;
+    color: var(--muted);
+    font-family: var(--mono);
+  }
+
+  /* ── Selector Bar (Portfolio / Strategy Tabs) ── */
+  .selector-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 24px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .seg-group {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    background: var(--surface-subtle);
+    padding: 3px;
+    border-radius: 8px;
+  }
+  .seg-btn {
+    background: transparent;
+    border: none;
+    color: var(--secondary);
+    font-family: var(--sans);
+    font-size: 0.82rem;
+    font-weight: 500;
+    padding: 6px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+  .seg-btn:hover { color: var(--text); }
+  .seg-btn.active {
+    background: var(--surface);
+    color: var(--text);
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  }
+
+  select.quiet-select, input.quiet-input {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    height: 34px;
+    padding: 0 10px;
+    border-radius: 6px;
+    font-family: var(--sans);
+    font-size: 0.82rem;
+    font-weight: 500;
+  }
+  input.quiet-input {
+    font-family: var(--mono);
+    width: 140px;
+  }
+  select.quiet-select:focus, input.quiet-input:focus {
+    outline: none;
+    border-color: var(--border-strong);
+  }
+
+  /* ── Surface Panel (Flat, Hairline Border, Zero Nesting) ── */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 24px;
+    margin-bottom: 24px;
+  }
+
+  /* ── Status Notice ── */
+  .notice {
+    padding: 12px 16px;
+    border-radius: 8px;
+    font-size: 0.86rem;
+    line-height: 1.5;
+    margin-bottom: 20px;
+    background: var(--pos-bg);
+    color: var(--pos-tx);
+  }
+  .notice.warn { background: var(--warn-bg); color: var(--warn-tx); }
+  .notice.info { background: var(--info-bg); color: var(--info-tx); }
+  .notice b { font-weight: 600; }
+
+  /* ── Metric Strip (No Box-Inside-Box!) ── */
+  .metrics-strip {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 20px;
+    padding-bottom: 22px;
+    margin-bottom: 22px;
+    border-bottom: 1px solid var(--border);
+  }
+  .metric-lbl {
+    font-size: 0.74rem;
+    color: var(--muted);
+    font-weight: 500;
+    margin-bottom: 4px;
+  }
+  .metric-val {
+    font-family: var(--mono);
+    font-size: 1.35rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--text);
+  }
+  .metric-sub {
+    font-size: 0.78rem;
+    color: var(--secondary);
+    margin-top: 2px;
+    font-family: var(--mono);
+  }
+
+  /* ── Section Sub-Header ── */
+  .subhead {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin: 28px 0 12px;
+  }
+  .subhead:first-child { margin-top: 0; }
+  .subhead h2 {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--text);
+    letter-spacing: -0.01em;
+  }
+  .subhead span {
+    font-size: 0.78rem;
+    color: var(--muted);
+  }
+
+  /* ── Chart Area ── */
+  .chart-wrap {
+    position: relative;
+    width: 100%;
+    height: 210px;
+  }
+  .chart-wrap.tall { height: 290px; }
+  canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .chart-empty {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 20px;
+    color: var(--secondary);
+    font-size: 0.85rem;
+    background: var(--surface-subtle);
+    border-radius: 8px;
+  }
+  .chart-empty b { color: var(--text); font-weight: 600; margin-bottom: 4px; }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    font-size: 0.78rem;
+    color: var(--secondary);
+  }
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .swatch {
+    width: 12px;
+    height: 2px;
+    display: inline-block;
+  }
+
+  /* ── Tables (Editorial Hairline Style) ── */
   .table-wrap { overflow-x: auto; }
-  table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
-  th, td { padding: 10px 12px; text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.84rem;
+  }
+  th, td {
+    padding: 11px 10px;
+    text-align: right;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  th:first-child, td:first-child { padding-left: 0; }
+  th:last-child, td:last-child { padding-right: 0; }
   th.left, td.left { text-align: left; }
-  th { font-size: 0.72rem; text-transform: uppercase; color: var(--mute); background: var(--surface-2); font-weight: 700; }
+  td.wrap-cell { white-space: normal; min-width: 220px; color: var(--secondary); font-size: 0.8rem; }
+  th {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    font-weight: 600;
+    border-bottom: 1px solid var(--border-strong);
+  }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:hover td { background: var(--surface-subtle); }
+  tr.summary-row td {
+    font-weight: 600;
+    background: var(--surface-subtle);
+    border-top: 1px solid var(--border-strong);
+  }
 
-  /* Broker Tabs */
-  .seg-tabs { display: inline-flex; background: var(--surface-2); padding: 4px; border-radius: 9px; border: 1px solid var(--border); margin-bottom: 14px; }
-  .seg-btn { background: transparent; border: none; color: var(--dim); padding: 7px 14px; border-radius: 6px; font-weight: 700; font-size: 0.83rem; cursor: pointer; }
-  .seg-btn.active { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
-  .step-list { display: grid; gap: 10px; }
-  .step { background: var(--surface-2); border: 1px solid var(--border); border-left: 4px solid var(--blue); border-radius: 0 9px 9px 0; padding: 12px 14px; font-size: 0.86rem; }
-  .step b { display: block; margin-bottom: 3px; color: var(--text); }
+  /* ── Quiet Badges ── */
+  .pill {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 9999px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .pill-pos { background: var(--pos-bg); color: var(--pos-tx); }
+  .pill-neg { background: var(--neg-bg); color: var(--neg-tx); }
+  .pill-warn { background: var(--warn-bg); color: var(--warn-tx); }
+  .pill-info { background: var(--info-bg); color: var(--info-tx); }
+
+  /* ── Execution Steps (Clean List, Zero Thick Borders) ── */
+  .steps {
+    display: grid;
+    gap: 14px;
+    margin-top: 14px;
+  }
+  .step-item {
+    display: grid;
+    grid-template-columns: 24px 1fr;
+    gap: 12px;
+    align-items: start;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .step-item:last-child { border-bottom: none; padding-bottom: 0; }
+  .step-num {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--muted);
+    padding-top: 2px;
+  }
+  .step-item b { display: block; font-weight: 600; margin-bottom: 3px; color: var(--text); }
+  .step-item p { color: var(--secondary); font-size: 0.85rem; }
+
+  code {
+    font-family: var(--mono);
+    font-size: 0.8em;
+    background: var(--code-bg);
+    color: var(--code-tx);
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
   pre {
-    background: var(--code-bg); color: var(--code-tx); padding: 12px 14px; border-radius: 8px;
-    font-family: var(--mono); font-size: 0.78rem; overflow-x: auto; margin-top: 10px;
+    background: var(--code-bg);
+    color: var(--code-tx);
+    border: 1px solid var(--border);
+    padding: 12px 14px;
+    border-radius: 6px;
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    line-height: 1.55;
+    overflow-x: auto;
+    margin-top: 8px;
   }
 
-  /* Chart */
-  canvas { width: 100%; height: 310px; display: block; background: var(--canvas); border: 1px solid var(--border); border-radius: 10px; }
-  .legend { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 10px; font-size: 0.82rem; }
-  .leg-item { display: flex; align-items: center; gap: 6px; font-weight: 600; }
-  .swatch { width: 12px; height: 4px; border-radius: 2px; display: inline-block; }
+  /* ── Minimalist Accordions (Border-Bottom Only) ── */
+  .accordion-list {
+    border-top: 1px solid var(--border);
+  }
+  details.acc {
+    border-bottom: 1px solid var(--border);
+    padding: 16px 0;
+  }
+  details.acc summary {
+    cursor: pointer;
+    list-style: none;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    font-weight: 600;
+    font-size: 0.92rem;
+    color: var(--text);
+  }
+  details.acc summary::-webkit-details-marker { display: none; }
+  details.acc summary::after {
+    content: "+";
+    font-family: var(--mono);
+    font-size: 1.1rem;
+    font-weight: 400;
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+  details.acc[open] summary::after { content: "−"; }
+  details.acc .acc-body {
+    margin-top: 16px;
+    color: var(--secondary);
+  }
+
+  .audit-row {
+    display: grid;
+    grid-template-columns: 52px 1fr;
+    gap: 12px;
+    align-items: start;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.84rem;
+  }
+  .audit-row:last-child { border-bottom: none; }
+
+  /* ── Hover Tooltip ── */
   #tooltip {
-    position: fixed; pointer-events: none; background: var(--surface); border: 1px solid var(--border-hi);
-    padding: 9px 12px; border-radius: 8px; font-size: 0.78rem; display: none; z-index: 99;
-    box-shadow: 0 8px 24px rgba(15,23,42,0.15);
+    position: fixed;
+    pointer-events: none;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    padding: 9px 12px;
+    border-radius: 8px;
+    font-size: 0.78rem;
+    display: none;
+    z-index: 99;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+    min-width: 170px;
   }
 
-  /* Accordion for Deep Proof */
-  details {
-    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
-    padding: 14px 18px; margin-bottom: 12px; box-shadow: var(--shadow);
+  .controls-inline {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
   }
-  summary { font-weight: 700; font-size: 0.94rem; cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; }
-  summary::after { content: "Show details ▾"; font-size: 0.78rem; color: var(--blue); font-weight: 600; }
-  details[open] summary::after { content: "Hide ▴"; }
-  details .det-body { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 14px; }
-  .audit-row { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 0.84rem; }
-  .pass-pill { background: var(--green-bg); color: var(--green-tx); border: 1px solid var(--green-bd); padding: 2px 8px; border-radius: 5px; font-family: var(--mono); font-weight: 800; font-size: 0.72rem; }
+  .field-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.82rem;
+    color: var(--secondary);
+  }
+
+  @media (max-width: 760px) {
+    .topbar-inner { padding: 10px 16px; }
+    .brand-nav { width: 100%; justify-content: space-between; gap: 12px; }
+    .nav-tab { padding: 8px 8px; font-size: 0.82rem; }
+    .top-right { width: 100%; justify-content: space-between; padding-bottom: 6px; }
+    .wrap { padding: 24px 16px 60px; }
+    .metrics-strip { grid-template-columns: repeat(2, 1fr); gap: 16px; }
+    .panel { padding: 18px; }
+    .page-title { font-size: 1.6rem; }
+  }
 </style>
 </head>
 <body>
 
-<div class="topbar">
-  <div class="ticks">
-    <div class="tick"><span class="dot-live"></span><span id="data-mode">LIVE SNAPSHOT</span></div>
-    <div class="tick"><span>NIFTY</span><b id="tk-nifty">—</b></div>
-    <div class="tick"><span>BANKNIFTY</span><b id="tk-bn">—</b></div>
-    <div class="tick"><span>INDIA VIX</span><b id="tk-vix">—</b></div>
-    <div class="tick"><span>UPDATED</span><b id="tk-time" style="color:var(--dim);font-weight:500">—</b></div>
-  </div>
-  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-    <span id="live-status" style="font-size:0.75rem;color:var(--dim)"></span>
-    <label style="font-size:0.74rem;color:var(--dim);display:inline-flex;align-items:center;gap:4px;cursor:pointer">
-      <input type="checkbox" id="auto-refresh-toggle" /> Auto 60s
-    </label>
-    <button class="btn" id="theme-btn" onclick="toggleTheme()">🌙 Dark Mode</button>
-    <button class="btn primary" id="refresh-btn" onclick="fetchLiveQuotes()">&#x21bb; Refresh Live Prices</button>
-  </div>
-</div>
-
-<div class="wrap">
-  <div class="hero">
-    <h1>Your ₹2,00,000 Indian Trading Plan — Simplified</h1>
-    <p>We tested <b>25 strategies + 51,072 options combinations</b> over 10.7 years (2016–2026) after real Indian taxes (20% STCG / 30% F&amp;O), brokerage, STT, DP charges, and slippage. Here are the <b>only 3 strategies worth running</b>, what to do today, and how to execute them on <b>Upstox</b> &amp; <b>Zerodha</b>.</p>
-  </div>
-
-  <!-- 1. THE 3 SIMPLE PLANS -->
-  <div class="section-title">
-    <span>1. Pick Your Strategy (Click a card to see today's exact orders)</span>
-    <span class="section-sub">All returns are <b>post-tax, post-brokerage</b> estimates</span>
-  </div>
-
-  <div class="plan-grid">
-    <div class="plan-card selected" id="card-top8" onclick="selectPlan('top8')">
-      <div>
-        <span class="tag tag-green">RECOMMENDED — START HERE</span>
-        <h3>Plan A: Monthly Top-8 Momentum Stocks</h3>
-        <p class="plan-desc">Once a month, own the 8 strongest uptrending NSE stocks (~₹24,500 each). If Nifty falls below its 200-day average, move safely to Gold ETF (<code>GOLDBEES</code>).</p>
-      </div>
-      <div>
-        <div class="plan-stats">
-          <div><div class="ps-lbl">Probable Live Return</div><div class="ps-val pos">~21% / yr</div></div>
-          <div><div class="ps-lbl">5-Yr Est. on ₹2L</div><div class="ps-val">~₹5.2L</div></div>
-          <div><div class="ps-lbl">Backtest (10.7Y)</div><div class="ps-val num">23.2%</div></div>
-          <div><div class="ps-lbl">Worst Drop</div><div class="ps-val neg">-37%</div></div>
-        </div>
-        <div class="plan-foot">Effort: <b>5 mins/month</b> (Zerodha Basket ₹0 fee or Upstox Free API) &bull; Zero leverage.</div>
-      </div>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand-nav">
+      <div class="brand">₹2L Quant Lab</div>
+      <nav class="nav-tabs" aria-label="Primary views">
+        <button class="nav-tab active" id="nav-paper" onclick="switchView('paper')">Paper Tracker</button>
+        <button class="nav-tab" id="nav-today" onclick="switchView('today')">Today's Orders</button>
+        <button class="nav-tab" id="nav-proof" onclick="switchView('proof')">Strategies &amp; Proof</button>
+      </nav>
     </div>
 
-    <div class="plan-card" id="card-fip5" onclick="selectPlan('fip5')">
-      <div>
-        <span class="tag tag-blue">NEW PURE-OHLCV INVENTION (0.98 SHARPE)</span>
-        <h3>Plan B: Quiet-Accumulation (Top 5, 2W)</h3>
-        <p class="plan-desc">Pure bar-geometry OHLCV formula (Volume-Weighted Close Location &times; Up/Down Vol Ratio &times; 52W-High) — detects quiet institutional buying with daily Gold crash shield.</p>
+    <div class="top-right">
+      <div class="market-strip">
+        <span class="market-item"><span class="live-dot" id="live-dot"></span><span>NIFTY</span><b id="tk-nifty">—</b></span>
+        <span class="market-item"><span>VIX</span><b id="tk-vix">—</b></span>
       </div>
-      <div>
-        <div class="plan-stats">
-          <div><div class="ps-lbl">Probable Live Return</div><div class="ps-val pos">~26–27% / yr</div></div>
-          <div><div class="ps-lbl">5-Yr Est. on ₹2L</div><div class="ps-val">~₹6.4L</div></div>
-          <div><div class="ps-lbl">Audited Backtest</div><div class="ps-val num">29.5%</div></div>
-          <div><div class="ps-lbl">Worst Drop</div><div class="ps-val neg">-34.8%</div></div>
-        </div>
-        <div class="plan-foot"><b>Zero leverage, lower DD than Nifty (-38.4%)!</b> Look-ahead audit: ₹0.000000 diff.</div>
-      </div>
-    </div>
-
-    <div class="plan-card" id="card-opt" onclick="selectPlan('opt')">
-      <div>
-        <span class="tag tag-green" style="background:#dbeafe;color:#1e3a8a;border-color:#93c5fd">MOST OPTIMAL OPTIONS — 1.75 SHARPE (100% REAL 1-MIN)</span>
-        <h3>Plan C: OPT-4 Real 4-Engine Options Machine</h3>
-        <p class="plan-desc">Combines <b>4 zero-correlation real-price engines</b>: NIFTY 0-DTE 9:20 Deep-Wing Straddle (35% SL) + SENSEX 0-DTE 13:00 Hero-Zero (±300pt, 350% Tail SL) + NIFTY 1m SynPanic (Delay-1) + Bi-Weekly Max Put OI Wall (VIX &ge; 14.5).</p>
-      </div>
-      <div>
-        <div class="plan-stats">
-          <div><div class="ps-lbl">Real 65/20-Lot CAGR</div><div class="ps-val pos">+56.2% / yr</div></div>
-          <div><div class="ps-lbl">Monthly / Blind OOS</div><div class="ps-val pos">+3.8%/mo &bull; +41%</div></div>
-          <div><div class="ps-lbl">Hist-Lot / 2x Slip</div><div class="ps-val num">37.6% / 21.8%</div></div>
-          <div><div class="ps-lbl">Max DD / Worst Mo</div><div class="ps-val neg">-27.5% / -10.8%</div></div>
-        </div>
-        <div class="plan-foot"><b>ZERO Black-Scholes!</b> Verified on 276 real 1-min NIFTY/SENSEX Parquets + 9.3M Bhavcopy rows. Runs via <code>live_1m_options_bot.py</code>.</div>
-      </div>
-    </div>
-
-    <div class="plan-card" id="card-dual" onclick="selectPlan('opt');setPaperPlan('plan_dual');document.getElementById('pp-plan_dual').scrollIntoView({behavior:'smooth'});">
-      <div>
-        <span class="tag tag-green" style="background:#dcfce7;color:#14532d;border-color:#86efac">OPTIMAL ALL-IN-ONE — 70% GREEN MONTHS (REAL PRICES)</span>
-        <h3>Plan D: SUPER-5A SEBI 50:50 Real-Price Stack</h3>
-        <p class="plan-desc">65% Pure-OHLCV Quiet-Accumulation Equities + 35% LiquidBees pledged under SEBI 50:50 to power all <b>4 Real-Price OPT-4 Engines</b> on the same ₹2,00,000 capital.</p>
-      </div>
-      <div>
-        <div class="plan-stats">
-          <div><div class="ps-lbl">Real 65/20-Lot CAGR</div><div class="ps-val pos">+57.2% / yr</div></div>
-          <div><div class="ps-lbl">IS / Blind OOS</div><div class="ps-val pos">+52.1% / +30.9%</div></div>
-          <div><div class="ps-lbl">Hist-Lot / 2x Slip</div><div class="ps-val num">40.2% / 25.7%</div></div>
-          <div><div class="ps-lbl">Green Months / Shrp</div><div class="ps-val pos">70% &bull; 1.58</div></div>
-        </div>
-        <div class="plan-foot"><b>100% Real Exchange Prices</b> (ZERO Black-Scholes; <code>SUPER-5B</code> NoSL hits <b>+66.6%</b> / <code>+4.3%/mo</code>). Click for live paper trades.</div>
-      </div>
+      <button class="icon-btn" id="refresh-btn" onclick="fetchLiveQuotes()" title="Fetch live NSE prices">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+        <span id="refresh-lbl">Refresh</span>
+      </button>
+      <button class="icon-btn" id="theme-btn" onclick="toggleTheme()">Dark</button>
     </div>
   </div>
+</header>
 
-  <!-- 2. WHAT TO DO TODAY -->
-  <div class="section-title">
-    <span id="today-heading">2. What To Do Today — Plan A (Monthly Top-8 Stocks)</span>
-    <span class="section-sub" id="today-date">Signal date: —</span>
-  </div>
+<main class="wrap">
 
-  <div class="card">
-    <div class="action-bar">
-      <div class="field">
-        <label>Your Capital (₹)</label>
-        <input type="number" id="cap-input" value="200000" step="25000" min="50000" oninput="renderToday()" />
+  <!-- ════════════════════════════════════════════════════════════════════ -->
+  <!-- VIEW 1: PAPER TRACKER (DEFAULT)                                      -->
+  <!-- ════════════════════════════════════════════════════════════════════ -->
+  <section class="view active" id="view-paper">
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Live Paper Tracker</h1>
+        <p class="page-sub" id="paper-subtitle">Automated ₹2,00,000 dry-run with real exchange prices, brokerage, STT, and slippage.</p>
       </div>
-      <div class="field">
-        <label>Selected Plan</label>
-        <select id="plan-select" onchange="selectPlan(this.value)">
-          <option value="top8">Plan A: Monthly Top-8 Momentum Stocks</option>
-          <option value="fip5">Plan B: Bi-Weekly Top-5 Smooth Momentum</option>
-          <option value="opt">Plan C: OPT-4 Most Optimal Real 4-Engine Options (1.75 Sharpe)</option>
+      <div class="meta-stamp" id="paper-stamp">Updated —</div>
+    </div>
+
+    <div class="selector-bar">
+      <div class="seg-group" role="tablist" aria-label="Core paper portfolios">
+        <button class="seg-btn active" id="pp-plan_opt4_1m" onclick="setPaperPlan('plan_opt4_1m')">Options (1-Min Hedged)</button>
+        <button class="seg-btn" id="pp-plan_a" onclick="setPaperPlan('plan_a')">Momentum Stocks</button>
+        <button class="seg-btn" id="pp-plan_s4" onclick="setPaperPlan('plan_s4')">S4 (65/20/15)</button>
+        <button class="seg-btn" id="pp-plan_dual" onclick="setPaperPlan('plan_dual')">All-in-One Stack</button>
+      </div>
+
+      <div class="controls-inline">
+        <select class="quiet-select" id="paper-more-select" aria-label="Other tracked portfolios" onchange="if(this.value) setPaperPlan(this.value)">
+          <option value="">More portfolios</option>
+          <option value="plan_opt4">OPT-4 EOD Bhavcopy (Since Dec 1)</option>
+          <option value="plan_b">Plan B: Quiet-Accumulation (Top 5)</option>
+          <option value="plan_c_opt">Plan C: Nifty Put Spread Swing</option>
+          <option value="plan_c_bn">Plan C2: BankNifty Put Spread</option>
         </select>
+        <button class="icon-btn" onclick="downloadJournalCSV()">Export CSV</button>
       </div>
-      <div style="font-size:0.84rem;color:var(--dim)" id="proj-summary"></div>
     </div>
 
-    <div class="verdict-box" id="today-verdict">Loading today's live market action...</div>
-    <div id="today-content"></div>
-  </div>
+    <div class="panel">
+      <div id="paper-status-note" class="notice" style="display:none"></div>
 
-  <!-- 3. LIVE PAPER-TRADING TRACKER & TRADE JOURNAL -->
-  <div class="section-title">
-    <span>3. Live Paper-Trading Tracker &amp; Trade Journal (₹2,00,000 Automated)</span>
-    <span class="section-sub" id="paper-updated">Auto-updated daily at 4:00 PM IST via GitHub Actions</span>
-  </div>
+      <div class="metrics-strip" id="paper-kpis"></div>
 
-  <div class="card">
-    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px">
-      <div class="seg-tabs" style="margin-bottom:0;flex-wrap:wrap">
-        <button class="seg-btn active" id="pp-plan_opt4_1m" onclick="setPaperPlan('plan_opt4_1m')">OPT-4: Live 1-Min Upstox (100% Hedged)</button>
-        <button class="seg-btn" id="pp-plan_opt4" onclick="setPaperPlan('plan_opt4')">OPT-4 EOD (Dec 1)</button>
-        <button class="seg-btn" id="pp-plan_a" onclick="setPaperPlan('plan_a')">Plan A: Top-8</button>
-        <button class="seg-btn" id="pp-plan_b" onclick="setPaperPlan('plan_b')">Plan B: Quiet-Accum 29.5%</button>
-        <button class="seg-btn" id="pp-plan_s4" onclick="setPaperPlan('plan_s4')">Plan S4: 65/20/15</button>
-        <button class="seg-btn" id="pp-plan_c_opt" onclick="setPaperPlan('plan_c_opt')">Plan C: Nifty Opt</button>
-        <button class="seg-btn" id="pp-plan_dual" onclick="setPaperPlan('plan_dual')">Plan D: SUPER-5 Stack</button>
-      </div>
-      <button class="btn" onclick="downloadJournalCSV()">&#x21E9; Export Journal CSV</button>
-    </div>
-
-    <div id="paper-status-note" style="display:none;margin-bottom:12px" class="verdict-box wait"></div>
-    <div class="plan-stats" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin-bottom:14px" id="paper-kpis"></div>
-
-    <div style="margin-bottom:16px">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:0.82rem">
-        <b>Live Paper Equity Curve vs Nifty 50 (Since Dec 1, 2026)</b>
-        <span style="color:var(--dim)"><span style="color:#059669;font-weight:700">&#9644; Strategy %</span> &nbsp; <span style="color:#64748b;font-weight:700">- - Nifty 50 %</span></span>
-      </div>
-      <canvas id="paperChart" style="height:175px"></canvas>
-    </div>
-
-    <div style="font-weight:700;font-size:0.9rem;margin-bottom:8px">Open Paper Positions</div>
-    <div class="table-wrap" style="margin-bottom:18px">
-      <table>
-        <thead>
-          <tr><th class="left">Stock</th><th class="left">Sleeve</th><th>Rank</th><th>Qty</th><th>Avg Buy</th><th>Last Price</th><th>Value (₹)</th><th>Live P&amp;L</th></tr>
-        </thead>
-        <tbody id="paper-pos-tbody"></tbody>
-      </table>
-    </div>
-
-    <div style="font-weight:700;font-size:0.9rem;margin-bottom:8px">Trade Journal (Every Paper Buy &amp; Sell — Incl. Apr 2026 Indian STT, Stamp, DP &amp; 15 bps Slippage)</div>
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr><th class="left">Date</th><th class="left">Action</th><th class="left">Stock</th><th class="left">Sleeve</th><th>Qty</th><th>Fill Price</th><th>Charges (₹)</th><th>Realized P&amp;L</th><th class="left">Tax</th><th class="left">Reason</th></tr>
-        </thead>
-        <tbody id="paper-journal-tbody"></tbody>
-      </table>
-    </div>
-  </div>
-
-  <!-- 4. HOW TO EXECUTE ON UPSTOX & ZERODHA -->
-  <div class="section-title">
-    <span>4. How to Execute on Your Brokers (Upstox &amp; Zerodha)</span>
-    <span class="section-sub">Zero monthly API fees — keep 100% of your returns</span>
-  </div>
-
-  <div class="card">
-    <div class="seg-tabs">
-      <button class="seg-btn active" id="br-upstox" onclick="setBroker('upstox')">Upstox (100% Automated — ₹0/mo Free API)</button>
-      <button class="seg-btn" id="br-zerodha" onclick="setBroker('zerodha')">Zerodha Kite (5-Min Monthly Basket — ₹0 Fee)</button>
-    </div>
-
-    <div id="broker-upstox">
-      <div class="step-list">
-        <div class="step"><b>Step 1: Get Your Free Upstox API Token (Takes 2 Minutes)</b>Go to <code>account.upstox.com/developer/apps</code> &rarr; Create an app (₹0/month free) &rarr; Copy your daily Access Token.</div>
-        <div class="step"><b>Step 2: Run OPT-4 Live Scanner &amp; Equity Bot in Safe Dry-Run Mode</b>Your token is read automatically from local gitignored <code>.env</code>. Test today's exact NIFTY/SENSEX 0-DTE strikes, Put-Wall OI, or live 1-min SynPanic without placing orders:
-          <pre>cd /Users/eliz.kotadia/.gemini/antigravity/scratch/indian_algo_backtest
-.venv/bin/python live_1m_options_bot.py --mode scan       # Daily OPT-4 live scan (dry-run)
-.venv/bin/python live_1m_options_bot.py --mode synpanic   # Non-expiry 1-min Put-Panic monitor
-.venv/bin/python execute_upstox.py --strategy top8 --capital 200000</pre>
-        </div>
-        <div class="step"><b>Step 3: Go Live Only After 2 Weeks of Dry-Run Verification</b>Add <code>--live</code> to execute real marketable limit / buy-wings-first orders on Upstox Free API v2 (₹0/mo API, ₹20/order):
-          <pre>.venv/bin/python live_1m_options_bot.py --mode optimal --live
-.venv/bin/python execute_upstox.py --strategy top8 --capital 200000 --live</pre>
+      <div class="subhead" style="margin-top:0">
+        <h2>Equity Curve vs Nifty 50</h2>
+        <div class="legend">
+          <span class="legend-item"><span class="swatch" id="paper-leg-swatch" style="background:var(--pos-line)"></span>Strategy</span>
+          <span class="legend-item"><span class="swatch" style="border-top:2px dashed var(--muted);height:0"></span>Nifty 50</span>
         </div>
       </div>
-    </div>
-
-    <div id="broker-zerodha" style="display:none">
-      <div class="step-list">
-        <div class="step" style="border-left-color:var(--amber)"><b>Why NOT Kite Connect API at ₹2L?</b>Zerodha Kite Connect costs ₹500–₹2,000/month (up to ₹24,000/year = 12% drag on ₹2L!). Instead, use <b>Zerodha Kite Baskets (₹0 brokerage on CNC equity delivery!)</b> for Plan A — it only takes <b>5 minutes once a month</b>.</div>
-        <div class="step"><b>Step 1 (Last Trading Day of Month, 4:15 PM IST):</b>Open this live dashboard &rarr; check Section 2 ("What To Do Today"). Note any stock you hold that dropped out of the Hold Buffer (Rank &gt; 18).</div>
-        <div class="step"><b>Step 2 (1st Trading Day of Next Month, 9:20 AM IST):</b>In Zerodha Kite, sell exited stocks first (using Limit Orders slightly below LTP). Then open <b>Orders &rarr; Baskets</b>, add the new stocks &amp; exact share quantities shown above as CNC Limit Orders, and click <b>Execute</b>.</div>
-        <div class="step"><b>Step 3 (Optional Margin Pledge for Plan C Options):</b>In Zerodha Console &rarr; Portfolio &rarr; Holdings, pledge your equity holdings (~70% collateral) to get ~₹1.4L free F&amp;O margin for 1 lot of Nifty Bull Put Spreads when VIX &ge; 15.</div>
+      <div class="chart-wrap">
+        <canvas id="paperChart"></canvas>
+        <div class="chart-empty" id="paper-chart-empty" style="display:none"></div>
       </div>
-    </div>
-  </div>
 
-  <!-- 5. CLEAN GROWTH CHART -->
-  <div class="section-title">
-    <span>5. Proof: How ₹2,00,000 Grew (2016–2026, After Taxes &amp; Charges)</span>
-    <span class="section-sub">Hover anywhere on the chart to compare exact values</span>
-  </div>
-  <div class="card">
-    <div class="legend">
-      <div class="leg-item"><span class="swatch" style="background:#2563eb"></span>Plan C: Nifty 10-DTE Bull Put (27.9% backtest / ₹28.1L)</div>
-      <div class="leg-item"><span class="swatch" style="background:#16a34a"></span>Plan B: Top-5 Smooth Momentum (25.2% / ₹22.3L)</div>
-      <div class="leg-item"><span class="swatch" style="background:#0ea5e9"></span>Plan A: Top-8 Monthly Momentum (23.2% / ₹18.7L)</div>
-      <div class="leg-item"><span class="swatch" style="background:#64748b"></span>Nifty 50 Buy &amp; Hold (11.1% / ₹6.2L)</div>
-    </div>
-    <canvas id="growthChart"></canvas>
-  </div>
-
-  <!-- 6. EXPANDABLE DEEP PROOF (OPTIONAL) -->
-  <div class="section-title">
-    <span>6. Full Research Proof &amp; Independent Audit (Optional Deep Dive)</span>
-    <span class="section-sub">Click any section to inspect the underlying data</span>
-  </div>
-
-  <details open>
-    <summary>NEW: 1-Minute Real NIFTY &amp; SENSEX Option-Chain Audit (276 Weekly Parquets + 9.3M Bhavcopy Rows — ZERO Black-Scholes)</summary>
-    <div class="det-body" id="real1m-body"></div>
-  </details>
-
-  <details>
-    <summary>Independent Accuracy Audit — 5 / 5 Checks Passed (Zero Look-Ahead Bias, p = 0.004)</summary>
-    <div class="det-body" id="audit-body"></div>
-  </details>
-
-  <details>
-    <summary>All 25 Tested Strategies (Why Intraday, MCX, Currencies &amp; Option Buying Lost Money on ₹2L)</summary>
-    <div class="det-body">
+      <div class="subhead">
+        <h2>Open Positions</h2>
+        <span id="paper-pos-count">—</span>
+      </div>
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th class="left">Strategy</th><th class="left">Type</th><th>Post-Tax CAGR</th><th>Final Value</th><th>Max DD</th><th>Trades</th><th>Verdict</th></tr>
+            <tr>
+              <th class="left">Instrument</th>
+              <th class="left">Sleeve</th>
+              <th>Qty</th>
+              <th>Avg Price</th>
+              <th>Last Price</th>
+              <th>Value (₹)</th>
+              <th>Unrealized P&amp;L</th>
+            </tr>
           </thead>
-          <tbody id="all25-tbody"></tbody>
+          <tbody id="paper-pos-tbody"></tbody>
+        </table>
+      </div>
+
+      <div class="subhead">
+        <h2>Trade Journal</h2>
+        <span id="paper-journal-count">—</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th class="left">Date</th>
+              <th class="left">Action</th>
+              <th class="left">Instrument</th>
+              <th>Qty</th>
+              <th>Price</th>
+              <th>Charges</th>
+              <th>Realized P&amp;L</th>
+              <th class="left">Notes</th>
+            </tr>
+          </thead>
+          <tbody id="paper-journal-tbody"></tbody>
         </table>
       </div>
     </div>
-  </details>
+  </section>
 
-  <details>
-    <summary>51,072 Options Grid Search Summary (Overfitting Proof &amp; Structure Family Averages)</summary>
-    <div class="det-body" id="grid-body"></div>
-  </details>
-</div>
+  <!-- ════════════════════════════════════════════════════════════════════ -->
+  <!-- VIEW 2: TODAY'S ORDERS                                               -->
+  <!-- ════════════════════════════════════════════════════════════════════ -->
+  <section class="view" id="view-today">
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Today's Orders</h1>
+        <p class="page-sub">Exact quantities and rules for your capital. Execute on Upstox (free API) or Zerodha Kite.</p>
+      </div>
+      <div class="meta-stamp" id="today-date">Signal date —</div>
+    </div>
+
+    <div class="selector-bar">
+      <div class="seg-group" role="tablist" aria-label="Execution strategy">
+        <button class="seg-btn active" id="ord-opt" onclick="selectPlan('opt')">OPT-4 Hedged Options</button>
+        <button class="seg-btn" id="ord-top8" onclick="selectPlan('top8')">Plan A: Monthly Stocks</button>
+        <button class="seg-btn" id="ord-fip5" onclick="selectPlan('fip5')">Plan B: Quiet-Accum (Top 5)</button>
+      </div>
+
+      <div class="field-inline">
+        <label for="cap-input">Capital (₹)</label>
+        <input type="number" class="quiet-input" id="cap-input" value="200000" step="25000" min="50000" oninput="renderToday()" />
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="notice" id="today-verdict">Loading today's market regime…</div>
+      <div id="today-content"></div>
+    </div>
+
+    <div class="panel">
+      <div class="subhead" style="margin-top:0">
+        <h2>How to Execute</h2>
+        <div class="seg-group">
+          <button class="seg-btn active" id="br-upstox" onclick="setBroker('upstox')">Upstox (₹0 API)</button>
+          <button class="seg-btn" id="br-zerodha" onclick="setBroker('zerodha')">Zerodha Kite (₹0 Basket)</button>
+        </div>
+      </div>
+
+      <div id="broker-upstox" class="steps">
+        <div class="step-item">
+          <div class="step-num">01</div>
+          <div>
+            <b>Cloud 1-Minute Dry-Run (Already Active — ₹0 Forever)</b>
+            <p>GitHub Actions pulls all 375 Upstox 1-minute candles every weekday at 3:45 PM IST using your 1-year read-only Analytics Token and logs exact Upstox brokerage &amp; charges automatically to the Paper Tracker tab.</p>
+          </div>
+        </div>
+        <div class="step-item">
+          <div class="step-num">02</div>
+          <div>
+            <b>Run Local Scanner in Safe Dry-Run Mode</b>
+            <p>Check live strikes, Put-Wall OI, or equity rebalance orders locally without placing real trades:</p>
+            <pre>.venv/bin/python live_1m_options_bot.py --mode scan
+.venv/bin/python execute_upstox.py --strategy top8 --capital 200000</pre>
+          </div>
+        </div>
+        <div class="step-item">
+          <div class="step-num">03</div>
+          <div>
+            <b>Switch to Live Only After Dry-Run Verification</b>
+            <p>Pass <code>--live</code> with a daily trading token when ready. Always buy protective wings first — never sell naked options.</p>
+          </div>
+        </div>
+      </div>
+
+      <div id="broker-zerodha" class="steps" style="display:none">
+        <div class="step-item">
+          <div class="step-num">01</div>
+          <div>
+            <b>Skip Paid Kite Connect API at ₹2L</b>
+            <p>Kite Connect costs up to ₹24,000/yr (12% drag on ₹2L). Use Zerodha Kite Baskets instead — ₹0 equity delivery brokerage and 5 minutes once a month.</p>
+          </div>
+        </div>
+        <div class="step-item">
+          <div class="step-num">02</div>
+          <div>
+            <b>Monthly Rebalance (1st Trading Day, 9:20 AM IST)</b>
+            <p>Sell any held stock that dropped below the hold buffer using Limit orders, then place the new stock quantities shown above via Orders → Baskets.</p>
+          </div>
+        </div>
+        <div class="step-item">
+          <div class="step-num">03</div>
+          <div>
+            <b>Optional Margin Pledge for Options Overlay</b>
+            <p>In Console → Holdings, pledge LiquidBees/equity (~70% collateral) to power hedged NIFTY credit spreads without adding extra cash.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ════════════════════════════════════════════════════════════════════ -->
+  <!-- VIEW 3: STRATEGIES & PROOF                                           -->
+  <!-- ════════════════════════════════════════════════════════════════════ -->
+  <section class="view" id="view-proof">
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Strategies &amp; Proof</h1>
+        <p class="page-sub">Post-tax, post-brokerage results after testing 25 strategies, 51,072 option grids, and 276 real 1-minute NIFTY/SENSEX option-chain files.</p>
+      </div>
+      <div class="meta-stamp" id="proof-stamp">2016–2026 Verified</div>
+    </div>
+
+    <div class="panel">
+      <div class="subhead" style="margin-top:0">
+        <h2>Core Strategies Compared (₹2,00,000 Capital)</h2>
+        <span>Net of Indian taxes, STT, brokerage &amp; slippage</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th class="left">Strategy</th>
+              <th class="left">How It Works</th>
+              <th>Est. Live CAGR</th>
+              <th>Worst Drop</th>
+              <th class="left">Risk &amp; Effort</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="left"><b>OPT-4 (Hedged Options)</b></td>
+              <td class="left wrap-cell">4 zero-correlation real-price engines: NIFTY 9:20 straddle, SENSEX 13:00 hero-zero, 1m Put-Panic, and Put-Wall swing — 100% wing-hedged.</td>
+              <td class="num pos"><b>+37.6% to +56.2%</b></td>
+              <td class="num neg">-27.5%</td>
+              <td class="left"><span class="pill pill-info">Automated</span></td>
+            </tr>
+            <tr>
+              <td class="left"><b>Plan A (Monthly Stocks)</b></td>
+              <td class="left wrap-cell">Own the top 8 NSE momentum stocks once a month; rotate to Gold ETF when Nifty drops below its 200-day average.</td>
+              <td class="num pos"><b>~21.2%</b></td>
+              <td class="num neg">-37.0%</td>
+              <td class="left"><span class="pill pill-pos">5 min / mo</span></td>
+            </tr>
+            <tr>
+              <td class="left"><b>Plan B (Quiet-Accum)</b></td>
+              <td class="left wrap-cell">Bi-weekly top 5 stocks selected by pure OHLCV institutional volume accumulation with daily Gold crash shield.</td>
+              <td class="num pos"><b>~26.5%</b></td>
+              <td class="num neg">-34.8%</td>
+              <td class="left"><span class="pill pill-pos">Zero Leverage</span></td>
+            </tr>
+            <tr>
+              <td class="left"><b>SUPER-5A (All-in-One)</b></td>
+              <td class="left wrap-cell">65% Quiet-Accum stocks + 35% LiquidBees pledged under SEBI 50:50 to power OPT-4 on the same ₹2L capital.</td>
+              <td class="num pos"><b>+40.2% to +57.2%</b></td>
+              <td class="num neg">-29.4%</td>
+              <td class="left"><span class="pill pill-warn">SEBI 50:50</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="subhead" style="margin-top:0">
+        <h2>10-Year Historical Growth (₹2L Base, 2016–2026)</h2>
+        <div class="legend">
+          <span class="legend-item"><span class="swatch" style="background:#1F5B8C"></span>Nifty Put Spread</span>
+          <span class="legend-item"><span class="swatch" style="background:#2E7D32"></span>Top-5 Momentum</span>
+          <span class="legend-item"><span class="swatch" style="background:#8A5A00"></span>Top-8 Momentum</span>
+          <span class="legend-item"><span class="swatch" style="border-top:2px dashed var(--muted);height:0"></span>Nifty 50</span>
+        </div>
+      </div>
+      <div class="chart-wrap tall">
+        <canvas id="growthChart"></canvas>
+      </div>
+    </div>
+
+    <div class="accordion-list">
+      <details class="acc">
+        <summary>Real 1-Minute NIFTY &amp; SENSEX Option-Chain Audit (276 Parquets, Zero Black-Scholes)</summary>
+        <div class="acc-body" id="real1m-body"></div>
+      </details>
+
+      <details class="acc">
+        <summary>Independent Accuracy Audit — 5 of 5 Checks Passed</summary>
+        <div class="acc-body" id="audit-body"></div>
+      </details>
+
+      <details class="acc">
+        <summary>All 25 Tested Strategies (Why Intraday, MCX &amp; Option Buying Lost Money)</summary>
+        <div class="acc-body">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th class="left">Strategy</th>
+                  <th class="left">Category</th>
+                  <th>Post-Tax CAGR</th>
+                  <th>Final (₹2L)</th>
+                  <th>Max DD</th>
+                  <th>Trades</th>
+                  <th class="left">Verdict</th>
+                </tr>
+              </thead>
+              <tbody id="all25-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </details>
+
+      <details class="acc">
+        <summary>51,072 Options Grid Search Summary (Overfitting Proof)</summary>
+        <div class="acc-body" id="grid-body"></div>
+      </details>
+    </div>
+  </section>
+
+</main>
 
 <div id="tooltip"></div>
 
@@ -472,23 +957,42 @@
 <script>
 let DATA = window.__PRELOADED_DATA__ || null;
 let PAPER = window.__PAPER_STATE__ || null;
-let currentPlan = 'top8';
+let currentView = 'paper';
+let currentPlan = 'opt';
 let currentPaperPlan = 'plan_opt4_1m';
-let chartMeta = null;
+let growthMeta = null;
+let paperMeta = null;
 
+/* ── Theme ── */
 function applyTheme(t) {
   document.documentElement.setAttribute('data-theme', t);
   localStorage.setItem('quant_theme', t);
-  document.getElementById('theme-btn').textContent = t === 'light' ? '🌙 Dark Mode' : '☀️ Light Mode';
+  document.getElementById('theme-btn').textContent = t === 'light' ? 'Dark' : 'Light';
   if (DATA) { drawGrowthChart(); drawPaperChart(); }
 }
-function toggleTheme() { applyTheme((document.documentElement.getAttribute('data-theme') || 'light') === 'light' ? 'dark' : 'light'); }
-(function() {
+function toggleTheme() {
+  applyTheme((document.documentElement.getAttribute('data-theme') || 'light') === 'light' ? 'dark' : 'light');
+}
+(function initTheme() {
   const t = localStorage.getItem('quant_theme') || 'light';
   document.documentElement.setAttribute('data-theme', t);
-  document.getElementById('theme-btn').textContent = t === 'light' ? '🌙 Dark Mode' : '☀️ Light Mode';
+  document.getElementById('theme-btn').textContent = t === 'light' ? 'Dark' : 'Light';
 })();
 
+/* ── Navigation ── */
+function switchView(v) {
+  currentView = v;
+  ['paper', 'today', 'proof'].forEach(id => {
+    document.getElementById('view-' + id).classList.toggle('active', id === v);
+    document.getElementById('nav-' + id).classList.toggle('active', id === v);
+  });
+  requestAnimationFrame(() => {
+    if (v === 'paper') drawPaperChart();
+    if (v === 'proof') drawGrowthChart();
+  });
+}
+
+/* ── Bootstrap ── */
 async function bootstrap() {
   if (location.protocol.startsWith('http')) {
     try {
@@ -496,19 +1000,19 @@ async function bootstrap() {
         fetch('data.json?t=' + Date.now(), { cache: 'no-store' }),
         fetch('paper_state.json?t=' + Date.now(), { cache: 'no-store' }),
       ]);
-      if (r1.ok) { DATA = await r1.json(); document.getElementById('data-mode').textContent = 'GITHUB PAGES LIVE'; }
-      if (r2.ok) { PAPER = await r2.json(); }
-    } catch (e) {}
+      if (r1.ok) DATA = await r1.json();
+      if (r2.ok) PAPER = await r2.json();
+    } catch (_) {}
   }
   if (!DATA) return;
   updateTicker();
-  renderToday();
   renderPaperTracker();
-  drawGrowthChart();
+  renderToday();
   renderDeepProof();
+  drawGrowthChart();
 }
 
-/* ===== MONEYCONTROL DIRECT CORS LIVE QUOTE ENGINE (PORTED FROM S4-PAPER-TRACKER) ===== */
+/* ── Live Moneycontrol Direct Quotes ── */
 const MC_EQUITY_BASE = "https://priceapi.moneycontrol.com/pricefeed/nse/equitycash/";
 const MC_NIFTY_URL = "https://priceapi.moneycontrol.com/pricefeed/notapplicable/inidicesindia/in%3BNSX";
 const MC_BN_URL = "https://priceapi.moneycontrol.com/pricefeed/notapplicable/inidicesindia/in%3Bnbx";
@@ -551,7 +1055,7 @@ async function fetchMcEquityByScId(scId, reqSym) {
     if (nseId && nseId.toUpperCase() !== reqSym) return { ok: false, reason: "mismatch" };
     const price = parseNum(d.pricecurrent);
     if (!Number.isFinite(price) || price <= 0) return { ok: false, reason: "bad_price" };
-    return { ok: true, price, lastupd: String(d.lastupd || ""), state: String(d.market_state || "").toUpperCase() };
+    return { ok: true, price, state: String(d.market_state || "").toUpperCase() };
   } catch (_) { return { ok: false, reason: "err" }; }
 }
 
@@ -578,23 +1082,20 @@ async function fetchMcIndex(url) {
     const r = await fetchWithTimeout(url, 10000);
     const d = (await r.json())?.data;
     const price = parseNum(d?.pricecurrent);
-    return (Number.isFinite(price) && price > 0) ? { price, lastupd: String(d.lastupd || ""), state: String(d.market_state || "").toUpperCase() } : null;
+    return (Number.isFinite(price) && price > 0) ? { price, state: String(d.market_state || "").toUpperCase() } : null;
   } catch (_) { return null; }
 }
 
-let isRefreshing = false, autoTimer = null;
-
+let isRefreshing = false;
 async function fetchLiveQuotes() {
   if (isRefreshing) return;
   isRefreshing = true;
   const btn = document.getElementById('refresh-btn');
-  const stEl = document.getElementById('live-status');
-  btn.textContent = 'Refreshing...'; btn.disabled = true;
-  stEl.textContent = 'Fetching Moneycontrol live NSE quotes...';
-  stEl.style.color = 'var(--dim)';
+  const lbl = document.getElementById('refresh-lbl');
+  btn.disabled = true;
+  lbl.textContent = 'Updating…';
 
   try {
-    // Also refresh latest JSON snapshots when hosted on GitHub Pages
     if (location.protocol.startsWith('http')) {
       try {
         const [r1, r2] = await Promise.all([
@@ -606,7 +1107,6 @@ async function fetchLiveQuotes() {
       } catch (_) {}
     }
 
-    // Collect all unique equity tickers held across Plan A, Plan B, Plan S4
     const heldSet = new Set();
     if (PAPER?.portfolios) {
       ['plan_a', 'plan_b', 'plan_s4', 'plan_dual'].forEach(pid => {
@@ -615,31 +1115,18 @@ async function fetchLiveQuotes() {
     }
     const syms = [...heldSet];
     const scCache = loadScCache();
-
     const [niftyQ, bnQ, ...eqQs] = await Promise.all([
       fetchMcIndex(MC_NIFTY_URL),
       fetchMcIndex(MC_BN_URL),
       ...syms.map(s => fetchMcEquity(s, scCache)),
     ]);
 
-    let updated = 0, marketOpen = false;
+    let updated = 0;
     const liveMap = {};
-    if (niftyQ) {
-      DATA.live.options.nifty = +niftyQ.price.toFixed(1);
-      DATA.live.top8.nifty = +niftyQ.price.toFixed(1);
-      if (niftyQ.state === 'OPEN') marketOpen = true;
-      updated++;
-    }
+    if (niftyQ) { DATA.live.options.nifty = +niftyQ.price.toFixed(1); DATA.live.top8.nifty = +niftyQ.price.toFixed(1); updated++; }
     if (bnQ) { DATA.live.options.banknifty = +bnQ.price.toFixed(1); updated++; }
-    syms.forEach((s, i) => {
-      if (eqQs[i]?.ok) {
-        liveMap[s] = eqQs[i].price;
-        if (eqQs[i].state === 'OPEN') marketOpen = true;
-        updated++;
-      }
-    });
+    syms.forEach((s, i) => { if (eqQs[i]?.ok) { liveMap[s] = eqQs[i].price; updated++; } });
 
-    // Apply live MTM prices to all open equity paper portfolios
     if (PAPER?.portfolios && Object.keys(liveMap).length > 0) {
       ['plan_a', 'plan_b', 'plan_s4', 'plan_dual'].forEach(pid => {
         const pf = PAPER.portfolios[pid];
@@ -668,86 +1155,315 @@ async function fetchLiveQuotes() {
 
     if (updated > 0) {
       const nowIst = new Date().toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' }) + ' IST';
-      document.getElementById('data-mode').textContent = marketOpen ? 'LIVE NSE' : 'LAST TRADED';
-      document.getElementById('tk-time').textContent = nowIst;
-      stEl.textContent = `${marketOpen ? 'Live' : 'Market closed — Last traded'} (${Object.keys(liveMap).length}/${syms.length} stocks via Moneycontrol @ ${nowIst})`;
-      stEl.style.color = marketOpen ? 'var(--green)' : 'var(--amber)';
-      updateTicker(); renderToday(); renderPaperTracker();
-    } else {
-      stEl.textContent = 'Live Moneycontrol feed unavailable — showing latest saved snapshot.';
-      stEl.style.color = 'var(--red)';
+      document.getElementById('paper-stamp').textContent = `Live @ ${nowIst}`;
+      updateTicker();
+      renderPaperTracker();
+      renderToday();
     }
-  } catch (e) {
-    stEl.textContent = 'Live feed error — showing latest saved snapshot.';
-    stEl.style.color = 'var(--red)';
   } finally {
     isRefreshing = false;
-    btn.innerHTML = '&#x21bb; Refresh Live Prices'; btn.disabled = false;
+    btn.disabled = false;
+    lbl.textContent = 'Refresh';
   }
 }
-
-document.getElementById('auto-refresh-toggle').addEventListener('change', (e) => {
-  if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
-  if (e.target.checked) {
-    fetchLiveQuotes();
-    autoTimer = setInterval(() => { if (!document.hidden && !isRefreshing) fetchLiveQuotes(); }, 60000);
-  }
-});
 
 function updateTicker() {
   const o = DATA.live.options;
-  document.getElementById('tk-nifty').textContent = o.nifty.toLocaleString('en-IN');
-  document.getElementById('tk-bn').textContent = o.banknifty.toLocaleString('en-IN');
+  document.getElementById('tk-nifty').textContent = Math.round(o.nifty).toLocaleString('en-IN');
   document.getElementById('tk-vix').textContent = o.vix.toFixed(2);
-  document.getElementById('tk-time').textContent = DATA.generated_at_ist;
 }
 
+/* ── View 1: Paper Tracker ── */
+const PRIMARY_PAPER_TABS = ['plan_opt4_1m', 'plan_a', 'plan_s4', 'plan_dual'];
+const PAPER_DESCS = {
+  plan_opt4_1m: '100% hedged Upstox 1-minute dry-run (NIFTY 09:20, SENSEX 13:00 Hero-Zero, 1m Put-Panic). Auto-runs at 3:45 PM IST.',
+  plan_opt4:    'Official NSE + BSE EOD Bhavcopy options replay started Dec 1, 2026.',
+  plan_a:       'Monthly Top-8 NSE momentum stocks with 200-DMA Gold ETF crash shield.',
+  plan_b:       'Bi-weekly Top-5 pure-OHLCV Quiet-Accumulation stocks with daily Gold shield.',
+  plan_s4:      '65% Top-10 Momentum stocks, 20% Gold ETF, and 15% Cash / Dividend reserve.',
+  plan_c_opt:   'NIFTY 10-DTE Bull Put Spreads when uptrending and VIX >= 15; LiquidBees otherwise.',
+  plan_c_bn:    'BankNifty 22-DTE Bull Put Spreads above 10-day high; LiquidBees otherwise.',
+  plan_dual:    '65% Quiet-Accumulation equities + 35% LiquidBees pledged for options overlay.',
+};
+
+function setPaperPlan(pid) {
+  currentPaperPlan = pid;
+  PRIMARY_PAPER_TABS.forEach(k => {
+    const el = document.getElementById('pp-' + k);
+    if (el) el.classList.toggle('active', k === pid);
+  });
+  const sel = document.getElementById('paper-more-select');
+  sel.value = PRIMARY_PAPER_TABS.includes(pid) ? '' : pid;
+  renderPaperTracker();
+}
+
+function renderPaperTracker() {
+  if (!PAPER?.portfolios?.[currentPaperPlan]) return;
+  const pf = PAPER.portfolios[currentPaperPlan];
+  const snap = pf.equity_history[pf.equity_history.length - 1];
+  const totalPnl = snap.equity - pf.initial_capital;
+
+  document.getElementById('paper-subtitle').textContent = PAPER_DESCS[currentPaperPlan] || pf.name;
+  document.getElementById('paper-stamp').textContent = `Updated ${PAPER.last_updated_ist}`;
+
+  const noteEl = document.getElementById('paper-status-note');
+  if (pf.status_note) {
+    noteEl.style.display = 'block';
+    const isWait = pf.status_note.includes('WAITING') || pf.status_note.includes('IDLE');
+    noteEl.className = 'notice' + (isWait ? ' warn' : ' info');
+    noteEl.textContent = pf.status_note;
+  } else {
+    noteEl.style.display = 'none';
+  }
+
+  document.getElementById('paper-kpis').innerHTML = `
+    <div>
+      <div class="metric-lbl">Portfolio Value</div>
+      <div class="metric-val">₹${Math.round(snap.equity).toLocaleString('en-IN')}</div>
+      <div class="metric-sub">Base ₹${(pf.initial_capital / 1e5).toFixed(1)}L</div>
+    </div>
+    <div>
+      <div class="metric-lbl">Net P&amp;L</div>
+      <div class="metric-val ${totalPnl >= 0 ? 'pos' : 'neg'}">${totalPnl >= 0 ? '+' : ''}₹${Math.round(totalPnl).toLocaleString('en-IN')}</div>
+      <div class="metric-sub ${snap.return_pct >= 0 ? 'pos' : 'neg'}">${snap.return_pct >= 0 ? '+' : ''}${snap.return_pct.toFixed(2)}% vs Nifty ${snap.nifty_pct >= 0 ? '+' : ''}${(snap.nifty_pct || 0).toFixed(2)}%</div>
+    </div>
+    <div>
+      <div class="metric-lbl">Available Cash</div>
+      <div class="metric-val">₹${Math.round(snap.cash).toLocaleString('en-IN')}</div>
+      <div class="metric-sub">${Math.round((snap.cash / snap.equity) * 100)}% uninvested</div>
+    </div>
+    <div>
+      <div class="metric-lbl">Charges Paid</div>
+      <div class="metric-val">₹${Math.round(snap.total_charges).toLocaleString('en-IN')}</div>
+      <div class="metric-sub">STT, brokerage &amp; DP</div>
+    </div>`;
+
+  const fmtPx = v => Number(v || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const entries = Object.entries(pf.holdings || {}).sort((a, b) => (b[1].market_value || 0) - (a[1].market_value || 0));
+  document.getElementById('paper-pos-count').textContent = entries.length ? `${entries.length} open` : '100% cash';
+  document.getElementById('paper-pos-tbody').innerHTML = entries.length ? entries.map(([t, h]) => `
+    <tr>
+      <td class="left"><b>${t}</b></td>
+      <td class="left muted">${h.sleeve}</td>
+      <td class="num">${h.qty}</td>
+      <td class="num">₹${fmtPx(h.avg_price)}</td>
+      <td class="num">₹${fmtPx(h.last_price || h.avg_price)}</td>
+      <td class="num"><b>₹${Math.round(h.market_value || 0).toLocaleString('en-IN')}</b></td>
+      <td class="num ${(h.unrealized_pnl || 0) >= 0 ? 'pos' : 'neg'}">${(h.unrealized_pnl || 0) >= 0 ? '+' : ''}₹${Math.round(h.unrealized_pnl || 0).toLocaleString('en-IN')} (${(h.unrealized_pct || 0) >= 0 ? '+' : ''}${Number(h.unrealized_pct || 0).toFixed(2)}%)</td>
+    </tr>`).join('') : '<tr><td colspan="7" class="left muted">No open positions right now.</td></tr>';
+
+  const journal = pf.journal || [];
+  document.getElementById('paper-journal-count').textContent = journal.length ? `${journal.length} executions` : 'Awaiting first trade';
+  document.getElementById('paper-journal-tbody').innerHTML = journal.length ? journal.map(j => {
+    const isBuy = j.action.startsWith('BUY');
+    const isSell = j.action.startsWith('SELL');
+    const pillCls = isBuy ? 'pill-pos' : (isSell ? 'pill-warn' : 'pill-info');
+    return `
+      <tr>
+        <td class="left num">${j.date}</td>
+        <td class="left"><span class="pill ${pillCls}">${j.action}</span></td>
+        <td class="left"><b>${j.ticker}</b></td>
+        <td class="num">${j.qty}</td>
+        <td class="num">₹${fmtPx(j.fill_price)}</td>
+        <td class="num muted">₹${j.charges.toFixed(2)}</td>
+        <td class="num ${j.realized_pnl > 0 ? 'pos' : (j.realized_pnl < 0 ? 'neg' : 'muted')}">${j.realized_pnl !== null && j.realized_pnl !== undefined ? ((j.realized_pnl >= 0 ? '+' : '') + '₹' + Math.round(j.realized_pnl).toLocaleString('en-IN')) : '—'}</td>
+        <td class="left wrap-cell">${j.reason || j.sleeve}</td>
+      </tr>`;
+  }).join('') : '<tr><td colspan="8" class="left muted">No trades logged yet. Next automated Upstox 1-minute capture runs today at 3:45 PM IST.</td></tr>';
+
+  drawPaperChart();
+}
+
+function drawPaperChart() {
+  const canvas = document.getElementById('paperChart');
+  const emptyEl = document.getElementById('paper-chart-empty');
+  if (!canvas || !PAPER?.portfolios?.[currentPaperPlan]) return;
+  const pf = PAPER.portfolios[currentPaperPlan];
+  const hist = pf.equity_history || [];
+
+  if (hist.length < 2) {
+    canvas.style.visibility = 'hidden';
+    emptyEl.style.display = 'flex';
+    const d0 = hist[0]?.date || pf.start_date;
+    emptyEl.innerHTML = `<b>Baseline logged (${d0} · ₹${Math.round(hist[0]?.equity || 200000).toLocaleString('en-IN')})</b><span>The live equity curve will appear automatically after the next 3:45 PM IST capture.</span>`;
+    paperMeta = null;
+    return;
+  }
+
+  canvas.style.visibility = 'visible';
+  emptyEl.style.display = 'none';
+
+  const rect = canvas.getBoundingClientRect();
+  if (!rect.width) return;
+  const cs = getComputedStyle(document.documentElement);
+  const gridCol = cs.getPropertyValue('--border').trim();
+  const textCol = cs.getPropertyValue('--muted').trim();
+  const posCol = cs.getPropertyValue('--pos-line').trim();
+  const negCol = cs.getPropertyValue('--neg-line').trim();
+
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = rect.width * dpr;
+  canvas.height = rect.height * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+
+  const W = rect.width, H = rect.height;
+  const pad = { l: 48, r: 12, t: 12, b: 24 };
+  const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+
+  const sVals = hist.map(h => h.return_pct);
+  const nVals = hist.map(h => h.nifty_pct || 0);
+  const minY = Math.min(0, ...sVals, ...nVals) - 0.8;
+  const maxY = Math.max(1, ...sVals, ...nVals) + 0.8;
+  const span = (maxY - minY) || 1;
+
+  const toX = i => pad.l + (i / (hist.length - 1)) * pw;
+  const toY = v => pad.t + ph * (1 - (v - minY) / span);
+
+  ctx.clearRect(0, 0, W, H);
+  ctx.strokeStyle = gridCol;
+  ctx.lineWidth = 1;
+  ctx.fillStyle = textCol;
+  ctx.font = '11px "SF Mono", ui-monospace, monospace';
+
+  [minY, 0, maxY].forEach(v => {
+    const y = Math.round(toY(v)) + 0.5;
+    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
+    ctx.fillText((v >= 0 ? '+' : '') + v.toFixed(1) + '%', 2, y + 4);
+  });
+
+  // Nifty 50 dashed line
+  ctx.strokeStyle = textCol;
+  ctx.lineWidth = 1.4;
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath();
+  nVals.forEach((v, i) => i === 0 ? ctx.moveTo(toX(i), toY(v)) : ctx.lineTo(toX(i), toY(v)));
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Strategy line
+  const lineCol = sVals[sVals.length - 1] >= 0 ? posCol : negCol;
+  document.getElementById('paper-leg-swatch').style.background = lineCol;
+  ctx.strokeStyle = lineCol;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  sVals.forEach((v, i) => i === 0 ? ctx.moveTo(toX(i), toY(v)) : ctx.lineTo(toX(i), toY(v)));
+  ctx.stroke();
+
+  // X labels
+  [0, Math.floor(hist.length / 2), hist.length - 1].forEach((i, k) => {
+    ctx.fillStyle = textCol;
+    const x = toX(i);
+    ctx.textAlign = k === 0 ? 'left' : (k === 2 ? 'right' : 'center');
+    ctx.fillText(hist[i].date.slice(5), x, H - 5);
+  });
+  ctx.textAlign = 'left';
+
+  paperMeta = { pad, pw, hist, lineCol };
+}
+
+document.getElementById('paperChart').addEventListener('mousemove', e => {
+  if (!paperMeta) return;
+  const rect = e.target.getBoundingClientRect(), mx = e.clientX - rect.left;
+  const { pad, pw, hist, lineCol } = paperMeta;
+  const tt = document.getElementById('tooltip');
+  if (mx < pad.l || mx > pad.l + pw) { tt.style.display = 'none'; return; }
+  const idx = Math.min(hist.length - 1, Math.max(0, Math.round(((mx - pad.l) / pw) * (hist.length - 1))));
+  const h = hist[idx];
+  tt.innerHTML = `
+    <div class="num" style="font-weight:600;margin-bottom:5px">${h.date}</div>
+    <div style="display:flex;justify-content:space-between;gap:14px">
+      <span style="color:${lineCol};font-weight:600">Strategy</span>
+      <b class="num">₹${Math.round(h.equity).toLocaleString('en-IN')} (${h.return_pct >= 0 ? '+' : ''}${h.return_pct.toFixed(2)}%)</b>
+    </div>
+    <div style="display:flex;justify-content:space-between;gap:14px;margin-top:2px;color:var(--secondary)">
+      <span>Nifty 50</span>
+      <span class="num">${(h.nifty_pct || 0) >= 0 ? '+' : ''}${(h.nifty_pct || 0).toFixed(2)}%</span>
+    </div>`;
+  tt.style.display = 'block';
+  tt.style.left = Math.min(window.innerWidth - 250, e.clientX + 14) + 'px';
+  tt.style.top = Math.max(12, e.clientY - 24) + 'px';
+});
+document.getElementById('paperChart').addEventListener('mouseleave', () => { document.getElementById('tooltip').style.display = 'none'; });
+
+function downloadJournalCSV() {
+  const pf = PAPER?.portfolios?.[currentPaperPlan];
+  if (!pf) return;
+  const cols = ['date', 'plan', 'action', 'ticker', 'sleeve', 'qty', 'fill_price', 'gross_value', 'charges', 'realized_pnl', 'hold_days', 'tax_bucket', 'reason'];
+  const lines = [cols.join(',')].concat((pf.journal || []).map(r => cols.map(c => `"${r[c] ?? ''}"`).join(',')));
+  const blob = new Blob([lines.join('\n')], { type: 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `trade_journal_${currentPaperPlan}.csv`;
+  a.click();
+}
+
+/* ── View 2: Today's Orders ── */
 function selectPlan(p) {
   currentPlan = p;
-  document.getElementById('plan-select').value = p;
-  ['top8', 'fip5', 'opt'].forEach(k => document.getElementById('card-' + k).classList.toggle('selected', k === p));
+  ['opt', 'top8', 'fip5'].forEach(k => document.getElementById('ord-' + k).classList.toggle('active', k === p));
   renderToday();
 }
 
 function setBroker(b) {
   document.getElementById('br-upstox').classList.toggle('active', b === 'upstox');
   document.getElementById('br-zerodha').classList.toggle('active', b === 'zerodha');
-  document.getElementById('broker-upstox').style.display = b === 'upstox' ? 'block' : 'none';
-  document.getElementById('broker-zerodha').style.display = b === 'zerodha' ? 'block' : 'none';
+  document.getElementById('broker-upstox').style.display = b === 'upstox' ? 'grid' : 'none';
+  document.getElementById('broker-zerodha').style.display = b === 'zerodha' ? 'grid' : 'none';
 }
 
 function renderToday() {
+  if (!DATA) return;
   const cap = Math.max(50000, parseFloat(document.getElementById('cap-input').value) || 200000);
-  const titles = {
-    top8: '2. What To Do Today — Plan A (Monthly Top-8 Momentum Stocks)',
-    fip5: '2. What To Do Today — Plan B (Bi-Weekly Top-5 Quiet-Accumulation)',
-    opt:  '2. What To Do Today — Plan C: OPT-4 Most Optimal Real 4-Engine Options (1.75 Sharpe)',
-  };
-  const expRate = { top8: 0.212, fip5: 0.265, opt: 0.376 }[currentPlan];
-  const yr5 = cap * Math.pow(1 + expRate, 5);
-  document.getElementById('today-heading').textContent = titles[currentPlan];
-  document.getElementById('proj-summary').innerHTML = `At verified real-price <b>${(expRate*100).toFixed(1)}%/yr</b> post-tax: <b>₹${(cap/1e5).toFixed(1)}L &rarr; ~₹${(yr5/1e5).toFixed(1)}L</b> in 5 years`;
-
   const vBox = document.getElementById('today-verdict');
   const body = document.getElementById('today-content');
 
   if (currentPlan === 'opt') {
     const o = DATA.live.options;
     document.getElementById('today-date').textContent = `Signal date: ${o.as_of}`;
-    const active = o.grid_bp10.active;
-    vBox.className = 'verdict-box';
-    vBox.innerHTML = `<b>MOST OPTIMAL OPTIONS SYSTEM (OPT-4 — 100% Real Exchange Prices, 1.42–1.75 Sharpe):</b> Run <code>.venv/bin/python live_1m_options_bot.py --mode scan</code> at <b>09:15 IST</b> to auto-detect today's expiry leg. India VIX is currently <b>${o.vix}</b> (${active ? 'Put-Wall Swing ACTIVE' : 'Put-Wall Swing waits in LiquidBees until VIX >= 14.5'}).`;
+    const swingOn = o.grid_bp10?.active;
+    vBox.className = 'notice ' + (swingOn ? '' : 'info');
+    vBox.innerHTML = `<b>OPT-4 Hedged Options (VIX ${o.vix.toFixed(2)}):</b> All 4 engines are strictly wing-hedged (zero naked legs). ${swingOn ? 'Put-Wall swing is active today.' : 'Intraday expiry engines run on schedule; Put-Wall swing waits in cash until VIX ≥ 14.5.'}`;
+
     const lotsN = Math.max(1, Math.floor((cap * 0.85) / 80000));
     const lotsS = Math.max(1, Math.floor((cap * 0.85) / 60000));
     const lotsPW = Math.max(1, Math.floor((cap * 0.45) / 55000));
+
     body.innerHTML = `
       <div class="table-wrap"><table>
-        <thead><tr><th class="left">OPT-4 Engine (Zero Correlation)</th><th class="left">When To Run</th><th class="left">Exact Execution Rule (Buy Wings FIRST!)</th><th>Real Lots (₹${(cap/1e5).toFixed(1)}L)</th></tr></thead>
+        <thead>
+          <tr>
+            <th class="left">Engine</th>
+            <th class="left">Schedule (IST)</th>
+            <th class="left">Execution Rule (Buy Wings First)</th>
+            <th>Position Size</th>
+          </tr>
+        </thead>
         <tbody>
-          <tr><td class="left"><b>1. NIFTY 0-DTE 09:20 Deep-Wing Straddle</b><br><span style="font-size:0.76rem;color:var(--dim)">+16.3% IS / +16.2% OOS &bull; +21.9% cur-lot</span></td><td class="left"><b>NIFTY Expiry Day</b><br>09:20 &rarr; 15:15 IST</td><td class="left">Buy cheap ₹1.5–₹5 far wings FIRST &rarr; Sell ATM CE &amp; PE (35% leg SL)</td><td class="num"><b>${lotsN} lots</b> (~₹${(lotsN*80000).toLocaleString('en-IN')})</td></tr>
-          <tr><td class="left"><b>2. SENSEX 0-DTE 13:00 Hero-Zero Harvester</b><br><span style="font-size:0.76rem;color:var(--dim)">+29.0% IS / +15.5% OOS &bull; +31.8% cur-lot (1.34 Shrp)</span></td><td class="left"><b>SENSEX Expiry Day</b><br>13:00 &rarr; 15:20 IST</td><td class="left">Buy cheap deep wings FIRST &rarr; Sell ATM&plusmn;300 CE &amp; PE (350% tail SL)</td><td class="num"><b>${lotsS} lots</b> (~₹${(lotsS*60000).toLocaleString('en-IN')})</td></tr>
-          <tr><td class="left"><b>3. NIFTY 1m Synthetic-Basis Put-Panic</b><br><span style="font-size:0.76rem;color:var(--dim)">+8.9% IS / +12.1% OOS &bull; 1.80 Shrp, -5.7% DD</span></td><td class="left"><b>Non-Expiry Days</b><br>09:35 &rarr; 14:30 IST</td><td class="left">If <code>(K+CE-PE)-Spot</code> drops &gt;25 pts vs 9:15–9:30 &rarr; wait 1 min, Sell ATM PE (40% SL, 45m exit)</td><td class="num"><b>1 lot</b> (auto via <code>--mode synpanic</code>)</td></tr>
-          <tr><td class="left"><b>4. NIFTY Bi-Weekly Max Put OI Wall</b><br><span style="font-size:0.76rem;color:var(--dim)">+17.4% Full / +32.2% OOS &bull; 80% Win</span></td><td class="left"><b>Swing Overlay</b><br>EMA10&gt;50 &amp; VIX&ge;14.5</td><td class="left">${o.grid_bp10.status}</td><td class="num"><b>${lotsPW} lot</b> (~₹${(lotsPW*55000).toLocaleString('en-IN')})</td></tr>
+          <tr>
+            <td class="left"><b>NIFTY 0-DTE Straddle</b></td>
+            <td class="left num">NIFTY Expiry · 09:20–15:15</td>
+            <td class="left wrap-cell">Buy cheap far CE &amp; PE wings first, then sell ATM straddle with 35% per-leg stop-loss.</td>
+            <td class="num"><b>${lotsN} lots</b></td>
+          </tr>
+          <tr>
+            <td class="left"><b>SENSEX Hero-Zero</b></td>
+            <td class="left num">SENSEX Expiry · 13:00–15:20</td>
+            <td class="left wrap-cell">Buy cheap deep wings first, then sell ATM ±300 CE &amp; PE with 350% tail stop-loss.</td>
+            <td class="num"><b>${lotsS} lots</b></td>
+          </tr>
+          <tr>
+            <td class="left"><b>NIFTY 1m Put-Panic</b></td>
+            <td class="left num">Non-Expiry · 09:35–14:30</td>
+            <td class="left wrap-cell">When synthetic basis drops &gt;25 pts, buy -300pt Put wing and sell ATM PE (40% SL, 45m exit).</td>
+            <td class="num"><b>1 lot</b></td>
+          </tr>
+          <tr>
+            <td class="left"><b>Max Put-OI Wall Swing</b></td>
+            <td class="left num">Bi-Weekly · VIX ≥ 14.5</td>
+            <td class="left wrap-cell">${o.grid_bp10?.status || 'Bull Put Spread at highest Put OI strike when Nifty EMA10 > EMA50.'}</td>
+            <td class="num"><b>${lotsPW} lot</b></td>
+          </tr>
         </tbody>
       </table></div>`;
     return;
@@ -758,52 +1474,81 @@ function renderToday() {
   const slot = (cap * 0.98) / sig.top_n;
 
   if (!sig.nifty_bull) {
-    vBox.className = 'verdict-box wait';
-    vBox.innerHTML = `<b>DEFENSIVE MODE (Nifty below 200-day average):</b> Do NOT hold stocks. Park ₹${Math.round(cap*0.98).toLocaleString('en-IN')} in <b>${sig.gold_bull ? 'GOLDBEES' : 'LIQUIDBEES'}</b> until Nifty closes back above ${sig.nifty_200}.`;
+    vBox.className = 'notice warn';
+    vBox.innerHTML = `<b>Defensive Regime (Nifty ${sig.nifty} &lt; 200-DMA ${sig.nifty_200}):</b> Stay out of equities. Park ₹${Math.round(cap * 0.98).toLocaleString('en-IN')} in <b>${sig.gold_bull ? 'GOLDBEES' : 'LIQUIDBEES'}</b> until Nifty closes above ${sig.nifty_200}.`;
     body.innerHTML = '';
     return;
   }
 
-  vBox.className = 'verdict-box';
-  vBox.innerHTML = `<b>MARKET IS BULLISH (Nifty ${sig.nifty} &gt; 200-DMA ${sig.nifty_200}):</b> Split ₹${cap.toLocaleString('en-IN')} across these <b>${sig.top_n} stocks</b> (~₹${Math.round(slot).toLocaleString('en-IN')} each). Execute at 9:20 AM IST on your rebalance day using Limit Orders.`;
+  vBox.className = 'notice';
+  vBox.innerHTML = `<b>Bullish Regime (Nifty ${sig.nifty} &gt; 200-DMA ${sig.nifty_200}):</b> Allocate ₹${cap.toLocaleString('en-IN')} evenly across these <b>${sig.top_n} stocks</b> (~₹${Math.round(slot).toLocaleString('en-IN')} each) using CNC Limit orders at 9:20 AM IST on rebalance day.`;
 
   let tot = 0;
+  const fmtPx = v => Number(v || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const rows = sig.picks.map(p => {
-    const qty = Math.floor(slot / p.price), amt = qty * p.price; tot += amt;
-    return `<tr>
-      <td class="num">#${p.rank}</td>
-      <td class="left"><b>${p.ticker}</b></td>
-      <td class="num">₹${p.price.toLocaleString('en-IN')}</td>
-      <td class="num pos">+${p.ret6m}%</td>
-      <td class="num"><b>${qty} shares</b></td>
-      <td class="num">₹${Math.round(amt).toLocaleString('en-IN')}</td>
-    </tr>`;
+    const qty = Math.floor(slot / p.price);
+    const amt = qty * p.price;
+    tot += amt;
+    return `
+      <tr>
+        <td class="left num muted">#${p.rank}</td>
+        <td class="left"><b>${p.ticker}</b></td>
+        <td class="num">₹${fmtPx(p.price)}</td>
+        <td class="num pos">+${p.ret6m}%</td>
+        <td class="num"><b>${qty}</b></td>
+        <td class="num">₹${Math.round(amt).toLocaleString('en-IN')}</td>
+      </tr>`;
   }).join('');
 
   body.innerHTML = `
     <div class="table-wrap"><table>
-      <thead><tr><th>Rank</th><th class="left">NSE Stock</th><th>Price</th><th>6M Trend</th><th>Shares to Buy</th><th>Order Amount</th></tr></thead>
-      <tbody>${rows}
-        <tr style="font-weight:700;background:var(--surface-2)"><td colspan="5" class="left">Total Invested (${sig.picks.length} stocks) &bull; Cash Buffer Left: ₹${Math.round(cap - tot).toLocaleString('en-IN')}</td><td class="num">₹${Math.round(tot).toLocaleString('en-IN')}</td></tr>
+      <thead>
+        <tr>
+          <th class="left">Rank</th>
+          <th class="left">NSE Stock</th>
+          <th>Price</th>
+          <th>6M Return</th>
+          <th>Shares</th>
+          <th>Order Value</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${rows}
+        <tr class="summary-row">
+          <td colspan="5" class="left">Total Invested (${sig.picks.length} stocks) · Cash Left: ₹${Math.round(cap - tot).toLocaleString('en-IN')}</td>
+          <td class="num">₹${Math.round(tot).toLocaleString('en-IN')}</td>
+        </tr>
       </tbody>
     </table></div>
-    <p style="margin-top:12px;font-size:0.82rem;color:var(--dim)"><b>Hold Rule (Saves Tax &amp; Charges):</b> If you already own any stock ranked #${sig.top_n + 1} to #${sig.exit_rank} (${sig.buffer.map(b => b.ticker).join(', ')}), <b>keep holding it</b> — only sell if it falls below Rank #${sig.exit_rank}.</p>`;
+    <p style="margin-top:14px;font-size:0.82rem;color:var(--secondary)"><b>Hold Buffer:</b> Keep any existing holding ranked #${sig.top_n + 1}–#${sig.exit_rank} (${sig.buffer.map(b => b.ticker).join(', ')}) to avoid unnecessary taxes and brokerage.</p>`;
 }
 
+/* ── View 3: Growth Chart & Deep Proof ── */
 function drawGrowthChart() {
-  const canvas = document.getElementById('growthChart'), rect = canvas.getBoundingClientRect();
+  const canvas = document.getElementById('growthChart');
+  if (!canvas || !DATA?.curves) return;
+  const rect = canvas.getBoundingClientRect();
   if (!rect.width) return;
-  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+
+  const cs = getComputedStyle(document.documentElement);
+  const gridCol = cs.getPropertyValue('--border').trim();
+  const textCol = cs.getPropertyValue('--muted').trim();
+
   const dpr = window.devicePixelRatio || 1;
-  canvas.width = rect.width * dpr; canvas.height = rect.height * dpr;
-  const ctx = canvas.getContext('2d'); ctx.scale(dpr, dpr);
-  const W = rect.width, H = rect.height, pad = { l: 62, r: 16, t: 16, b: 28 }, pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+  canvas.width = rect.width * dpr;
+  canvas.height = rect.height * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+
+  const W = rect.width, H = rect.height;
+  const pad = { l: 52, r: 12, t: 12, b: 26 };
+  const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
 
   const series = [
-    { id: 'grid_n10', name: 'Plan C: Nifty Bull Put', col: '#2563eb' },
-    { id: 'fip5', name: 'Plan B: Top-5 Momentum', col: '#16a34a' },
-    { id: 'top8', name: 'Plan A: Top-8 Momentum', col: '#0ea5e9' },
-    { id: 'bench', name: 'Nifty 50 (Buy & Hold)', col: '#64748b', dash: true },
+    { id: 'grid_n10', name: 'Nifty Put Spread', col: '#1F5B8C' },
+    { id: 'fip5', name: 'Top-5 Momentum', col: '#2E7D32' },
+    { id: 'top8', name: 'Top-8 Momentum', col: '#8A5A00' },
+    { id: 'bench', name: 'Nifty 50', col: textCol, dash: true },
   ].filter(s => DATA.curves[s.id]);
 
   const dates = DATA.curves[series[0].id].map(p => p.d);
@@ -812,22 +1557,26 @@ function drawGrowthChart() {
   maxY = Math.ceil(maxY / 5) * 5;
 
   ctx.clearRect(0, 0, W, H);
-  ctx.strokeStyle = dark ? 'rgba(148,163,184,0.15)' : 'rgba(15,23,42,0.08)';
-  ctx.fillStyle = dark ? '#94a3b8' : '#475569';
-  ctx.font = '11px ui-monospace, monospace';
+  ctx.strokeStyle = gridCol;
+  ctx.lineWidth = 1;
+  ctx.fillStyle = textCol;
+  ctx.font = '11px "SF Mono", ui-monospace, monospace';
 
-  for (let i = 0; i <= 5; i++) {
-    const f = i / 5, y = pad.t + ph * (1 - f);
+  for (let i = 0; i <= 4; i++) {
+    const f = i / 4, y = Math.round(pad.t + ph * (1 - f)) + 0.5;
     ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
-    ctx.fillText('₹' + (maxY * f).toFixed(0) + 'L', 8, y + 4);
+    ctx.fillText('₹' + (maxY * f).toFixed(0) + 'L', 2, y + 4);
   }
-  const step = Math.max(1, Math.floor(dates.length / 8));
-  for (let i = 0; i < dates.length; i += step) ctx.fillText(dates[i].slice(0, 4), pad.l + (i / (dates.length - 1)) * pw - 12, H - 8);
+  const step = Math.max(1, Math.floor(dates.length / 7));
+  for (let i = 0; i < dates.length; i += step) {
+    ctx.fillText(dates[i].slice(0, 4), pad.l + (i / (dates.length - 1)) * pw - 12, H - 6);
+  }
 
   series.forEach(s => {
     const pts = DATA.curves[s.id];
-    ctx.strokeStyle = s.col; ctx.lineWidth = s.dash ? 1.8 : 2.5;
-    ctx.setLineDash(s.dash ? [5, 4] : []);
+    ctx.strokeStyle = s.col;
+    ctx.lineWidth = s.dash ? 1.5 : 2;
+    ctx.setLineDash(s.dash ? [4, 4] : []);
     ctx.beginPath();
     pts.forEach((p, i) => {
       const x = pad.l + (i / (pts.length - 1)) * pw;
@@ -837,212 +1586,103 @@ function drawGrowthChart() {
     ctx.stroke();
   });
   ctx.setLineDash([]);
-  chartMeta = { pad, pw, dates, series };
+  growthMeta = { pad, pw, dates, series };
 }
 
 document.getElementById('growthChart').addEventListener('mousemove', e => {
-  if (!chartMeta) return;
+  if (!growthMeta) return;
   const rect = e.target.getBoundingClientRect(), mx = e.clientX - rect.left;
-  const { pad, pw, dates, series } = chartMeta, tt = document.getElementById('tooltip');
+  const { pad, pw, dates, series } = growthMeta;
+  const tt = document.getElementById('tooltip');
   if (mx < pad.l || mx > pad.l + pw) { tt.style.display = 'none'; return; }
   const idx = Math.min(dates.length - 1, Math.max(0, Math.round(((mx - pad.l) / pw) * (dates.length - 1))));
-  let html = `<div style="font-weight:700;margin-bottom:5px;font-family:var(--mono)">${dates[idx]}</div>`;
+  let html = `<div class="num" style="font-weight:600;margin-bottom:5px">${dates[idx]}</div>`;
   series.forEach(s => {
     const p = DATA.curves[s.id][idx]; if (!p) return;
-    html += `<div style="display:flex;justify-content:space-between;gap:14px;margin:2px 0"><span style="color:${s.col};font-weight:600">${s.name}</span><b class="num">₹${(p.v/1e5).toFixed(2)}L</b></div>`;
+    html += `<div style="display:flex;justify-content:space-between;gap:14px;margin:2px 0"><span style="color:${s.col};font-weight:500">${s.name}</span><b class="num">₹${(p.v / 1e5).toFixed(2)}L</b></div>`;
   });
-  tt.innerHTML = html; tt.style.display = 'block';
-  tt.style.left = Math.min(window.innerWidth - 260, e.clientX + 14) + 'px';
-  tt.style.top = Math.max(12, e.clientY - 20) + 'px';
+  tt.innerHTML = html;
+  tt.style.display = 'block';
+  tt.style.left = Math.min(window.innerWidth - 240, e.clientX + 14) + 'px';
+  tt.style.top = Math.max(12, e.clientY - 24) + 'px';
 });
 document.getElementById('growthChart').addEventListener('mouseleave', () => { document.getElementById('tooltip').style.display = 'none'; });
 
 function renderDeepProof() {
-  // 0. Real 1-Minute NIFTY & SENSEX Option-Chain Audit (ZERO Black-Scholes!)
   const r1m = DATA.real_1m_systems;
-  const r1mEl = document.getElementById('real1m-body');
-  if (r1m && r1mEl) {
+  if (r1m) {
     const keys = [
-      'OPT-3A: Pure Options 3-Eng (350SL Tail-Guard)',
-      'OPT-3A (Current 2026 65/20 Lots)',
-      'OPT-3B: Pure Options 3-Eng (SX NoSL MaxRet)',
-      'OPT-3B (Current 2026 65/20 Lots)',
       'OPT-4: Pure Options 4-Eng (+Swing PutWall!)',
       'OPT-4 (2x Harsh Slippage)',
       'OPT-4 (Current 2026 65/20 Lots)',
+      'OPT-3B: Pure Options 3-Eng (SX NoSL MaxRet)',
+      'OPT-3B (Current 2026 65/20 Lots)',
       'SUPER-5A: 5-Eng SEBI 50:50 (350SL Guard)',
       'SUPER-5A (2x Harsh Slippage)',
       'SUPER-5A (Current 2026 65/20 Lots)',
-      'SUPER-5B: 5-Eng SEBI 50:50 (SX NoSL MaxRet)',
-      'SUPER-5B (Current 2026 65/20 Lots)',
     ].filter(k => r1m[k]);
-    r1mEl.innerHTML = `
-      <p style="font-size:0.86rem;color:var(--dim);margin-bottom:12px">Tested across <b>276 real 1-minute weekly NIFTY &amp; SENSEX Option-Chain Parquet files</b> (1,291 trading days, live minute-by-minute OI) + <b>9.3 million official NSE Bhavcopy rows</b> (zero Black-Scholes approximation, exact Apr-2026 costs &amp; 30% tax). Pairwise daily correlations across the 4 options engines sit between <b>-0.030 and +0.097</b>.</p>
+    document.getElementById('real1m-body').innerHTML = `
+      <p style="margin-bottom:14px;font-size:0.85rem">Tested across 276 real 1-minute weekly NIFTY &amp; SENSEX Option-Chain Parquet files (1,291 trading days) + 9.3M official NSE Bhavcopy rows. Zero Black-Scholes pricing; exact Apr-2026 costs &amp; 30% tax.</p>
       <div class="table-wrap"><table>
-        <thead><tr><th class="left">Real-Price Unified System (Jan 2024 – Jun 2026)</th><th>Mo %</th><th>Full CAGR</th><th>IS (2024)</th><th>Blind OOS (25–26)</th><th>Sharpe</th><th>Max DD</th><th>+Months</th><th>Final (₹2L)</th></tr></thead>
+        <thead><tr><th class="left">System (Jan 2024 – Jun 2026)</th><th>Mo %</th><th>CAGR</th><th>Blind OOS</th><th>Sharpe</th><th>Max DD</th><th>Final (₹2L)</th></tr></thead>
         <tbody>${keys.map(k => {
           const x = r1m[k];
           return `<tr>
             <td class="left"><b>${x.label}</b></td>
-            <td class="num pos"><b>+${x.mo.toFixed(2)}%</b></td>
+            <td class="num pos">+${x.mo.toFixed(2)}%</td>
             <td class="num pos"><b>+${x.full.toFixed(1)}%</b></td>
-            <td class="num">+${x.is.toFixed(1)}%</td>
-            <td class="num pos"><b>+${x.oos.toFixed(1)}%</b></td>
-            <td class="num"><b>${x.sharpe.toFixed(2)}</b></td>
+            <td class="num pos">+${x.oos.toFixed(1)}%</td>
+            <td class="num">${x.sharpe.toFixed(2)}</td>
             <td class="num neg">${x.dd.toFixed(1)}%</td>
-            <td class="num">${Math.round(x.pos_mo)}%</td>
-            <td class="num"><b>₹${Math.round(x.final).toLocaleString('en-IN')}</b></td>
+            <td class="num">₹${Math.round(x.final).toLocaleString('en-IN')}</td>
           </tr>`;
         }).join('')}</tbody>
       </table></div>`;
   }
-  // 1. Audit
+
   const a = DATA.audit;
   if (a) {
-    const list = [a.lookahead, a.accounting, a.data_integrity, a.monte_carlo, a.options_margin_audit];
-    document.getElementById('audit-body').innerHTML = list.map(c =>
-      `<div class="audit-row"><span class="pass-pill">${c.passed ? 'PASS' : 'FAIL'}</span><div><b>${c.name}</b><br><span style="color:var(--dim)">${c.detail}</span></div></div>`
-    ).join('');
+    const list = [a.lookahead, a.accounting, a.data_integrity, a.monte_carlo, a.options_margin_audit].filter(Boolean);
+    document.getElementById('audit-body').innerHTML = list.map(c => `
+      <div class="audit-row">
+        <div><span class="pill ${c.passed ? 'pill-pos' : 'pill-neg'}">${c.passed ? 'PASS' : 'FAIL'}</span></div>
+        <div><b style="color:var(--text)">${c.name}</b><br><span>${c.detail}</span></div>
+      </div>`).join('');
   }
-  // 2. All 25 strategies
+
   document.getElementById('all25-tbody').innerHTML = [...DATA.rows].sort((a, b) => b.cagr - a.cagr).map(r => `
     <tr>
       <td class="left"><b>${r.name}</b></td>
-      <td class="left">${r.cat}</td>
-      <td class="num ${r.cagr >= 18 ? 'pos' : (r.cagr < 0 ? 'neg' : '')}"><b>${r.cagr > 0 ? '+' : ''}${r.cagr}%${r.is_short ? '*' : ''}</b></td>
+      <td class="left muted">${r.cat}</td>
+      <td class="num ${r.cagr >= 18 ? 'pos' : (r.cagr < 0 ? 'neg' : '')}"><b>${r.cagr > 0 ? '+' : ''}${r.cagr}%</b></td>
       <td class="num">₹${r.final_val.toLocaleString('en-IN')}</td>
       <td class="num neg">${r.max_dd}%</td>
       <td class="num">${r.trades}</td>
-      <td class="left">${r.verdict}</td>
+      <td class="left wrap-cell">${r.verdict}</td>
     </tr>`).join('');
-  // 3. 51,072 Options grid summary
+
   const g = DATA.grid_5000;
   if (g) {
     document.getElementById('grid-body').innerHTML = `
-      <p style="font-size:0.86rem;color:var(--dim);margin-bottom:12px">Tested <b>${g.total_tested.toLocaleString('en-IN')}</b> Indian options strategies across 2016–2021 (In-Sample) and 2022–2026 (Blind Out-of-Sample). Top 50 In-Sample averaged <b>+${g.top50_is_avg}%</b> but crashed to <b>${g.top50_oos_avg}%</b> Out-of-Sample — proving most options bots are overfit. Only <b>Bull Put Credit Spreads in Uptrends</b> survived both halves and our true-margin audit.</p>
+      <p style="margin-bottom:14px;font-size:0.85rem">Tested ${g.total_tested.toLocaleString('en-IN')} options combinations across 2016–2021 (In-Sample) and 2022–2026 (Out-of-Sample). Top 50 In-Sample averaged +${g.top50_is_avg}% but fell to ${g.top50_oos_avg}% Out-of-Sample — proving most options bots overfit.</p>
       <div class="table-wrap"><table>
-        <thead><tr><th class="left">Option Family</th><th>Tested</th><th>Median CAGR</th><th>Best CAGR</th><th>% Beat Nifty</th></tr></thead>
-        <tbody>${g.family_stats.map(f => `<tr><td class="left"><b>${f.struct}</b></td><td class="num">${f.count.toLocaleString('en-IN')}</td><td class="num ${f.med_cagr > 0 ? 'pos' : 'neg'}">${f.med_cagr}%</td><td class="num">${f.max_cagr}%</td><td class="num"><b>${f.pct_beat_nifty}%</b></td></tr>`).join('')}</tbody>
+        <thead><tr><th class="left">Option Structure</th><th>Tested</th><th>Median CAGR</th><th>Best CAGR</th><th>% Beat Nifty</th></tr></thead>
+        <tbody>${g.family_stats.map(f => `
+          <tr>
+            <td class="left"><b>${f.struct}</b></td>
+            <td class="num">${f.count.toLocaleString('en-IN')}</td>
+            <td class="num ${f.med_cagr > 0 ? 'pos' : 'neg'}">${f.med_cagr}%</td>
+            <td class="num">${f.max_cagr}%</td>
+            <td class="num">${f.pct_beat_nifty}%</td>
+          </tr>`).join('')}</tbody>
       </table></div>`;
   }
 }
 
-function setPaperPlan(pid) {
-  currentPaperPlan = pid;
-  ['plan_opt4_1m', 'plan_opt4', 'plan_a', 'plan_b', 'plan_s4', 'plan_c_opt', 'plan_c_bn', 'plan_dual'].forEach(k => {
-    const el = document.getElementById('pp-' + k);
-    if (el) el.classList.toggle('active', k === pid);
-  });
-  renderPaperTracker();
-}
-
-function renderPaperTracker() {
-  if (!PAPER || !PAPER.portfolios || !PAPER.portfolios[currentPaperPlan]) return;
-  const pf = PAPER.portfolios[currentPaperPlan];
-  const snap = pf.equity_history[pf.equity_history.length - 1];
-  const totalPnl = snap.equity - pf.initial_capital;
-  document.getElementById('paper-updated').textContent = `Started ${pf.start_date} • Updated ${PAPER.last_updated_ist} (Auto-runs daily @ 4:00 PM IST)`;
-  const noteEl = document.getElementById('paper-status-note');
-  if (pf.status_note) {
-    noteEl.style.display = 'block';
-    noteEl.className = 'verdict-box' + (pf.status_note.includes('WAITING') ? ' wait' : '');
-    noteEl.innerHTML = `<b>Options Paper Status:</b> ${pf.status_note}`;
-  } else {
-    noteEl.style.display = 'none';
-  }
-
-  document.getElementById('paper-kpis').innerHTML = `
-    <div><div class="ps-lbl">Paper Portfolio Value</div><div class="ps-val">₹${snap.equity.toLocaleString('en-IN')}</div></div>
-    <div><div class="ps-lbl">Total P&amp;L (vs ₹2L)</div><div class="ps-val ${totalPnl >= 0 ? 'pos' : 'neg'}">${totalPnl >= 0 ? '+' : ''}₹${Math.round(totalPnl).toLocaleString('en-IN')} (${snap.return_pct >= 0 ? '+' : ''}${snap.return_pct}%)</div></div>
-    <div><div class="ps-lbl">Cash Balance</div><div class="ps-val">₹${snap.cash.toLocaleString('en-IN')}</div></div>
-    <div><div class="ps-lbl">Charges Paid (STT/DP)</div><div class="ps-val">₹${snap.total_charges.toLocaleString('en-IN')}</div></div>`;
-
-  const entries = Object.entries(pf.holdings).sort((a, b) => (b[1].market_value || 0) - (a[1].market_value || 0));
-  document.getElementById('paper-pos-tbody').innerHTML = entries.length ? entries.map(([t, h]) => `
-    <tr>
-      <td class="left"><b>${t}</b></td>
-      <td class="left">${h.sleeve}</td>
-      <td class="num">${h.rank ? '#' + h.rank : '—'}</td>
-      <td class="num">${h.qty}</td>
-      <td class="num">₹${h.avg_price.toLocaleString('en-IN')}</td>
-      <td class="num">₹${(h.last_price || h.avg_price).toLocaleString('en-IN')}</td>
-      <td class="num"><b>₹${Math.round(h.market_value || 0).toLocaleString('en-IN')}</b></td>
-      <td class="num ${(h.unrealized_pnl || 0) >= 0 ? 'pos' : 'neg'}">${(h.unrealized_pnl || 0) >= 0 ? '+' : ''}₹${Math.round(h.unrealized_pnl || 0).toLocaleString('en-IN')} (${(h.unrealized_pct || 0) >= 0 ? '+' : ''}${h.unrealized_pct || 0}%)</td>
-    </tr>`).join('') : '<tr><td colspan="8" class="left" style="color:var(--dim)">No open positions (100% cash).</td></tr>';
-
-  document.getElementById('paper-journal-tbody').innerHTML = pf.journal.length ? pf.journal.map(j => `
-    <tr>
-      <td class="left num">${j.date}</td>
-      <td class="left"><span class="tag ${j.action.startsWith('BUY') ? 'tag-green' : 'tag-amber'}" style="margin:0">${j.action}</span></td>
-      <td class="left"><b>${j.ticker}</b></td>
-      <td class="left">${j.sleeve}</td>
-      <td class="num">${j.qty}</td>
-      <td class="num">₹${j.fill_price.toLocaleString('en-IN')}</td>
-      <td class="num">₹${j.charges.toFixed(2)}</td>
-      <td class="num ${j.realized_pnl > 0 ? 'pos' : (j.realized_pnl < 0 ? 'neg' : '')}">${j.realized_pnl !== null ? ((j.realized_pnl >= 0 ? '+' : '') + '₹' + j.realized_pnl.toLocaleString('en-IN')) : '—'}</td>
-      <td class="left" style="font-size:0.78rem">${j.tax_bucket}</td>
-      <td class="left" style="font-size:0.78rem;color:var(--dim)">${j.reason}</td>
-    </tr>`).join('') : '<tr><td colspan="10" class="left" style="color:var(--dim)">No trades logged yet.</td></tr>';
-  drawPaperChart();
-}
-
-function drawPaperChart() {
-  const canvas = document.getElementById('paperChart');
-  if (!canvas || !PAPER?.portfolios?.[currentPaperPlan]) return;
-  const hist = PAPER.portfolios[currentPaperPlan].equity_history || [];
-  const rect = canvas.getBoundingClientRect();
-  if (!rect.width || hist.length < 2) return;
-  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
-  const dpr = window.devicePixelRatio || 1;
-  canvas.width = rect.width * dpr; canvas.height = rect.height * dpr;
-  const ctx = canvas.getContext('2d'); ctx.scale(dpr, dpr);
-  const W = rect.width, H = rect.height, pad = { l: 48, r: 16, t: 14, b: 24 }, pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
-
-  const sVals = hist.map(h => h.return_pct);
-  const nVals = hist.map(h => h.nifty_pct);
-  let minY = Math.min(0, ...sVals, ...nVals) - 0.8;
-  let maxY = Math.max(1, ...sVals, ...nVals) + 0.8;
-  const span = (maxY - minY) || 1;
-  const toX = i => pad.l + (i / (hist.length - 1)) * pw;
-  const toY = v => pad.t + ph * (1 - (v - minY) / span);
-
-  ctx.clearRect(0, 0, W, H);
-  ctx.strokeStyle = dark ? 'rgba(148,163,184,0.15)' : 'rgba(15,23,42,0.08)';
-  ctx.fillStyle = dark ? '#94a3b8' : '#475569';
-  ctx.font = '10.5px ui-monospace, monospace';
-
-  [minY, 0, maxY].forEach(v => {
-    const y = toY(v);
-    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
-    ctx.fillText((v >= 0 ? '+' : '') + v.toFixed(1) + '%', 4, y + 4);
-  });
-  // Nifty dashed line
-  ctx.strokeStyle = '#64748b'; ctx.lineWidth = 1.6; ctx.setLineDash([4, 4]);
-  ctx.beginPath(); nVals.forEach((v, i) => i === 0 ? ctx.moveTo(toX(i), toY(v)) : ctx.lineTo(toX(i), toY(v))); ctx.stroke();
-  ctx.setLineDash([]);
-  // Strategy solid line
-  const endPos = sVals[sVals.length - 1] >= 0;
-  ctx.strokeStyle = endPos ? '#059669' : '#dc2626'; ctx.lineWidth = 2.4;
-  ctx.beginPath(); sVals.forEach((v, i) => i === 0 ? ctx.moveTo(toX(i), toY(v)) : ctx.lineTo(toX(i), toY(v))); ctx.stroke();
-
-  // X dates
-  [0, Math.floor(hist.length / 2), hist.length - 1].forEach(i => {
-    ctx.fillStyle = dark ? '#94a3b8' : '#475569';
-    ctx.fillText(hist[i].date.slice(5), toX(i) - 16, H - 6);
-  });
-}
-
-function downloadJournalCSV() {
-  if (!PAPER || !PAPER.portfolios[currentPaperPlan]) return;
-  const pf = PAPER.portfolios[currentPaperPlan];
-  const cols = ['date', 'plan', 'action', 'ticker', 'sleeve', 'qty', 'fill_price', 'gross_value', 'charges', 'realized_pnl', 'hold_days', 'tax_bucket', 'reason'];
-  const lines = [cols.join(',')].concat(pf.journal.map(r => cols.map(c => `"${r[c] ?? ''}"`).join(',')));
-  const blob = new Blob([lines.join('\n')], { type: 'text/csv' });
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-  a.download = `trade_journal_${currentPaperPlan}.csv`; a.click();
-}
-
-window.addEventListener('resize', () => { drawGrowthChart(); drawPaperChart(); });
+window.addEventListener('resize', () => {
+  if (currentView === 'paper') drawPaperChart();
+  if (currentView === 'proof') drawGrowthChart();
+});
 bootstrap();
 </script>
 </body>
