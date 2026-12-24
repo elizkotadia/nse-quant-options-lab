@@ -809,24 +809,22 @@
         <div class="step-item">
           <div class="step-num">01</div>
           <div>
-            <b>Cloud 1-Minute Dry-Run (Already Active — ₹0 Forever)</b>
-            <p>GitHub Actions pulls all 375 Upstox 1-minute candles every weekday at 3:45 PM IST using your 1-year read-only Analytics Token and logs exact Upstox brokerage &amp; charges automatically to the Paper Tracker tab.</p>
+            <b>GCP Always-Free Live Paper Engine (Already Active — ₹0/mo)</b>
+            <p>Your Google Cloud IPv6 VM (<code>algo-bot</code>, static IPv6 <code>2600:1900:4000:1548::</code>) runs <code>gcp_fortress_live_daemon.py</code> every weekday (09:14–15:23 IST) with live Upstox Bid/Ask quotes, NRML margin checks, and a 12-point daily readiness audit at 15:26 IST.</p>
           </div>
         </div>
         <div class="step-item">
           <div class="step-num">02</div>
           <div>
-            <b>Run Local Scanner in Safe Dry-Run Mode</b>
-            <p>Check live strikes, Put-Wall OI, or equity rebalance orders locally without placing real trades:</p>
-            <pre>.venv/bin/python live_1m_options_bot.py --mode scan
-.venv/bin/python execute_upstox.py --strategy top8 --capital 200000</pre>
+            <b>Paper-Only Mode Notice (Zero Real Orders Placed Yet)</b>
+            <p>Currently running in strict paper-simulation mode with a read-only Upstox Analytics Token. Do not run legacy standalone scripts with <code>--live</code>; real order routing will only be enabled after wiring verified fill-polling, daily morning OAuth, and a unified ₹2L 50:50 collateral ledger.</p>
           </div>
         </div>
         <div class="step-item">
           <div class="step-num">03</div>
           <div>
-            <b>Switch to Live Only After Dry-Run Verification</b>
-            <p>Pass <code>--live</code> with a daily trading token when ready. Always buy protective wings first — never sell naked options.</p>
+            <b>Monthly Core Equity Rebalance (Plan S4 Top-8)</b>
+            <p>Rebalances on the first Friday of each month so T+1 Zerodha pledge settlement completes Monday — never overlapping Tuesday NIFTY or Thursday SENSEX expiry mornings.</p>
           </div>
         </div>
       </div>
@@ -1194,7 +1192,8 @@ async function fetchLiveQuotes() {
         let inv = 0, upnlTot = 0;
         Object.entries(pf.holdings).forEach(([sym, h]) => {
           const lp = liveMap[sym];
-          if (lp && Math.abs(lp - h.avg_price) / h.avg_price < 0.45) {
+          const refPx = h.last_price || h.avg_price;
+          if (lp && refPx > 0 && Math.abs(lp - refPx) / refPx < 0.25) {
             h.last_price = +lp.toFixed(2);
             h.market_value = Math.round(h.qty * lp);
             h.unrealized_pnl = Math.round(h.market_value - h.qty * h.avg_price);
@@ -1522,15 +1521,14 @@ function renderToday() {
     vBox.className = 'notice info';
     vBox.innerHTML = `<b>FORTRESS-5 Pure Intraday (VIX ${o.vix.toFixed(2)}):</b> 100% wing-hedged, zero overnight gap risk, flat in LiquidBees every night. Combines short-theta straddles with negatively correlated positive-skew afternoon breakout buyers (+46.2% to +54.3% real-price backtest, 2.03 Sharpe, -14.6% DD).`;
 
-    const lotsN = Math.max(1, Math.floor((cap * 0.85) / 80000));
-    const lotsS = Math.max(1, Math.floor((cap * 0.85) / 60000));
-    const lotsS9 = Math.max(1, Math.floor((cap * 0.55) / 60000));
+    const lotsN = Math.max(1, Math.floor((cap * 0.85) / 78000));
+    const lotsS = Math.max(1, Math.floor((cap * 0.85) / 155000));
 
     body.innerHTML = `
       <div class="table-wrap"><table>
         <thead>
           <tr>
-            <th class="left">FORTRESS-5 Engine</th>
+            <th class="left">FORTRESS-SEBI Engine</th>
             <th class="left">Schedule (IST)</th>
             <th class="left">Execution Rule (100% Hedged — Zero Naked)</th>
             <th>Position Size</th>
@@ -1540,20 +1538,20 @@ function renderToday() {
           <tr>
             <td class="left"><b>1. NIFTY 0-DTE Straddle</b></td>
             <td class="left num">NIFTY Expiry · 09:20–15:15</td>
-            <td class="left wrap-cell">Buy cheap far CE &amp; PE wings first, then sell ATM straddle with 35% per-leg stop-loss.</td>
-            <td class="num"><b>${lotsN} lots</b></td>
+            <td class="left wrap-cell">Buy 400pt CE &amp; PE wings first (~₹78k NRML margin/lot), then sell ATM straddle with 35% per-leg SL (delayed to 10:30 on RBI MPC; skipped on Budget/VIX≥22).</td>
+            <td class="num"><b>${lotsN} lot(s)</b></td>
           </tr>
           <tr>
             <td class="left"><b>2. SENSEX 0-DTE Straddle</b></td>
             <td class="left num">SENSEX Expiry · 09:20–15:15</td>
-            <td class="left wrap-cell">Buy cheap far wings first, then sell ATM straddle with 35% SL (-0.166 corr with 13:00 leg).</td>
-            <td class="num"><b>${lotsS9} lots</b></td>
+            <td class="left wrap-cell">Buy 1,000pt wings first (~₹1.55L NRML margin/lot), then sell ATM straddle with 35% SL.</td>
+            <td class="num"><b>${lotsS} lot(s)</b></td>
           </tr>
           <tr>
             <td class="left"><b>3. SENSEX Hero-Zero (±400pt)</b></td>
-            <td class="left num">SENSEX Expiry · 13:00–15:20</td>
-            <td class="left wrap-cell">Buy 1,000pt wings first (1L = ₹1.51L real SEBI margin), then sell ATM ±400 CE &amp; PE with 300% SL (-3.3% DD, 1.03 OOS Sh).</td>
-            <td class="num"><b>1 lot</b></td>
+            <td class="left num">SENSEX Expiry · 13:00–15:15</td>
+            <td class="left wrap-cell">Buy 1,000pt wings first (1L = ~₹1.55L real SEBI margin), then sell ATM ±400 CE &amp; PE with 300% SL (-3.3% DD, 1.03 OOS Sh). Exits 15:15 IST.</td>
+            <td class="num"><b>${lotsS} lot(s)</b></td>
           </tr>
           <tr>
             <td class="left"><b>4. PM Breakout Buyer</b></td>

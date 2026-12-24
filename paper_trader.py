@@ -340,9 +340,13 @@ def rebalance_s4_plan(pf: dict, elig_s4: list, sig: dict, dt_str: str):
     gold_w = gold_val / eq if eq > 0 else 0.0
     if gold_w < 0.15:
         buy_amt = (eq * 0.20) - gold_val
+        prev_q = gold_qty
         exec_buy(pf, "GOLDBEES", buy_amt, sig["gold"], dt_str, "Gold (20%)", 0, f"S4 Gold Band Rebalance ({gold_w*100:.1f}% -> 20%)")
-        pf["cash"] -= ZERODHA_PLEDGE_FEE
-        pf["total_charges"] += ZERODHA_PLEDGE_FEE
+        if pf["holdings"].get("GOLDBEES", {}).get("qty", 0) > prev_q:
+            pf["cash"] -= ZERODHA_PLEDGE_FEE
+            pf["total_charges"] += ZERODHA_PLEDGE_FEE
+            if pf["journal"] and pf["journal"][0].get("ticker") == "GOLDBEES":
+                pf["journal"][0]["charges"] = round(pf["journal"][0]["charges"] + ZERODHA_PLEDGE_FEE, 2)
     elif gold_w > 0.25:
         trim_amt = gold_val - (eq * 0.20)
         q_trim = int(trim_amt // sig["gold"])
@@ -372,9 +376,11 @@ def rebalance_s4_plan(pf: dict, elig_s4: list, sig: dict, dt_str: str):
                     budget = avail
                 exec_buy(pf, sym, budget, px, dt_str, "Momentum (65%)", rank_map[sym], f"S4 Top-8 Entry (Rank #{rank_map[sym]}, 12M +{r12*100:.0f}%)")
                 if sym in pf["holdings"]:
-                    # Deduct realistic Zerodha ₹35.40 ISIN pledge fee
+                    # Deduct realistic Zerodha ₹35.40 ISIN pledge fee & record it in the journal row!
                     pf["cash"] -= ZERODHA_PLEDGE_FEE
                     pf["total_charges"] += ZERODHA_PLEDGE_FEE
+                    if pf["journal"] and pf["journal"][0].get("ticker") == sym:
+                        pf["journal"][0]["charges"] = round(pf["journal"][0]["charges"] + ZERODHA_PLEDGE_FEE, 2)
                     open_slots -= 1
 
 
@@ -408,6 +414,9 @@ def record_mtm_snapshot(pf: dict, sig: dict, dt_str: str):
         "return_pct": round(ret_pct, 2),
         "nifty_pct": round(nifty_pct, 2),
     }
+    if pf["equity_history"] and pf["equity_history"][-1]["date"] > dt_str:
+        # Never append a stale Yahoo date after a newer GCP Upstox EOD snapshot!
+        return
     if pf["equity_history"] and pf["equity_history"][-1]["date"] == dt_str:
         pf["equity_history"][-1] = snap
     else:
@@ -751,6 +760,9 @@ def step_pledged_dual_engine(pf: dict, sig: dict, df_idx_upto: pd.DataFrame, dt_
         "return_pct": round((eq_tot / pf["initial_capital"] - 1.0) * 100.0, 2),
         "nifty_pct": round((sig["nifty"] / pf["nifty_start"] - 1.0) * 100.0, 2),
     }
+    if pf["equity_history"] and pf["equity_history"][-1]["date"] > dt_str:
+        # Never append a stale Yahoo date after a newer GCP Upstox EOD snapshot!
+        return
     if pf["equity_history"] and pf["equity_history"][-1]["date"] == dt_str:
         pf["equity_history"][-1] = snap
     else:
@@ -763,17 +775,17 @@ def step_single_day(state: dict, c, h, l, v, equities, df_idx, dt: pd.Timestamp)
     sig = compute_rankings(c, h, l, v, equities, dt)
 
     # Core Equity Sleeve: Plan S4 (65% Top-8 M0 Exit>16 + 20% Gold + 15% Cash)
-    # Edge-case guard: defer rebalance by 1 day if 1st trading day falls on Tue (NIFTY expiry) or Thu (SENSEX expiry)
-    # so T+1 pledge settlement never shrinks F&O collateral on an active expiry morning!
+    # T+1 Pledge Safety: rebalance on 1st Friday of the month (weekday==4) so T+1 settlement lands Monday
+    # (never collides with Tuesday NIFTY or Thursday SENSEX expiry!), with fallback at day >= 5 if Friday was a holiday.
     pfs4 = state["portfolios"]["plan_s4"]
-    is_expiry_weekday = dt.weekday() in (1, 3)  # Tue=1, Thu=3
-    if pfs4["last_rebal_month"] != ym and (not is_expiry_weekday or dt.day >= 4):
+    if pfs4["last_rebal_month"] != ym and (dt.weekday() == 4 or dt.day >= 5):
         rebalance_s4_plan(pfs4, sig["elig_s4"], sig=sig, dt_str=dt_str)
         pfs4["last_rebal_month"] = ym
         pfs4["last_rebal_date"] = dt_str
     record_mtm_snapshot(pfs4, sig, dt_str)
 
-    state["last_market_date"] = dt_str
+    if not state.get("last_market_date") or dt_str >= state["last_market_date"]:
+        state["last_market_date"] = dt_str
 
 
 def main():

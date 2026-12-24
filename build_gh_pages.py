@@ -175,7 +175,7 @@ def compute_live_options_signals(df_idx: pd.DataFrame):
         "ema50": round(float(row["ema50"]), 1),
         "dma200": round(float(row["dma200"]), 1),
         "rsi3": round(rsi3, 1),
-        "lot_size_nifty": 75,
+        "lot_size_nifty": 65,
         "grid_bp10": {
             "active": grid1_trig,
             "status": f"ACTIVE — SELL Max Put OI Wall (~{k_g1_s} PE) / BUY {k_g1_b} PE (10-DTE, Est Credit ₹{max(1.0, p_g1):.1f})" if grid1_trig else f"WAIT IN LIQUIDBEES (Need EMA10 > EMA50 & VIX >= 14.5; VIX is {vix:.2f})",

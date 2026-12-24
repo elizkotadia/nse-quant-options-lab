@@ -2,6 +2,11 @@
 __pycache__/
 *.pyc
 .env
+.gh_curl_hdr
+live_daemon_state.json
+local_pf_backup.json
+live_daemon.lock
+audits/
 opt4_live_journal.csv
 trade_journal.csv
 data/*.pkl
