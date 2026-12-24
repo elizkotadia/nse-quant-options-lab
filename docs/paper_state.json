@@ -1,5 +1,5 @@
 {
-  "last_updated_ist": "2026-12-24 13:22 IST",
+  "last_updated_ist": "2026-12-24 13:28 IST",
   "last_market_date": "2026-12-24",
   "portfolios": {
     "plan_a": {
@@ -3140,7 +3140,78 @@
           "return_pct": 0.09,
           "nifty_pct": 0.05
         }
-      ]
+      ],
+      "daily_audit": {
+        "date": "2026-12-24",
+        "ran_at_ist": "2026-12-24 13:28 IST",
+        "overall": "FAIL",
+        "passed": 9,
+        "warnings": 0,
+        "failed": 1,
+        "total": 10,
+        "checks": [
+          {
+            "id": "hedge",
+            "name": "Zero Naked Short Legs",
+            "status": "PASS",
+            "detail": "2 protective BUY wing(s) placed before 2 SELL leg(s)."
+          },
+          {
+            "id": "margin",
+            "name": "Real SEBI Margin Parity",
+            "status": "FAIL",
+            "detail": "Upstox required margin \u20b9585,368 (final \u20b9460,162) EXCEEDS capital \u20b9200,000! Tighten wings or cut lots."
+          },
+          {
+            "id": "overnight",
+            "name": "Zero Overnight Exposure",
+            "status": "PASS",
+            "detail": "Market open (13:28 IST) \u2014 4 intraday leg(s) scheduled for EOD exit."
+          },
+          {
+            "id": "accounting",
+            "name": "Cash & Journal Reconciliation",
+            "status": "PASS",
+            "detail": "Charges reconciled cleanly (\u20b998.43 across 4 ledger rows, diff \u20b90.00)."
+          },
+          {
+            "id": "stoploss",
+            "name": "Stop-Loss Guard on Short Legs",
+            "status": "PASS",
+            "detail": "All 2 open short leg(s) carry active hard SL levels."
+          },
+          {
+            "id": "liquidity",
+            "name": "Liquidity & Wing Price Sanity",
+            "status": "PASS",
+            "detail": "All 4 fills today passed price & spread sanity checks."
+          },
+          {
+            "id": "candle_match",
+            "name": "Live Fill vs Exchange 1m Candle",
+            "status": "PASS",
+            "detail": "Verified 4 fill(s) against Upstox 1-min exchange candles."
+          },
+          {
+            "id": "brokerage",
+            "name": "Upstox Brokerage API Integrity",
+            "status": "PASS",
+            "detail": "Exact Upstox charges logged on all fills today (\u20b998.43)."
+          },
+          {
+            "id": "killswitch",
+            "name": "Daily -4% Kill-Switch Guard",
+            "status": "PASS",
+            "detail": "Daily P&L +0.09% (\u20b9+184) safely inside -4.0% limit."
+          },
+          {
+            "id": "infra",
+            "name": "Static IPv6 & Token Health",
+            "status": "PASS",
+            "detail": "IPv6 2600:1900:4000:1548:: verified \u00b7 Upstox HTTP 200 \u00b7 Token valid (311.6d left)."
+          }
+        ]
+      }
     }
   }
 }
