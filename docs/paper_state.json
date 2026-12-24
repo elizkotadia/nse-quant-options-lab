@@ -1,5 +1,5 @@
 {
-  "last_updated_ist": "2026-12-24 15:26 IST",
+  "last_updated_ist": "2026-12-25 01:52 IST",
   "last_market_date": "2026-12-24",
   "portfolios": {
     "plan_opt4_1m": {
@@ -292,10 +292,10 @@
           "buy_date": "2026-12-01",
           "sleeve": "Gold (20%)",
           "rank": 0,
-          "last_price": 102.84,
-          "market_value": 40005.0,
-          "unrealized_pnl": -19.0,
-          "unrealized_pct": -0.05
+          "last_price": 101.66,
+          "market_value": 39546.0,
+          "unrealized_pnl": -478.0,
+          "unrealized_pct": -1.2
         },
         "LAURUSLABS": {
           "qty": 5,
@@ -303,10 +303,10 @@
           "buy_date": "2026-12-01",
           "sleeve": "Momentum (65%)",
           "rank": 1,
-          "last_price": 2907.0,
-          "market_value": 14535.0,
-          "unrealized_pnl": 1905.0,
-          "unrealized_pct": 15.08
+          "last_price": 2881.3,
+          "market_value": 14407.0,
+          "unrealized_pnl": 1776.0,
+          "unrealized_pct": 14.06
         },
         "HFCL": {
           "qty": 72,
@@ -314,10 +314,10 @@
           "buy_date": "2026-12-01",
           "sleeve": "Momentum (65%)",
           "rank": 2,
-          "last_price": 174.9,
-          "market_value": 12593.0,
-          "unrealized_pnl": -266.0,
-          "unrealized_pct": -2.07
+          "last_price": 173.86,
+          "market_value": 12518.0,
+          "unrealized_pnl": -341.0,
+          "unrealized_pct": -2.65
         },
         "MCX": {
           "qty": 3,
@@ -325,10 +325,10 @@
           "buy_date": "2026-12-01",
           "sleeve": "Momentum (65%)",
           "rank": 3,
-          "last_price": 3993.6,
-          "market_value": 11981.0,
-          "unrealized_pnl": -21.0,
-          "unrealized_pct": -0.18
+          "last_price": 3995.0,
+          "market_value": 11985.0,
+          "unrealized_pnl": -17.0,
+          "unrealized_pct": -0.14
         },
         "DIVISLAB": {
           "qty": 1,
@@ -336,10 +336,10 @@
           "buy_date": "2026-12-01",
           "sleeve": "Momentum (65%)",
           "rank": 4,
-          "last_price": 12831.0,
-          "market_value": 12831.0,
-          "unrealized_pnl": 664.0,
-          "unrealized_pct": 5.46
+          "last_price": 12887.0,
+          "market_value": 12887.0,
+          "unrealized_pnl": 720.0,
+          "unrealized_pct": 5.92
         },
         "SONACOMS": {
           "qty": 13,
@@ -347,10 +347,10 @@
           "buy_date": "2026-12-01",
           "sleeve": "Momentum (65%)",
           "rank": 5,
-          "last_price": 979.55,
-          "market_value": 12734.0,
-          "unrealized_pnl": 449.0,
-          "unrealized_pct": 3.65
+          "last_price": 978.8,
+          "market_value": 12724.0,
+          "unrealized_pnl": 439.0,
+          "unrealized_pct": 3.57
         },
         "CRAFTSMAN": {
           "qty": 1,
@@ -358,10 +358,10 @@
           "buy_date": "2026-12-01",
           "sleeve": "Momentum (65%)",
           "rank": 6,
-          "last_price": 13303.0,
-          "market_value": 13303.0,
-          "unrealized_pnl": 1060.0,
-          "unrealized_pct": 8.66
+          "last_price": 13280.0,
+          "market_value": 13280.0,
+          "unrealized_pnl": 1037.0,
+          "unrealized_pct": 8.47
         },
         "NAVINFLUOR": {
           "qty": 1,
@@ -369,10 +369,10 @@
           "buy_date": "2026-12-01",
           "sleeve": "Momentum (65%)",
           "rank": 7,
-          "last_price": 11967.0,
-          "market_value": 11967.0,
-          "unrealized_pnl": 1329.0,
-          "unrealized_pct": 12.5
+          "last_price": 11778.0,
+          "market_value": 11778.0,
+          "unrealized_pnl": 1140.0,
+          "unrealized_pct": 10.72
         },
         "ENGINERSIN": {
           "qty": 42,
@@ -380,10 +380,10 @@
           "buy_date": "2026-12-01",
           "sleeve": "Momentum (65%)",
           "rank": 8,
-          "last_price": 333.25,
-          "market_value": 13996.0,
-          "unrealized_pnl": 1005.0,
-          "unrealized_pct": 7.73
+          "last_price": 324.7,
+          "market_value": 13637.0,
+          "unrealized_pnl": 646.0,
+          "unrealized_pct": 4.97
         },
         "BHEL": {
           "qty": 29,
@@ -391,10 +391,10 @@
           "buy_date": "2026-12-01",
           "sleeve": "Momentum (65%)",
           "rank": 10,
-          "last_price": 449.55,
-          "market_value": 13037.0,
-          "unrealized_pnl": 58.0,
-          "unrealized_pct": 0.45
+          "last_price": 452.5,
+          "market_value": 13122.0,
+          "unrealized_pnl": 144.0,
+          "unrealized_pct": 1.11
         }
       },
       "journal": [
@@ -739,14 +739,14 @@
         },
         {
           "date": "2026-12-24",
-          "equity": 206165.0,
+          "equity": 205068.0,
           "cash": 49183.0,
-          "invested": 156982.0,
-          "unrealized_pnl": 6164.0,
+          "invested": 155884.0,
+          "unrealized_pnl": 5066.0,
           "realized_pnl": 0.0,
           "total_charges": 179.0,
-          "return_pct": 3.08,
-          "nifty_pct": -2.16
+          "return_pct": 2.53,
+          "nifty_pct": -1.42
         }
       ]
     }
