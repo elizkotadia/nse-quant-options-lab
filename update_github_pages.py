@@ -12,7 +12,7 @@ def run(script):
         raise RuntimeError(f"{script} failed with exit code {res.returncode}")
 
 if __name__ == "__main__":
-    # Refresh all market datasets and rebuild docs/data.json + docs/data.js
+    # Refresh monthly NSE equity signals + Plan S4 rebalance (GCP `algo-bot` owns all daily live options & EOD MTM!)
     for s in [
         "fetch_data.py",
         "fetch_smallcaps.py",
@@ -20,8 +20,6 @@ if __name__ == "__main__":
         "fetch_indices_vix.py",
         "build_gh_pages.py",
         "paper_trader.py",
-        "opt4_paper_engine.py",
-        "upstox_1m_cloud_dryrun.py",
     ]:
         run(s)
     print("\nAll live NSE/VIX datasets and GitHub Pages artifacts updated successfully!")

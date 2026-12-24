@@ -686,20 +686,12 @@
 
     <div class="selector-bar">
       <div class="seg-group" role="tablist" aria-label="Core paper portfolios">
-        <button class="seg-btn active" id="pp-plan_opt4_1m" onclick="setPaperPlan('plan_opt4_1m')">FORTRESS-5 (1-Min Hedged)</button>
-        <button class="seg-btn" id="pp-plan_a" onclick="setPaperPlan('plan_a')">Momentum Stocks</button>
-        <button class="seg-btn" id="pp-plan_s4" onclick="setPaperPlan('plan_s4')">S4 (65/20/15)</button>
-        <button class="seg-btn" id="pp-plan_dual" onclick="setPaperPlan('plan_dual')">All-in-One Stack</button>
+        <button class="seg-btn active" id="pp-plan_opt4_1m" onclick="setPaperPlan('plan_opt4_1m')">Intraday Options (FORTRESS)</button>
+        <button class="seg-btn" id="pp-plan_swing" onclick="setPaperPlan('plan_swing')">Swing Options (1–2/mo)</button>
+        <button class="seg-btn" id="pp-plan_s4" onclick="setPaperPlan('plan_s4')">Core Equity (S4 65/20/15)</button>
       </div>
 
       <div class="controls-inline">
-        <select class="quiet-select" id="paper-more-select" aria-label="Other tracked portfolios" onchange="if(this.value) setPaperPlan(this.value)">
-          <option value="">More portfolios</option>
-          <option value="plan_opt4">OPT-4 EOD Bhavcopy (Since Dec 1)</option>
-          <option value="plan_b">Plan B: Quiet-Accumulation (Top 5)</option>
-          <option value="plan_c_opt">Plan C: Nifty Put Spread Swing</option>
-          <option value="plan_c_bn">Plan C2: BankNifty Put Spread</option>
-        </select>
         <button class="icon-btn" onclick="downloadJournalCSV()">Export CSV</button>
       </div>
     </div>
@@ -1177,7 +1169,7 @@ async function fetchLiveQuotes() {
 
     const heldSet = new Set();
     if (PAPER?.portfolios) {
-      ['plan_a', 'plan_b', 'plan_s4', 'plan_dual'].forEach(pid => {
+      ['plan_s4'].forEach(pid => {
         Object.keys(PAPER.portfolios[pid]?.holdings || {}).forEach(s => heldSet.add(s));
       });
     }
@@ -1196,7 +1188,7 @@ async function fetchLiveQuotes() {
     syms.forEach((s, i) => { if (eqQs[i]?.ok) { liveMap[s] = eqQs[i].price; updated++; } });
 
     if (PAPER?.portfolios && Object.keys(liveMap).length > 0) {
-      ['plan_a', 'plan_b', 'plan_s4', 'plan_dual'].forEach(pid => {
+      ['plan_s4'].forEach(pid => {
         const pf = PAPER.portfolios[pid];
         if (!pf) return;
         let inv = 0, upnlTot = 0;
@@ -1241,17 +1233,12 @@ function updateTicker() {
   document.getElementById('tk-vix').textContent = o.vix.toFixed(2);
 }
 
-/* ── View 1: Paper Tracker ── */
-const PRIMARY_PAPER_TABS = ['plan_opt4_1m', 'plan_a', 'plan_s4', 'plan_dual'];
+/* ── View 1: Paper Tracker (3 Clean Sleeves) ── */
+const PRIMARY_PAPER_TABS = ['plan_opt4_1m', 'plan_swing', 'plan_s4'];
 const PAPER_DESCS = {
-  plan_opt4_1m: 'FORTRESS-5 Pure Intraday Upstox 1-min dry-run (100% wing-hedged, zero overnight risk, +PM breakout option buyers). Auto-runs at 3:45 PM IST.',
-  plan_opt4:    'Official NSE + BSE EOD Bhavcopy options replay started Dec 1, 2026.',
-  plan_a:       'Monthly Top-8 NSE momentum stocks with 200-DMA Gold ETF crash shield.',
-  plan_b:       'Bi-weekly Top-5 pure-OHLCV Quiet-Accumulation stocks with daily Gold shield.',
-  plan_s4:      '65% Top-10 Momentum stocks, 20% Gold ETF, and 15% Cash / Dividend reserve.',
-  plan_c_opt:   'NIFTY 10-DTE Bull Put Spreads when uptrending and VIX >= 15; LiquidBees otherwise.',
-  plan_c_bn:    'BankNifty 22-DTE Bull Put Spreads above 10-day high; LiquidBees otherwise.',
-  plan_dual:    '65% Quiet-Accumulation equities + 35% LiquidBees pledged for options overlay.',
+  plan_opt4_1m: 'FORTRESS-SEBI Pure Index Options on GCP (09:20 NIFTY/SENSEX Straddles, 13:00 SENSEX ±400pt Hero-Zero, PM Breakout Buyer). 100% wing-hedged, zero overnight risk, 15:15 IST exit.',
+  plan_swing:   'Ultra-Safe Swing Options (NIFTY VIX-Crush + BANKNIFTY PutWall TP60). 1–2 hedged spreads/month, 60% early profit-take, idle cash earns 5.5% LiquidBees.',
+  plan_s4:      'Core Equity Sleeve: 65% Top-10 NSE Momentum stocks (Rank-20 hold buffer), 20% Gold ETF, and 15% Cash / Dividend reserve.',
 };
 
 function setPaperPlan(pid) {
@@ -1260,8 +1247,6 @@ function setPaperPlan(pid) {
     const el = document.getElementById('pp-' + k);
     if (el) el.classList.toggle('active', k === pid);
   });
-  const sel = document.getElementById('paper-more-select');
-  sel.value = PRIMARY_PAPER_TABS.includes(pid) ? '' : pid;
   renderPaperTracker();
 }
 
@@ -1274,11 +1259,11 @@ function renderPaperTracker() {
   document.getElementById('paper-subtitle').textContent = PAPER_DESCS[currentPaperPlan] || pf.name;
   const srcEl = document.getElementById('paper-source-tag');
   if (currentPaperPlan === 'plan_opt4_1m') {
-    srcEl.textContent = isNseMarketOpen() ? 'GCP Live · Upstox Bid/Ask (Auto 30s)' : 'GCP Live · Upstox Bid/Ask';
-  } else if (currentPaperPlan === 'plan_opt4') {
-    srcEl.textContent = 'NSE + BSE UDiFF Bhavcopy (EOD)';
+    srcEl.textContent = isNseMarketOpen() ? 'GCP Live · Upstox Bid/Ask (Auto 30s)' : 'GCP Live · Upstox IPv6 (EOD)';
+  } else if (currentPaperPlan === 'plan_swing') {
+    srcEl.textContent = 'GCP Live · Upstox Swing (15:05 IST Scan)';
   } else {
-    srcEl.textContent = 'GitHub Actions EOD + Moneycontrol Live';
+    srcEl.textContent = 'GCP Upstox IPv6 EOD + Monthly Rebalance';
   }
   document.getElementById('paper-stamp').textContent = `Updated ${PAPER.last_updated_ist}`;
 

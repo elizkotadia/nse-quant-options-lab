@@ -9,13 +9,17 @@ Runs Mon-Fri 09:15 -> 15:25 IST using:
     (`docs/paper_state.json` & `docs/paper_state.js` via single-commit GitHub Git Data API
     over NAT64 strictly for `api.github.com` — broker APIs NEVER touch NAT64!).
 
-FORTRESS-5 Engines (100% Wing-Hedged, ZERO Naked Options, ZERO Overnight Risk):
-  1. NIFTY 0-DTE 09:20 Deep-Wing ATM Straddle (35% per-leg SL -> 15:15 exit)
-  2. SENSEX 0-DTE 09:20 Deep-Wing ATM Straddle (35% per-leg SL -> 15:15 exit)
-  3. SENSEX 0-DTE 13:00 +/-300pt Deep-Wing Hero-Zero (350% tail SL -> 15:20 exit)
-  4. NIFTY & SENSEX 0-DTE PM Breakout Option Buyer (12:45-14:30, 35% SL / 180% TP)
-  5. Non-Expiry 1m Hedged SynPanic (NIFTY Put-Panic -25pt & SENSEX Call-Panic +80pt)
-  6. SENSEX First-30m Overreaction Fade (09:45, >= 0.60% move, 0.40% SL / 0.60% TP)
+FORTRESS-SEBI Pure Index-Options Engines (100% Wing-Hedged, ZERO Naked Options):
+  Intraday Sleeve (`plan_opt4_1m` — ZERO Overnight Risk):
+    1. NIFTY 0-DTE 09:20 Hedged ATM Straddle (35% per-leg SL -> 15:15 exit)
+    2. SENSEX 0-DTE 09:20 Hedged ATM Straddle (35% per-leg SL -> 15:15 exit)
+    3. SENSEX 0-DTE 13:00 ±400pt Hedged Hero-Zero (300% tail SL -> 15:15 exit)
+    4. NIFTY & SENSEX 0-DTE PM Breakout Option Buyer (12:45-14:30, 35% SL / 180% TP)
+  Swing Sleeve (`plan_swing` — 1-2 Spreads/Month, 1.96 OOS Sharpe):
+    1. NIFTY VIX-Spike Vol-Crush (+8% 3d VIX surge & EMA10 > EMA50, 60% TP)
+    2. BANKNIFTY Max Put-OI Wall (Close > 10D High & VIX >= 14.5, 60% TP)
+  Equity Sleeve (`plan_s4` — Core 65/20/15 Momentum + Gold + Cash):
+    - Daily EOD MTM updated natively over IPv6 via Upstox NSE_EQ LTP API!
 """
 
 import os
@@ -59,7 +63,8 @@ LIQUIDBEES_YIELD = 0.055
 MAX_DAILY_LOSS_PCT = 0.04  # -4% (-Rs 8,000) daily kill-switch, identical to live prop desk!
 SEBI_MARGIN_CAP_PCT = 0.85 # Keep >=15% free cash buffer for SEBI's 4 random peak-margin snapshots
 POLL_SECS = 5              # 5-second live tick SL/TP monitoring (4x faster!)
-PUSH_INTERVAL_SECS = 120   # Push live MTM to GitHub Pages every 2 mins when open (instant on any trade!)
+PUSH_INTERVAL_SECS = 900   # Push live MTM to GitHub Pages every 15 mins (instant on any trade open/close!)
+NSE_EQ_KEYS_FILE = os.path.join(ROOT_DIR, "nse_eq_keys.json")
 
 # SEBI Apr 2026 Retail Algo & OTR Safeguards
 ALGO_NAME = "FORTRESS_SEBI_RETAIL"
@@ -565,8 +570,8 @@ class FortressLivePaperDaemon:
 
         # Local per-day state (survives restarts!)
         self.dstate = self._load_local_state()
-        # Sync base portfolio cash/journal from GitHub Pages once at startup
-        self.pf = self._load_pf_from_github()
+        # Sync base portfolios (Intraday Options + Dedicated Swing Options) from GitHub Pages once at startup
+        self.pf, self.pf_swing = self._load_pfs_from_github()
 
         # Safeguard 1: Official NSE/BSE Exchange Holiday Gate
         is_hol, hol_reason, hol_src = self.upstox.check_exchange_holiday(self.today)
@@ -625,13 +630,14 @@ class FortressLivePaperDaemon:
         with open(LOCAL_STATE_FILE, "w") as f:
             json.dump(self.dstate, f, indent=2)
 
-    def _load_pf_from_github(self) -> dict:
+    def _load_pfs_from_github(self) -> tuple:
         full = self.gh.fetch_paper_state()
-        pf = full.get("portfolios", {}).get("plan_opt4_1m")
+        ports = full.get("portfolios", {})
+        pf = ports.get("plan_opt4_1m")
         if not pf:
             pf = {
                 "id": "plan_opt4_1m",
-                "name": "FORTRESS-5 Live 1-Min Upstox (100% Hedged, Zero Overnight Risk)",
+                "name": "FORTRESS-SEBI Intraday Options (100% Hedged, Zero Overnight)",
                 "start_date": self.today, "nifty_start": 25320.0,
                 "initial_capital": INITIAL_CAPITAL, "cash": INITIAL_CAPITAL,
                 "realized_pnl": 0.0, "total_charges": 0.0, "total_trades": 0, "win_trades": 0,
@@ -640,14 +646,33 @@ class FortressLivePaperDaemon:
                                     "invested": 0, "unrealized_pnl": 0, "realized_pnl": 0, "total_charges": 0,
                                     "return_pct": 0.0, "nifty_pct": 0.0}],
             }
-        pf["name"] = "FORTRESS-SEBI Live Upstox (100% Hedged, Margin-Verified)"
-        if "open_swings" not in pf:
-            pf["open_swings"] = []
-        return pf
+        pf["name"] = "FORTRESS-SEBI Intraday Options (100% Hedged, Zero Overnight)"
 
-    def _add_journal(self, action, ticker, sleeve, qty, fill_px, charges, pnl, reason):
-        self.pf["journal"].insert(0, {
-            "date": self.today, "plan": "plan_opt4_1m", "action": action, "ticker": ticker,
+        pf_sw = ports.get("plan_swing")
+        if not pf_sw:
+            pf_sw = {
+                "id": "plan_swing",
+                "name": "Ultra-Safe Swing Options (NIFTY VIX-Crush + BN PutWall, 1-2/mo)",
+                "start_date": self.today, "nifty_start": pf.get("nifty_start", 25320.0),
+                "initial_capital": INITIAL_CAPITAL, "cash": INITIAL_CAPITAL,
+                "realized_pnl": 0.0, "total_charges": 0.0, "total_trades": 0, "win_trades": 0,
+                "last_processed_date": None, "status_note": "WAITING — Monitoring VIX (+8% 3d surge) & BANKNIFTY (>10D High, VIX >= 14.5) daily at 15:05 IST. Idle cash earns 5.5% LiquidBees.",
+                "holdings": {}, "open_swings": [], "journal": [],
+                "equity_history": [{"date": self.today, "equity": INITIAL_CAPITAL, "cash": INITIAL_CAPITAL,
+                                    "invested": 0, "margin_used": 0, "free_margin": INITIAL_CAPITAL,
+                                    "unrealized_pnl": 0, "realized_pnl": 0, "total_charges": 0,
+                                    "return_pct": 0.0, "nifty_pct": 0.0}],
+            }
+        # Migrate any previously embedded open_swings cleanly into plan_swing
+        if pf.get("open_swings"):
+            pf_sw.setdefault("open_swings", []).extend(pf.pop("open_swings"))
+        pf_sw.setdefault("open_swings", [])
+        return pf, pf_sw
+
+    def _add_journal(self, action, ticker, sleeve, qty, fill_px, charges, pnl, reason, target_pf=None, plan_id="plan_opt4_1m"):
+        dst = target_pf if target_pf is not None else self.pf
+        dst["journal"].insert(0, {
+            "date": self.today, "plan": plan_id, "action": action, "ticker": ticker,
             "sleeve": sleeve, "qty": int(qty), "fill_price": round(float(fill_px), 2),
             "gross_value": round(float(qty * fill_px), 2), "charges": round(float(charges), 2),
             "realized_pnl": round(float(pnl), 2) if pnl is not None else None,
@@ -831,28 +856,6 @@ class FortressLivePaperDaemon:
         self.dstate["entered"][tag] = True
         self._save_local_state()
 
-    def _check_m30_fade(self):
-        tag = "SENSEX_M30_FADE"
-        if self.dstate["entered"].get(tag):
-            return
-        candles = self.upstox.get_intraday_1m(SENSEX_KEY)
-        if len(candles) < 30:
-            return
-        o0 = float(candles[0][1])
-        c30 = float(candles[29][4])
-        m30 = (c30 / o0) - 1.0
-        self.dstate["entered"][tag] = True
-        self._save_local_state()
-        if abs(m30) < 0.006:
-            log(f"SENSEX M30 move {m30*100:+.2f}% (< 0.60%) — no fade trade.")
-            return
-        side = "SELL" if m30 > 0 else "BUY"
-        fill = c30 + (6.0 if side == "BUY" else -6.0)
-        sl = fill * (1.0 - 0.004) if side == "BUY" else fill * (1.0 + 0.004)
-        tp = fill * (1.0 + 0.006) if side == "BUY" else fill * (1.0 - 0.006)
-        self._open_leg(tag, "SENSEX", "SENSEX FUT (M30 Fade)", SENSEX_KEY, side, 20,
-                       fill, sl, tp, "15:15", "FORTRESS M30 Fade", tag, f"09:45 Overreaction {m30*100:+.2f}% Fade")
-
     def _manage_open_legs(self, hhmm: str, force_kill: bool = False):
         if not self.dstate["open_legs"]:
             self.dstate["margin_used"] = 0.0
@@ -938,11 +941,11 @@ class FortressLivePaperDaemon:
 
     def _manage_swing_overlays(self, hhmm: str):
         """
-        Manages 5Y Ultra-Safe Defined-Risk Swing Stack (1.96 OOS Sharpe, 94.5% win rate, -4.5% OOS DD):
+        Manages dedicated `plan_swing` Sleeve (1.96 OOS Sharpe, 94.5% win rate, -4.5% OOS DD, 1-2 spreads/mo):
           1. NIFTY VIX-Spike Vol-Crush (+8% 3d VIX surge & EMA10 > EMA50, 1.0σ Bull Put Spread, 60% TP)
           2. BANKNIFTY Max Put-OI Wall (Close > 10D High & VIX >= 14.5, 800pt wing, 60% TP)
         """
-        swings = self.pf.get("open_swings", [])
+        swings = self.pf_swing.get("open_swings", [])
         if swings:
             keys = list({l["key"] for sw in swings for l in sw["legs"]})
             quotes = self.upstox.get_quotes(keys)
@@ -963,21 +966,22 @@ class FortressLivePaperDaemon:
                     for leg in sorted(sw["legs"], key=lambda x: 0 if x["side"] == "SELL" else 1):
                         q = quotes.get(leg["key"], {"ltp": leg.get("last_px", 0.05), "bid": 0, "ask": 0})
                         cs = "BUY" if leg["side"] == "SELL" else "SELL"
-                        xf = 0.0 if (is_exp and q["ltp"] <= 0.15) else live_fill(q, cs, sw["symbol"])
+                        xf = 0.0 if (is_exp and q["ltp"] <= 0.25) else live_fill(q, cs, sw["symbol"])
                         ch = 0.0 if xf == 0.0 else self.upstox.get_exact_brokerage(leg["key"], leg["qty"], cs, xf)
                         gross = (leg["entry_px"] - xf) * leg["qty"] if leg["side"] == "SELL" else (xf - leg["entry_px"]) * leg["qty"]
                         realized = gross - leg["entry_charges"] - ch
-                        self.pf["cash"] += gross - ch
-                        self.pf["realized_pnl"] += realized
-                        self.pf["total_charges"] += ch
-                        self.pf["total_trades"] += 1
-                        if realized > 0: self.pf["win_trades"] += 1
-                        self._add_journal(f"CLOSE ({cs})", leg["ticker"], sw["sleeve"], leg["qty"], xf, ch, realized, f"[{now_ist().strftime('%H:%M:%S')}] {reason}")
+                        self.pf_swing["cash"] += gross - ch
+                        self.pf_swing["realized_pnl"] += realized
+                        self.pf_swing["total_charges"] += ch
+                        self.pf_swing["total_trades"] += 1
+                        if realized > 0: self.pf_swing["win_trades"] += 1
+                        self._add_journal(f"CLOSE ({cs})", leg["ticker"], sw["sleeve"], leg["qty"], xf, ch, realized,
+                                          f"[{now_ist().strftime('%H:%M:%S')}] {reason}", target_pf=self.pf_swing, plan_id="plan_swing")
                     log(f"CLOSED SWING {sw['tag']}: {reason}")
                     self.dirty = True
                 else:
                     keep.append(sw)
-            self.pf["open_swings"] = keep
+            self.pf_swing["open_swings"] = keep
 
         if not ("15:05" <= hhmm <= "15:12") or self.dstate["entered"].get("SWING_CHECKED"):
             return
@@ -989,7 +993,7 @@ class FortressLivePaperDaemon:
         vix_now = ltps.get(VIX_KEY, vix_c[-1] if vix_c else 0.0)
         vix_3d_ago = vix_c[-3] if len(vix_c) >= 3 else vix_now
         vix_chg3 = (vix_now / vix_3d_ago - 1.0) if vix_3d_ago > 0 else 0.0
-        active_tags = {sw["tag"] for sw in self.pf.get("open_swings", [])}
+        active_tags = {sw["tag"] for sw in self.pf_swing.get("open_swings", [])}
 
         # Overlay A: NIFTY VIX-Spike Volatility Crush (+8% 3d VIX surge & EMA10 > EMA50)
         if "NF_VIX_CRUSH" not in active_tags and vix_chg3 >= 0.08:
@@ -1008,7 +1012,7 @@ class FortressLivePaperDaemon:
                         cmap = self.upstox.get_chain_map(NIFTY_KEY, exp)
                         si, bi = cmap.get((ks, "PE")), cmap.get((kb, "PE"))
                         if si and bi and si["ltp"] >= 5.0 and bi["ltp"] >= 1.5:
-                            self._open_swing_spread("NF_VIX_CRUSH", "NIFTY", exp, ks, kb, si, bi, 65, "FORTRESS NIFTY VIX-Crush", f"VIX +3d={vix_chg3*100:+.1f}% >= +8% | 1.0σ Bull Put (TP60)")
+                            self._open_swing_spread("NF_VIX_CRUSH", "NIFTY", exp, ks, kb, si, bi, 65, "NIFTY VIX-Crush (TP60)", f"VIX +3d={vix_chg3*100:+.1f}% >= +8% | 1.0σ Bull Put")
 
         # Overlay B: BANKNIFTY Max Put-OI Wall (Close > 10-Day High & VIX >= 14.5)
         if "BN_PUTWALL" not in active_tags and vix_now >= 14.5:
@@ -1029,10 +1033,11 @@ class FortressLivePaperDaemon:
                         kb = ks - 800
                         bi = cmap.get((kb, "PE"))
                         if bi and bi["ltp"] >= 1.5:
-                            self._open_swing_spread("BN_PUTWALL", "BANKNIFTY", exp, ks, kb, si, bi, 30, "FORTRESS BN PutWall TP60", f"BN > 10D High & VIX {vix_now:.1f} | Max Put-OI Wall (TP60)")
+                            self._open_swing_spread("BN_PUTWALL", "BANKNIFTY", exp, ks, kb, si, bi, 30, "BANKNIFTY PutWall (TP60)", f"BN > 10D High & VIX {vix_now:.1f} | Max Put-OI Wall")
 
     def _open_swing_spread(self, tag, symbol, exp, ks, kb, si, bi, lot_sz, sleeve, reason):
-        free_m = max(0.0, self.pf["cash"] - float(self.dstate.get("margin_used", 0.0)))
+        used_sw = sum(float(sw.get("margin_used", 0.0)) for sw in self.pf_swing.get("open_swings", []))
+        free_m = max(0.0, self.pf_swing["cash"] - used_sw)
         chosen_lots, chosen_m = 0, 0.0
         for try_l in [2, 1]:
             q = try_l * lot_sz
@@ -1041,7 +1046,7 @@ class FortressLivePaperDaemon:
                 {"instrument_key": si["key"], "quantity": q, "transaction_type": "SELL", "product": "D"},
             ])
             eff = rm if rm > 0 else (try_l * 60_000.0)
-            if eff <= free_m * 0.45:
+            if eff <= free_m * SEBI_MARGIN_CAP_PCT:
                 chosen_lots, chosen_m = try_l, (fm if fm > 0 else eff)
                 break
         if chosen_lots <= 0:
@@ -1050,27 +1055,68 @@ class FortressLivePaperDaemon:
         qty = chosen_lots * lot_sz
         bf, sf = live_fill(bi, "BUY", symbol), live_fill(si, "SELL", symbol)
         cb, cs = self.upstox.get_exact_brokerage(bi["key"], qty, "BUY", bf), self.upstox.get_exact_brokerage(si["key"], qty, "SELL", sf)
-        self.pf["cash"] -= (cb + cs)
-        self.pf["total_charges"] += (cb + cs)
+        self.pf_swing["cash"] -= (cb + cs)
+        self.pf_swing["total_charges"] += (cb + cs)
         legs = [
             {"ticker": f"{symbol} {exp} {kb}PE", "key": bi["key"], "side": "BUY", "qty": qty, "entry_px": bf, "last_px": bf, "entry_charges": cb},
             {"ticker": f"{symbol} {exp} {ks}PE", "key": si["key"], "side": "SELL", "qty": qty, "entry_px": sf, "last_px": sf, "entry_charges": cs},
         ]
-        self.pf["open_swings"].append({"tag": tag, "symbol": symbol, "expiry": exp, "sleeve": sleeve, "init_credit": (sf - bf) * qty, "margin_used": chosen_m, "legs": legs})
-        self._add_journal("BUY (Swing Wing)", legs[0]["ticker"], sleeve, qty, bf, cb, None, f"Step 1 Swing Hedge — {reason}")
-        self._add_journal("SELL (Swing)", legs[1]["ticker"], sleeve, qty, sf, cs, None, f"Step 2 Swing Short — {reason}")
+        self.pf_swing["open_swings"].append({"tag": tag, "symbol": symbol, "expiry": exp, "sleeve": sleeve, "init_credit": (sf - bf) * qty, "margin_used": chosen_m, "legs": legs})
+        self._add_journal("BUY (Swing Wing)", legs[0]["ticker"], sleeve, qty, bf, cb, None, f"Step 1 Swing Hedge — {reason}", target_pf=self.pf_swing, plan_id="plan_swing")
+        self._add_journal("SELL (Swing)", legs[1]["ticker"], sleeve, qty, sf, cs, None, f"Step 2 Swing Short — {reason}", target_pf=self.pf_swing, plan_id="plan_swing")
         log(f"OPENED SWING {tag}: {chosen_lots}L {symbol} {exp} -{ks}PE/+{kb}PE | Margin ₹{chosen_m:,.0f}")
         self.dirty = True
 
+    def _update_s4_equity_mtm(self, s4_pf: dict, spot_n: float):
+        """Marks `plan_s4` NSE equity holdings to market over native IPv6 Upstox API (zero Yahoo dependency!)."""
+        if not s4_pf or not os.path.exists(NSE_EQ_KEYS_FILE):
+            return
+        try:
+            kmap = json.load(open(NSE_EQ_KEYS_FILE))
+            holdings = s4_pf.get("holdings") or {}
+            sym_to_key = {sym: kmap[sym] for sym in holdings if sym in kmap}
+            if not sym_to_key:
+                return
+            ltps = self.upstox.get_ltp(list(sym_to_key.values()))
+            inv, upnl_tot = 0.0, 0.0
+            for sym, h in holdings.items():
+                key = sym_to_key.get(sym)
+                lp = ltps.get(key, 0.0) if key else 0.0
+                if lp > 0:
+                    h["last_price"] = round(lp, 2)
+                    h["market_value"] = round(h["qty"] * lp, 2)
+                    h["unrealized_pnl"] = round(h["market_value"] - h["qty"] * h["avg_price"], 2)
+                    h["unrealized_pct"] = round(((lp / h["avg_price"]) - 1.0) * 100.0, 2) if h["avg_price"] > 0 else 0.0
+                inv += float(h.get("market_value", 0.0))
+                upnl_tot += float(h.get("unrealized_pnl", 0.0))
+            eq_now = float(s4_pf["cash"]) + inv
+            n_start = float(s4_pf.get("nifty_start") or 25320.0)
+            snap = {
+                "date": self.today, "equity": round(eq_now, 0), "cash": round(float(s4_pf["cash"]), 0),
+                "invested": round(inv, 0), "unrealized_pnl": round(upnl_tot, 0),
+                "realized_pnl": round(float(s4_pf.get("realized_pnl", 0.0)), 0),
+                "total_charges": round(float(s4_pf.get("total_charges", 0.0)), 0),
+                "return_pct": round((eq_now / float(s4_pf.get("initial_capital", INITIAL_CAPITAL)) - 1.0) * 100.0, 2),
+                "nifty_pct": round((spot_n / n_start - 1.0) * 100.0, 2) if (n_start > 0 and spot_n > 0) else 0.0,
+            }
+            eh = s4_pf.setdefault("equity_history", [])
+            if eh and eh[-1]["date"] == self.today:
+                eh[-1] = snap
+            else:
+                eh.append(snap)
+            s4_pf["last_processed_date"] = self.today
+            log(f"Updated Plan S4 Equity EOD via Upstox IPv6: ₹{eq_now:,.0f} ({snap['return_pct']:+.2f}%)")
+        except Exception as e:
+            log(f"S4 EOD MTM skip: {e}")
+
     def _sync_to_github(self, spot_n: float, spot_s: float, vix: float, force: bool = False, finalize: bool = False):
         now_ts = time.time()
-        interval = PUSH_INTERVAL_SECS if self.dstate["open_legs"] else 300
+        interval = PUSH_INTERVAL_SECS
         if not force and not self.dirty and (now_ts - self.last_push_ts) < interval:
             return
-        # Build live holdings dict & MTM equity (intraday legs + any defined-risk swing spreads)
+        # 1. Build Intraday Options holdings (`plan_opt4_1m`)
         holdings = {}
         upnl_tot = 0.0
-        swing_margin = 0.0
         for leg in self.dstate["open_legs"]:
             qty = leg["qty"]
             ep, lp = leg["entry_px"], leg["last_px"]
@@ -1084,24 +1130,9 @@ class FortressLivePaperDaemon:
                 "market_value": round(mv, 2), "unrealized_pnl": round(upnl, 2),
                 "unrealized_pct": round(upct, 2), "sleeve": leg["sleeve"], "rank": None,
             }
-        for sw in self.pf.get("open_swings", []):
-            swing_margin += float(sw.get("margin_used", 0.0))
-            for leg in sw["legs"]:
-                qty = leg["qty"]
-                ep, lp = leg["entry_px"], leg.get("last_px", leg["entry_px"])
-                upnl = (ep - lp) * qty if leg["side"] == "SELL" else (lp - ep) * qty
-                mv = lp * qty if leg["side"] == "BUY" else (ep * qty + upnl)
-                upct = ((upnl / (ep * qty)) * 100.0) if (ep * qty) > 0 else 0.0
-                upnl_tot += upnl
-                holdings[leg["ticker"]] = {
-                    "side": leg["side"], "qty": qty, "avg_price": ep, "last_price": lp,
-                    "sl_px": None, "tp_px": round(ep * 0.40, 2) if leg["side"] == "SELL" else None,
-                    "exit_hhmm": sw["expiry"], "market_value": round(mv, 2), "unrealized_pnl": round(upnl, 2),
-                    "unrealized_pct": round(upct, 2), "sleeve": sw["sleeve"], "rank": None,
-                }
 
         eq_now = self.pf["cash"] + upnl_tot
-        margin_used = (float(self.dstate.get("margin_used", 0.0)) if self.dstate["open_legs"] else 0.0) + swing_margin
+        margin_used = float(self.dstate.get("margin_used", 0.0)) if self.dstate["open_legs"] else 0.0
         free_margin = max(0.0, eq_now - margin_used)
         self.pf["holdings"] = holdings
         snap = {
@@ -1118,21 +1149,62 @@ class FortressLivePaperDaemon:
         else:
             self.pf["equity_history"].append(snap)
 
+        # 2. Build Swing Options holdings (`plan_swing`)
+        sw_holdings = {}
+        sw_upnl, sw_margin = 0.0, 0.0
+        for sw in self.pf_swing.get("open_swings", []):
+            sw_margin += float(sw.get("margin_used", 0.0))
+            for leg in sw["legs"]:
+                qty = leg["qty"]
+                ep, lp = leg["entry_px"], leg.get("last_px", leg["entry_px"])
+                u = (ep - lp) * qty if leg["side"] == "SELL" else (lp - ep) * qty
+                mv = lp * qty if leg["side"] == "BUY" else (ep * qty + u)
+                upct = ((u / (ep * qty)) * 100.0) if (ep * qty) > 0 else 0.0
+                sw_upnl += u
+                sw_holdings[leg["ticker"]] = {
+                    "side": leg["side"], "qty": qty, "avg_price": ep, "last_price": lp,
+                    "sl_px": None, "tp_px": round(ep * 0.40, 2) if leg["side"] == "SELL" else None,
+                    "exit_hhmm": sw["expiry"], "market_value": round(mv, 2), "unrealized_pnl": round(u, 2),
+                    "unrealized_pct": round(upct, 2), "sleeve": sw["sleeve"], "rank": None,
+                }
+        sw_eq = self.pf_swing["cash"] + sw_upnl
+        self.pf_swing["holdings"] = sw_holdings
+        sw_snap = {
+            "date": self.today, "equity": round(sw_eq, 0), "cash": round(self.pf_swing["cash"], 0),
+            "margin_used": round(sw_margin, 0), "free_margin": round(max(0.0, sw_eq - sw_margin), 0),
+            "invested": round(sw_margin, 0), "unrealized_pnl": round(sw_upnl, 0),
+            "realized_pnl": round(self.pf_swing["realized_pnl"], 0),
+            "total_charges": round(self.pf_swing["total_charges"], 0),
+            "return_pct": round((sw_eq / self.pf_swing["initial_capital"] - 1.0) * 100.0, 2),
+            "nifty_pct": round((spot_n / self.pf_swing.get("nifty_start", 25320.0) - 1.0) * 100.0, 2) if spot_n > 0 else 0.0,
+        }
+        if self.pf_swing["equity_history"] and self.pf_swing["equity_history"][-1]["date"] == self.today:
+            self.pf_swing["equity_history"][-1] = sw_snap
+        else:
+            self.pf_swing["equity_history"].append(sw_snap)
+        n_sw = len(self.pf_swing.get("open_swings", []))
+        self.pf_swing["status_note"] = (
+            f"ACTIVE ({n_sw} hedged spread open, MTM ₹{sw_upnl:+,.0f}) — 60% early profit-take active."
+            if n_sw else
+            f"WAITING (VIX {vix:.2f}) — Scans daily at 15:05 IST for NIFTY VIX-Crush (+8% 3d surge) or BN PutWall (VIX >= 14.5 & >10D High). Idle cash earns 5.5% LiquidBees."
+        )
+
         t_str = now_ist().strftime("%H:%M IST")
         if finalize:
             self.pf["last_processed_date"] = self.today
+            self.pf_swing["last_processed_date"] = self.today
             self.pf["status_note"] = (
-                f"GCP LIVE DAEMON COMPLETE ({self.today} @ {t_str}) — 100% Hedged, Flat Overnight in LiquidBees. "
+                f"GCP LIVE COMPLETE ({self.today} @ {t_str}) — 100% Hedged, Flat Overnight in LiquidBees. "
                 f"Equity: ₹{eq_now:,.0f} ({snap['return_pct']:+.2f}%) | Trades: {self.pf['total_trades']} ({self.pf['win_trades']} wins) | Exact Upstox Charges: ₹{self.pf['total_charges']:,.2f}."
             )
-            msg = f"GCP FORTRESS-5 EOD Close ({self.today}): ₹{eq_now:,.0f} ({snap['return_pct']:+.2f}%)"
+            msg = f"GCP FORTRESS EOD ({self.today}): ₹{eq_now:,.0f} ({snap['return_pct']:+.2f}%)"
         else:
             n_open = len(self.dstate["open_legs"])
             self.pf["status_note"] = (
-                f"GCP LIVE STREAMING ({t_str} · NIFTY {spot_n:,.1f} · SENSEX {spot_s:,.1f} · VIX {vix:.2f}) — "
-                f"{n_open} live hedged leg(s) open (MTM ₹{upnl_tot:+,.0f}) | 100% Real Bid/Ask + Upstox Brokerage API."
+                f"GCP LIVE ({t_str} · NIFTY {spot_n:,.1f} · SENSEX {spot_s:,.1f} · VIX {vix:.2f}) — "
+                f"{n_open} hedged leg(s) open (MTM ₹{upnl_tot:+,.0f}) | 15m sync + instant trade publish."
             )
-            msg = f"GCP FORTRESS-5 Live ({t_str}): {n_open} legs, MTM ₹{upnl_tot:+,.0f}"
+            msg = f"GCP FORTRESS Live ({t_str}): {n_open} legs, MTM ₹{upnl_tot:+,.0f}"
 
         # Attach latest local daily audit scorecard if present (zero race conditions!)
         aud_p = os.path.join(ROOT_DIR, "audits", f"audit_{self.today}.json")
@@ -1142,10 +1214,19 @@ class FortressLivePaperDaemon:
             except Exception:
                 pass
 
-        # Fetch latest GitHub paper_state.json so we NEVER overwrite equity plans!
+        # Fetch latest GitHub paper_state.json, keep ONLY our 3 clean sleeves (`plan_opt4_1m`, `plan_swing`, `plan_s4`)
         try:
             full_state = self.gh.fetch_paper_state()
-            full_state["portfolios"]["plan_opt4_1m"] = self.pf
+            s4_pf = full_state.get("portfolios", {}).get("plan_s4")
+            if finalize and s4_pf:
+                self._update_s4_equity_mtm(s4_pf, spot_n)
+            clean_ports = {
+                "plan_opt4_1m": self.pf,
+                "plan_swing": self.pf_swing,
+            }
+            if s4_pf:
+                clean_ports["plan_s4"] = s4_pf
+            full_state["portfolios"] = clean_ports
             full_state["last_updated_ist"] = now_ist().strftime("%Y-%m-%d %H:%M IST")
             if self.gh.push_paper_state(full_state, msg):
                 self.last_push_ts = now_ts
@@ -1192,8 +1273,10 @@ class FortressLivePaperDaemon:
                 if not self.dstate.get("finalized"):
                     self._manage_open_legs("15:25")
                     self._verify_eod_flat_and_reconcile()
-                    # Accrue daily LiquidBees interest
+                    # Accrue daily LiquidBees interest on idle cash for both option sleeves
                     self.pf["cash"] += max(0.0, self.pf["cash"]) * (LIQUIDBEES_YIELD / 252.0)
+                    sw_used = sum(float(sw.get("margin_used", 0.0)) for sw in self.pf_swing.get("open_swings", []))
+                    self.pf_swing["cash"] += max(0.0, self.pf_swing["cash"] - sw_used) * (LIQUIDBEES_YIELD / 252.0)
                     ltps = self.upstox.get_ltp([NIFTY_KEY, SENSEX_KEY, VIX_KEY])
                     self._sync_to_github(ltps.get(NIFTY_KEY, 0), ltps.get(SENSEX_KEY, 0), ltps.get(VIX_KEY, 0), force=True, finalize=True)
                     self.dstate["finalized"] = True
@@ -1217,28 +1300,24 @@ class FortressLivePaperDaemon:
                         if self.s_is_0dte and not self.dstate["entered"].get("SENSEX_0920"):
                             self._enter_hedged_straddle_or_herozero("SENSEX_0920", "SENSEX", self.s_near, 0, 0.35, 155_000.0, 20, "15:15", "FORTRESS SENSEX 09:20")
 
-                    # 2. Entry Window: 09:45-09:50 SENSEX First-30m Overreaction Fade
-                    if "09:45" <= hhmm <= "09:50":
-                        self._check_m30_fade()
-
-                    # 3. Entry Window: 13:00-13:10 SENSEX 0-DTE +/-400pt Hero-Zero (exits 15:15 IST — 5m ahead of broker RMS!)
+                    # 2. Entry Window: 13:00-13:10 SENSEX 0-DTE +/-400pt Hero-Zero (exits 15:15 IST — 5m ahead of broker RMS!)
                     if "13:00" <= hhmm <= "13:10" and self.s_is_0dte and not self.dstate["entered"].get("SENSEX_1300"):
                         self._enter_hedged_straddle_or_herozero("SENSEX_1300", "SENSEX", self.s_near, 400, 3.00, 155_000.0, 20, "15:15", "FORTRESS SENSEX 13:00 (±400)")
 
-                    # 4. Entry Window: 12:45-14:30 Positive-Skew PM Breakout Option Buyer (0-DTE!)
+                    # 3. Entry Window: 12:45-14:30 Positive-Skew PM Breakout Option Buyer (0-DTE!)
                     if "12:45" <= hhmm <= "14:30":
                         if self.n_is_0dte:
                             self._check_pm_breakout_buyer("NIFTY", self.n_near, sp_n)
                         if self.s_is_0dte:
                             self._check_pm_breakout_buyer("SENSEX", self.s_near, sp_s)
 
-                    # 5. Live SL / TP / EOD square-off check (5s tick parity + kill-switch!)
+                    # 4. Live SL / TP / EOD square-off check (5s tick parity + kill-switch!)
                     self._manage_open_legs(hhmm)
 
-                    # 6. 5Y Ultra-Safe Defined-Risk Swing Overlays (NIFTY VIX-Crush + BANKNIFTY PutWall TP60)
+                    # 5. Dedicated Swing Sleeve (`plan_swing`: NIFTY VIX-Crush + BANKNIFTY PutWall TP60)
                     self._manage_swing_overlays(hhmm)
 
-                    # 7. Push immediately on any trade or every 2 min while open
+                    # 6. Push immediately on any trade or every 15 min
                     self._sync_to_github(sp_n, sp_s, vix, force=False)
 
                 except Exception as e:

@@ -732,58 +732,14 @@ def step_single_day(state: dict, c, h, l, v, equities, df_idx, dt: pd.Timestamp)
     dt_str = str(dt.date())
     ym = dt_str[:7]
     sig = compute_rankings(c, h, l, v, equities, dt)
-    df_idx_upto = df_idx.loc[:dt]
-    is_new_day = (state.get("last_market_date") != dt_str)
 
-    # 1. Plan A (Monthly on 1st trading day of month, or initial launch)
-    pfa = state["portfolios"]["plan_a"]
-    if pfa["last_rebal_month"] != ym:
-        rebalance_momentum_plan(pfa, sig["elig_a"], top_n=8, exit_rank=18, sig=sig, dt_str=dt_str)
-        pfa["last_rebal_month"] = ym
-        pfa["last_rebal_date"] = dt_str
-    record_mtm_snapshot(pfa, sig, dt_str)
-
-    # 2. Plan B (Bi-Weekly every 10 trading days + Daily Breadth Crash Shield)
-    pfb = state["portfolios"]["plan_b"]
-    if is_new_day and pfb["last_rebal_date"] is not None:
-        pfb["days_since_rebal"] += 1
-    if not pfb["in_crash_shield"] and sig["breadth50"] < 22.0 and sig["nifty"] < sig["nifty_e50"]:
-        pfb["in_crash_shield"] = True
-        for t in list(pfb["holdings"].keys()):
-            if t != "GOLDBEES":
-                exec_sell(pfb, t, pfb["holdings"][t]["qty"], sig["prices"].get(t, pfb["holdings"][t]["avg_price"]), dt_str, f"Daily Crash Shield (Breadth {sig['breadth50']:.1f}% < 22%)")
-        if sig["gold_bull"] and "GOLDBEES" not in pfb["holdings"]:
-            exec_buy(pfb, "GOLDBEES", pfb["cash"] * 0.98, sig["gold"], dt_str, "Defensive Gold", 0, "Crash Shield Hedge")
-    elif pfb["in_crash_shield"] and sig["breadth50"] > 45.0 and sig["nifty"] > sig["nifty_e50"]:
-        pfb["in_crash_shield"] = False
-        rebalance_momentum_plan(pfb, sig["elig_b"], top_n=5, exit_rank=12, sig=sig, dt_str=dt_str)
-        pfb["days_since_rebal"] = 0
-        pfb["last_rebal_date"] = dt_str
-    elif not pfb["in_crash_shield"] and pfb["days_since_rebal"] >= 10:
-        rebalance_momentum_plan(pfb, sig["elig_b"], top_n=5, exit_rank=12, sig=sig, dt_str=dt_str)
-        pfb["days_since_rebal"] = 0
-        pfb["last_rebal_date"] = dt_str
-    record_mtm_snapshot(pfb, sig, dt_str)
-
-    # 3. Plan S4 (65% Top-10 M0 + 20% Gold + 15% Cash — Monthly on 1st trading day of month)
+    # Core Equity Sleeve: Plan S4 (65% Top-10 M0 + 20% Gold + 15% Cash — Monthly on 1st trading day of month)
     pfs4 = state["portfolios"]["plan_s4"]
     if pfs4["last_rebal_month"] != ym:
         rebalance_s4_plan(pfs4, sig["elig_s4"], sig=sig, dt_str=dt_str)
         pfs4["last_rebal_month"] = ym
         pfs4["last_rebal_date"] = dt_str
     record_mtm_snapshot(pfs4, sig, dt_str)
-
-    # 4. Plan C Options (Nifty 10-DTE Bull Put Spread, EMA10>50 & VIX >= 15)
-    pfc = state["portfolios"]["plan_c_opt"]
-    step_options_paper_plan(pfc, df_idx_upto, dt_str, is_new_day, is_bn=False, dte_entry=10, sig_mode="ema_vix", exit_mode="wide")
-
-    # 5. Plan C2 Options (BankNifty 22-DTE Bull Put Spread, 10D-High Breakout, Any VIX)
-    pfbn = state["portfolios"]["plan_c_bn"]
-    step_options_paper_plan(pfbn, df_idx_upto, dt_str, is_new_day, is_bn=True, dte_entry=22, sig_mode="brk_hi10", exit_mode="hold")
-
-    # 6. Plan D: Collateral-Pledged Dual Engine (65% Equity + 35% LiquidBees + 1-lot Nifty Bull Put Overlay)
-    pfd = state["portfolios"]["plan_dual"]
-    step_pledged_dual_engine(pfd, sig, df_idx_upto, dt_str, ym, is_new_day)
 
     state["last_market_date"] = dt_str
 
@@ -807,12 +763,7 @@ def main():
             "last_updated_ist": None,
             "last_market_date": None,
             "portfolios": {
-                "plan_a": new_portfolio("plan_a", "Plan A: Monthly Top-8 Dual Momentum", first_str, nifty_0),
-                "plan_b": new_portfolio("plan_b", "Plan B: Pure-OHLCV Quiet-Accumulation (Top 5, 2W)", first_str, nifty_0),
-                "plan_s4": new_portfolio("plan_s4", "Plan S4: 65% Momentum + 20% Gold + 15% Cash", first_str, nifty_0),
-                "plan_c_opt": new_portfolio("plan_c_opt", "Plan C: Nifty 10-DTE Bull Put Spread (Options)", first_str, nifty_0),
-                "plan_c_bn": new_portfolio("plan_c_bn", "Plan C2: BankNifty 22-DTE Bull Put Spread (Options)", first_str, nifty_0),
-                "plan_dual": new_portfolio("plan_dual", "Plan D: Quiet-Accum + SEBI 50:50 Triple Stack (39.7%)", first_str, nifty_0),
+                "plan_s4": new_portfolio("plan_s4", "Core Equity: S4 (65% Mom + 20% Gold + 15% Cash)", first_str, nifty_0),
             },
         }
         print(f"Replaying {len(replay_dates)} trading days from {first_str} to {replay_dates[-1].date()}...")
@@ -829,19 +780,12 @@ def main():
             state = {
                 "last_updated_ist": None,
                 "last_market_date": None,
-                "portfolios": {
-                    "plan_a": new_portfolio("plan_a", "Plan A: Monthly Top-8 Dual Momentum", dt_str, nifty_now),
-                    "plan_b": new_portfolio("plan_b", "Plan B: Pure-OHLCV Quiet-Accumulation (Top 5, 2W)", dt_str, nifty_now),
-                    "plan_s4": new_portfolio("plan_s4", "Plan S4: 65% Momentum + 20% Gold + 15% Cash", dt_str, nifty_now),
-                    "plan_c_opt": new_portfolio("plan_c_opt", "Plan C: Nifty 10-DTE Bull Put Spread (Options)", dt_str, nifty_now),
-                },
+                "portfolios": {},
             }
-        if "plan_c_opt" not in state["portfolios"]:
-            state["portfolios"]["plan_c_opt"] = new_portfolio("plan_c_opt", "Plan C: Nifty 10-DTE Bull Put Spread (Options)", dt_str, nifty_now)
-        if "plan_c_bn" not in state["portfolios"]:
-            state["portfolios"]["plan_c_bn"] = new_portfolio("plan_c_bn", "Plan C2: BankNifty 22-DTE Bull Put Spread (Options)", dt_str, nifty_now)
-        if "plan_dual" not in state["portfolios"]:
-            state["portfolios"]["plan_dual"] = new_portfolio("plan_dual", "Plan D: Quiet-Accum + SEBI 50:50 Triple Stack (39.7%)", dt_str, nifty_now)
+        if "plan_s4" not in state["portfolios"]:
+            state["portfolios"]["plan_s4"] = new_portfolio("plan_s4", "Core Equity: S4 (65% Mom + 20% Gold + 15% Cash)", dt_str, nifty_now)
+        # Preserve ONLY our 3 lean sleeves (never touch GCP's plan_opt4_1m or plan_swing!)
+        state["portfolios"] = {k: v for k, v in state["portfolios"].items() if k in ("plan_opt4_1m", "plan_swing", "plan_s4")}
         step_single_day(state, c, h, l, v, equities, df_idx, dt)
 
     ist = timezone(timedelta(hours=5, minutes=30))
