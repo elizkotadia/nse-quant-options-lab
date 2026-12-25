@@ -49,6 +49,7 @@ STATE_FILE = os.path.join(ROOT_DIR, "live_daemon_state.json")
 PF_BACKUP_FILE = os.path.join(ROOT_DIR, "local_pf_backup.json")
 PAPER_STATE_FILE = os.path.join(ROOT_DIR, "docs", "paper_state.json")
 LOCK_FILE = os.path.join(ROOT_DIR, "live_daemon.lock")
+DAEMON_LOG_FILE = os.path.join(ROOT_DIR, "live_daemon.log")
 COMMAND_FILE = os.path.join(ROOT_DIR, "control_command.json")
 AUDIT_DIR = os.path.join(ROOT_DIR, "audits")
 AUDIT_SCRIPT = os.path.join(ROOT_DIR, "daily_live_readiness_audit.py")
@@ -276,15 +277,22 @@ def latest_audit() -> dict:
 def daemon_logs(env: dict) -> list:
     if _log_cache["data"] is not None and time.time() - _log_cache["ts"] < 5:
         return _log_cache["data"]
-    if not shutil.which("journalctl"):
-        lines = ["Daemon logs are read from journalctl, which is not available on this machine."]
-    else:
+    lines = []
+    if os.path.exists(DAEMON_LOG_FILE):
+        try:
+            with open(DAEMON_LOG_FILE, encoding="utf-8", errors="replace") as f:
+                lines = [redact(x, env) for x in f.read().splitlines()[-LOG_LINES:]]
+        except OSError:
+            lines = []
+    if not lines and shutil.which("journalctl"):
         try:
             r = subprocess.run(["journalctl", *systemd_scope(env), "-u", LIVE_UNIT, "-n", str(LOG_LINES), "--no-pager", "-o", "cat"],
                                capture_output=True, text=True, errors="replace", timeout=8)
             lines = [redact(x, env) for x in r.stdout.splitlines()[-LOG_LINES:]]
         except (OSError, subprocess.SubprocessError) as e:
             lines = [f"Could not read logs ({type(e).__name__})."]
+    if not lines:
+        lines = ["No daemon log lines found yet."]
     _log_cache.update(ts=time.time(), data=lines)
     return lines
 
@@ -368,8 +376,12 @@ def service_action(action: str) -> tuple:
     env = load_env()
     if not shutil.which("systemctl"):
         return 200, {"ok": False, "error": "systemctl is not available on this machine (macOS / non-systemd). Nothing was changed."}
+    scope = systemd_scope(env)
+    cmd = ["systemctl", *scope, action, LIVE_UNIT]
+    if not scope and (env.get("FORTRESS_SYSTEMD_SUDO") or "").strip().lower() == "true" and shutil.which("sudo"):
+        cmd = ["sudo", "-n", *cmd]
     try:
-        r = subprocess.run(["systemctl", *systemd_scope(env), action, LIVE_UNIT], capture_output=True, text=True, timeout=45)
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=45)
     except (OSError, subprocess.SubprocessError) as e:
         return 502, {"ok": False, "error": f"systemctl {action} failed ({type(e).__name__})."}
     if r.returncode != 0:
