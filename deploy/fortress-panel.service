@@ -1,0 +1,19 @@
+[Unit]
+Description=FORTRESS-SEBI Private Control Panel (loopback only, 127.0.0.1:8080)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/quant-bot
+# Private HTTPS access from your own devices (run once on algo-bot, never use `tailscale funnel`):
+#   tailscale serve --bg 8080
+# Keep user services alive after logout:  sudo loginctl enable-linger $USER
+ExecStart=%h/quant-bot/.venv/bin/python %h/quant-bot/control_panel.py --host 127.0.0.1 --port 8080
+Restart=on-failure
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=default.target

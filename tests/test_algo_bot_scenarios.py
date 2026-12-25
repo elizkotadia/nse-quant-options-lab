@@ -529,7 +529,8 @@ class TestClaudeExpandedScenarios(unittest.TestCase):
                 self.assertEqual(by_id["accounting"], "FAIL")
 
     def test_29_monthly_workflow_cron_has_no_posix_or_bug(self):
-        wf = open(os.path.join(ROOT_DIR, ".github", "workflows", "update-data.yml"), encoding="utf-8").read()
+        with open(os.path.join(ROOT_DIR, ".github", "workflows", "update-data.yml"), encoding="utf-8") as f:
+            wf = f.read()
         self.assertIn("0 15 1-7 * *", wf)
         self.assertNotIn("0 15 1-7 * 1-5", wf)
 

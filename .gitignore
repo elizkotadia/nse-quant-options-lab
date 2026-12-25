@@ -19,3 +19,4 @@ data/stk_opt_cache/
 output/*.png
 dashboard.html
 .DS_Store
+control_command.json

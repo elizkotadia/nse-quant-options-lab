@@ -48,6 +48,8 @@ ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
 LOCAL_STATE_FILE = os.path.join(ROOT_DIR, "live_daemon_state.json")
 LOCAL_PF_BACKUP_FILE = os.path.join(ROOT_DIR, "local_pf_backup.json")
 LOCK_FILE = os.path.join(ROOT_DIR, "live_daemon.lock")
+CONTROL_COMMAND_FILE = os.path.join(ROOT_DIR, "control_command.json")  # written by control_panel.py
+CONTROL_COMMAND_TTL_SECS = 300  # stale queued commands are discarded, never executed
 
 UPSTOX_V2 = "https://api.upstox.com/v2"
 UPSTOX_V3 = "https://api.upstox.com/v3"
@@ -1417,7 +1419,7 @@ class FortressLivePaperDaemon:
                         breach_desc = f"Broker F&O MTM ₹{broker_mtm:+,.0f} <= -{MAX_DAILY_LOSS_PCT*100:.0f}% of ₹{broker_base:,.0f}"
 
         if breached:
-            if not self.dstate.get("halted"):
+            if self.dstate.pop("operator_pause", False) or not self.dstate.get("halted"):
                 msg = f"KILL-SWITCH TRIGGERED: {breach_desc} — halting new entries & squaring off!"
                 log(msg)
                 self._notify("CRITICAL", "DAILY -4% KILL-SWITCH TRIGGERED", msg)
@@ -1542,7 +1544,7 @@ class FortressLivePaperDaemon:
 
             if leg.get("force_exit_now"):
                 if not has_short_sibling:
-                    close_reason = "Immediate Prior-Day Carryover Exit"
+                    close_reason = "Operator Emergency Flatten" if leg.get("operator_flatten") else "Immediate Prior-Day Carryover Exit"
             elif force_kill:
                 if not has_short_sibling:
                     close_reason = "Daily -4% Kill-Switch Square-Off"
@@ -2279,6 +2281,114 @@ class FortressLivePaperDaemon:
         self._save_local_state()
         log(f"EOD FLAT & RECONCILE: {self.dstate['itm_exercise_guard']['detail']}")
 
+    def _process_control_commands(self, hhmm: str, sp_n: float, sp_s: float, vix: float):
+        """
+        Consumes at most one queued control_panel.py command. The daemon is the ONLY writer of
+        trading state and the only process that sends orders.
+        """
+        if not os.path.exists(CONTROL_COMMAND_FILE):
+            return
+        claimed = f"{CONTROL_COMMAND_FILE}.tmp.{os.getpid()}"
+        try:
+            os.replace(CONTROL_COMMAND_FILE, claimed)  # atomic claim: a newer command is never unlinked
+        except FileNotFoundError:
+            return
+        try:
+            with open(claimed, encoding="utf-8") as f:
+                cmd = json.load(f)
+            cmd_id, action = str(cmd["id"]), str(cmd["action"])
+            age = time.time() - float(cmd["requested_ts"])
+        except Exception as e:
+            log(f"CONTROL: discarded unreadable command ({type(e).__name__})")
+            return
+        finally:
+            os.unlink(claimed)
+
+        if cmd_id == self.dstate.get("last_control_cmd_id"):
+            return
+        self.dstate["last_control_cmd_id"] = cmd_id
+        if age > CONTROL_COMMAND_TTL_SECS:
+            self._finish_control_command(action, f"ignored, expired ({age:.0f}s old)")
+            return
+
+        if action == "pause":
+            if not self.dstate.get("halted"):
+                self.dstate["operator_pause"] = True
+            self.dstate["halted"] = True
+            self._finish_control_command(action, "new entries halted; exits stay active")
+            self._notify("WARN", "Operator Pause", "New entries halted from control panel.")
+
+        elif action == "resume":
+            self._control_resume(hhmm)
+
+        elif action == "emergency_flatten":
+            self.dstate["halted"] = True
+            self.dstate.pop("operator_pause", None)
+            for leg in self.dstate.get("open_legs", []):
+                leg["force_exit_now"] = True  # persists, so failed exits keep retrying
+                leg["operator_flatten"] = True
+            for sw in self.pf_swing.get("open_swings", []):
+                sw["force_exit_now"] = True
+            self._save_local_state()
+            log("CONTROL: EMERGENCY FLATTEN requested from control panel")
+            self._notify("CRITICAL", "EMERGENCY FLATTEN", "Operator requested square-off of all positions; entries halted.")
+            if not ("09:15" <= hhmm < "15:30"):
+                self._finish_control_command(action, "latched; market closed, exits run when the daemon next manages positions in market hours")
+                return
+            errors = []
+            for step in (lambda: self._manage_open_legs(hhmm, force_kill=True),
+                         lambda: self._manage_swing_overlays(hhmm, allow_new_entries=False)):
+                try:
+                    step()
+                except Exception as e:
+                    errors.append(str(e))
+                    log(f"CRITICAL: emergency flatten step failed (will retry): {e}")
+            left = len(self.dstate.get("open_legs", [])) + sum(len(sw.get("legs", [])) for sw in self.pf_swing.get("open_swings", []))
+            self.dirty = True
+            self._finish_control_command(action, f"{left} leg(s) still open, retrying" if (left or errors) else "all positions closed")
+            if left or errors:
+                self._notify("CRITICAL", "Emergency Flatten Incomplete", f"{left} leg(s) still open. Check Zerodha.")
+
+        elif action == "sync_now":
+            if not (sp_n and sp_s and vix):
+                ltps = self.upstox.get_ltp([NIFTY_KEY, SENSEX_KEY, VIX_KEY])
+                sp_n, sp_s, vix = ltps.get(NIFTY_KEY, 0.0), ltps.get(SENSEX_KEY, 0.0), ltps.get(VIX_KEY, 0.0)
+            ok = self._sync_to_github(sp_n, sp_s, vix, force=True)
+            self._finish_control_command(action, "dashboard synced" if ok else "sync failed")
+
+        else:
+            self._finish_control_command(action, "ignored, unknown action")
+
+    def _control_resume(self, hhmm: str):
+        """LIVE resume is fail-closed: `halted` clears only after a clean broker reconciliation."""
+        if getattr(self, "holiday_fail_closed", False):
+            self._finish_control_command("resume", "refused: holiday calendar unverified (exit-only mode)")
+            return
+        if getattr(self, "live_mode", False):
+            try:
+                recon = self.kite_exec.reconcile_positions(
+                    self.dstate.get("open_legs", []), self.pf_swing.get("open_swings", []), today_str=self.today,
+                )
+            except Exception as e:
+                recon = {"ok": False, "note": f"Reconcile error: {e}"}
+            self.dstate["broker_reconcile"] = recon
+            if not recon.get("ok"):
+                self.dstate["halted"] = True
+                self._finish_control_command("resume", f"refused, reconciliation failed: {recon.get('note')}")
+                self._notify("CRITICAL", "Resume Refused", str(recon.get("note")))
+                return
+        self.dstate["halted"] = False
+        self.dstate.pop("operator_pause", None)
+        # Re-latch immediately if the -4% daily limit is still breached (before any entry window runs)
+        self._check_unified_kill_switch(hhmm, list(self.dstate.get("open_legs", [])))
+        self._finish_control_command("resume", "refused: daily loss limit still breached" if self.dstate["halted"] else "entries resumed")
+        self._notify("WARN", "Operator Resume", self.dstate["last_control_result"]["detail"])
+
+    def _finish_control_command(self, action: str, detail: str):
+        self.dstate["last_control_result"] = {"action": action, "detail": detail, "at": now_ist().strftime("%H:%M:%S")}
+        log(f"CONTROL {action}: {detail}")
+        self._save_local_state()
+
     def run_loop(self):
         if self.is_holiday:
             log("Exchange holiday confirmed — exiting cleanly without trading.")
@@ -2288,9 +2398,16 @@ class FortressLivePaperDaemon:
         ltps = self.upstox.get_ltp([NIFTY_KEY, SENSEX_KEY, VIX_KEY])
         self._sync_to_github(ltps.get(NIFTY_KEY, 0), ltps.get(SENSEX_KEY, 0), ltps.get(VIX_KEY, 0), force=True)
 
+        last_spots = (0.0, 0.0, 0.0)
         while self.running:
             now = now_ist()
             hhmm = now.strftime("%H:%M")
+
+            # Operator commands run first: before 09:15, while halted, and before any entry window
+            try:
+                self._process_control_commands(hhmm, *last_spots)
+            except Exception as e:
+                log(f"Control command error (recovering): {e}")
 
             # Stop cleanly after 15:23 IST ONLY once all open intraday legs are confirmed closed (retry until 15:29!)
             if hhmm >= "15:23":
@@ -2338,6 +2455,7 @@ class FortressLivePaperDaemon:
                 self._refresh_reference_data()
                 ltps = self.upstox.get_ltp([NIFTY_KEY, SENSEX_KEY, VIX_KEY])
                 sp_n, sp_s, vix = ltps.get(NIFTY_KEY, 0.0), ltps.get(SENSEX_KEY, 0.0), ltps.get(VIX_KEY, 0.0)
+                last_spots = (sp_n, sp_s, vix)
 
                 # Fail-closed shock check (LATCHES for the entire day once triggered!)
                 ref_ok = (self.prev_close["NIFTY"] > 0 and self.prev_close["SENSEX"] > 0 and sp_n > 0 and sp_s > 0 and vix > 0)

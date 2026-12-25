@@ -33,14 +33,15 @@ This repository implements **FORTRESS-SEBI**, a ₹0/month programmatic Indian N
 | `gcp_fortress_live_daemon.py` | Main Mon–Fri `09:14–15:25 IST` trading daemon (Paper default; double-guarded `--live` Stage B). Runs on GCP `algo-bot` over native IPv6. |
 | `kite_live_executor.py` | Stage B Zerodha Kite Connect v3 execution engine: daily NFO/BFO instruments mapper, idempotent orders, wing-fill-confirmed hedged entries, broker-side `SL` limit orders, delta fill accounting, race-safe exits, 50:50 margin & open-order reconciliation. |
 | `kite_morning_auth.py` | Daily SEBI-required morning Zerodha OAuth login helper (`--login-url`, `--request-token <TOK> --push-gcp`, `--verify`). |
+| `control_panel.py` | Stage B.5 private loopback (`127.0.0.1:8080`) Minimalist Light Mode web control panel for mobile/Mac (behind Tailscale Serve HTTPS): daily Kite auth (`/kite/callback` + paste fallback), live monitor, pause/resume/flatten/sync via atomic `control_command.json`, systemd controls, audit trigger, redacted log tail. |
 | `ops_alerts.py` | Zero-dependency optional Telegram & CallMeBot WhatsApp operational notifier with secret redaction. |
 | `daily_live_readiness_audit.py` | Automated 12-point `15:26 IST` daily audit scorecard (publishes into `docs/paper_state.json` and exits non-zero on `FAIL`). |
 | `paper_trader.py` | Monthly `Plan S4` Top-8 equity rebalance & signal engine (runs via GitHub Actions). |
 | `update_github_pages.py` / `build_gh_pages.py` | Refreshes `docs/data.json`, `docs/data.js`, `docs/paper_state.json`, `docs/paper_state.js`. |
 | `docs/index.html` | Minimalist **Light Mode** GitHub Pages live dashboard (3 clean sleeves). |
 | `nse_eq_keys.json` | NSE equity symbol → Upstox `NSE_EQ|ISIN` mapping for native IPv6 EOD MTM. |
-| `deploy/*.service`, `deploy/*.timer` | Version-controlled `systemd` units for `algo-bot` (`Asia/Kolkata` timezone, `RestartPreventExitStatus=78`, Paper Mode default). |
-| `tests/test_algo_bot_scenarios.py` | **59 automated offline scenario & fault-injection tests** (runs in <3s, zero network calls). |
+| `deploy/*.service`, `deploy/*.timer` | Version-controlled `systemd` units for `algo-bot` (`Asia/Kolkata` timezone, `RestartPreventExitStatus=78`, Paper Mode default, plus `fortress-panel.service`). |
+| `tests/test_algo_bot_scenarios.py`, `tests/test_control_panel.py` | **82 automated offline scenario, Stage B & control-panel tests** (runs in ~3s, zero external calls). |
 | `.github/workflows/ci-tests.yml` | CI test runner on push/PR. |
 | `.github/workflows/update-data.yml` | Monthly 1st-Friday Plan S4 equity rebalance workflow (explicit weekday check; avoids POSIX cron OR bug). |
 
@@ -110,7 +111,7 @@ All tested on real historical NSE/BSE data (273 real 1m 0-DTE days or 10Y NSE eq
 
 1. Compile & run full offline regression suite (must be `100% OK`, zero warnings):
    ```bash
-   .venv/bin/python -m py_compile kite_live_executor.py kite_morning_auth.py ops_alerts.py gcp_fortress_live_daemon.py daily_live_readiness_audit.py
+   .venv/bin/python -m py_compile control_panel.py kite_live_executor.py kite_morning_auth.py ops_alerts.py gcp_fortress_live_daemon.py daily_live_readiness_audit.py
    MPLCONFIGDIR=/tmp/mpl_cache .venv/bin/python -m unittest discover -s tests -v
    ```
 2. For any change touching live execution, risk, or persistence, run independent adversarial audits via local **OpenAI Codex CLI** (`/Users/eliz.kotadia/.local/bin/codex`) and **Claude Code CLI** (`/Users/eliz.kotadia/.local/bin/claude`), fix all real findings, and add offline regression tests for every bug found.

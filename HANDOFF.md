@@ -13,6 +13,7 @@
 |---|---|---|---|
 | **Stage A** | 3-sleeve lean paper system (`Intraday FORTRESS`, `Swing Options`, `Core Equity S4 Top-8`), 12-point daily audit, GCP `algo-bot` IPv6 deployment | **COMPLETE & LIVE** | Day 1 live paper SENSEX trade closed `+₹2,139 (+1.07%)` net of exact ₹169.23 Upstox charges; Dec 25 Christmas holiday gate verified live on `algo-bot` at `09:14:30 IST`. |
 | **Stage B** | Zerodha Kite Connect v3 live execution engine, daily NFO/BFO instruments mapper, wing-fill-confirmed entries, broker-side `SL` orders, race-safe exits, 50:50 collateral & open-order reconciliation, morning OAuth + GCP sync, ops alerts, 2027 NSE holiday calendar, versioned `systemd` units | **COMPLETE, DUAL-AUDITED & DEPLOYED (PAPER DEFAULT)** | **59/59 offline tests passing** (`tests/test_algo_bot_scenarios.py`), audited independently by both **OpenAI Codex** and **Claude Code** (2 rounds — all Critical/High findings fixed & regression-tested), compiled on `algo-bot`, and **`https://api.kite.trade/` verified `HTTP 200` over direct native IPv6 (`2600:1900:4000:1548::`)**. |
+| **Stage B.5** | Private Mobile/Mac Web Control Panel (`control_panel.py`, `127.0.0.1:8080` behind Tailscale Serve HTTPS, ₹0/mo): 1-tap Kite morning login (`/kite/callback` + paste fallback), live monitor, single-writer `control_command.json` queue (`pause`, `resume`, `emergency_flatten`, `sync_now`), systemd start/stop/restart, audit trigger, redacted logs, CSRF/Origin/Host/PIN guards | **COMPLETE, CODEX-AUDITED & DEPLOYED** | Built by Claude Code, independently audited by **OpenAI Codex** (0 Critical/High/Medium findings), **82/82 total tests passing** (`tests/test_algo_bot_scenarios.py` + `tests/test_control_panel.py`). Needs one-time Tailscale install on `algo-bot` + phone to activate mobile HTTPS access. |
 | **Stage C** | 4–6 week paper burn-in → 1-lot controlled `--live` trial → full ₹2L production | **PENDING** | Waiting for 4–6 weeks of clean paper runs (next trading day: **Monday, Dec 28, 2026**) + Zerodha F&O/DDPI/Static-IP confirmation. |
 
 ---
@@ -34,8 +35,12 @@
    - Ask user preference: **Telegram Bot** (recommended — fast, reliable, free) vs **WhatsApp via CallMeBot**.
    - Add keys (`TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID`, or `CALLMEBOT_PHONE` + `CALLMEBOT_APIKEY`) to `algo-bot:~/quant-bot/.env` (`chmod 600`). `ops_alerts.py` activates automatically with zero code changes.
 
-3. **Install Versioned `systemd` Units onto `algo-bot` (Still Paper Mode!):**
-   - The repo's `deploy/` files add explicit `Asia/Kolkata` timezone on timers and `RestartPreventExitStatus=78` on `fortress-live.service`. Copy & reload them on `algo-bot` when convenient (keep Paper Mode default — no `--live` flag yet).
+3. **Enable Mobile Control Panel (`control_panel.py`) via Tailscale Free (3-Min One-Time Setup):**
+   - Install Tailscale on your phone (iOS/Android) and on `algo-bot` (`curl -fsSL https://tailscale.com/install.sh | sh && sudo tailscale up`).
+   - Install `deploy/fortress-panel.service` (plus updated `deploy/fortress-live.service`, `fortress-live.timer`, `fortress-audit.timer` — still Paper Mode default!) on `algo-bot`.
+   - Expose panel privately with auto-HTTPS (NEVER use `tailscale funnel`): `sudo tailscale serve --bg 8080`.
+   - Set `CONTROL_PANEL_PIN=<your-pin>` in `algo-bot:~/quant-bot/.env` (`chmod 600`) to protect flatten/start/stop/restart.
+   - Optional 1-tap zero-copy-paste morning login: set Zerodha Kite Redirect URL to `https://algo-bot.<your-tailnet>.ts.net/kite/callback`, then open the URL on phone Safari/Chrome → **Add to Home Screen**.
 
 4. **Run 4–6 Week Paper Burn-In (Starting Monday, Dec 28, 2026):**
    - Watch `15:26 IST` daily 12-point audit on the dashboard (Check 11 will honestly show `WARN: PAPER MODE ONLY` until live Kite token is active, and `PASS` once live Kite reconciliation runs).

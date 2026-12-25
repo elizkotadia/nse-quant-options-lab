@@ -29,7 +29,7 @@ jobs:
         run: pip install --no-cache-dir pandas numpy requests matplotlib
 
       - name: Syntax check core scripts
-        run: python -m py_compile gcp_fortress_live_daemon.py kite_live_executor.py kite_morning_auth.py ops_alerts.py daily_live_readiness_audit.py paper_trader.py build_gh_pages.py kite_readonly_check.py
+        run: python -m py_compile gcp_fortress_live_daemon.py control_panel.py kite_live_executor.py kite_morning_auth.py ops_alerts.py daily_live_readiness_audit.py paper_trader.py build_gh_pages.py kite_readonly_check.py
 
-      - name: Run 59 automated trading scenarios & Stage B fault-injection tests
+      - name: Run 82 automated trading scenarios, Stage B & control panel tests
         run: MPLCONFIGDIR=/tmp/mpl_cache python -m unittest discover -s tests -v
