@@ -96,6 +96,7 @@ def run_daily_audit(push_to_gh: bool = True) -> dict:
     pf_sw = (full_state or {}).get("portfolios", {}).get("plan_swing", {})
     pf_s4 = (full_state or {}).get("portfolios", {}).get("plan_s4", {})
     raw_dstate = json.load(open(LOCAL_STATE_FILE)) if os.path.exists(LOCAL_STATE_FILE) else {}
+    dstate_missing = not bool(raw_dstate)
     dstate_stale = bool(raw_dstate and raw_dstate.get("date") != today)
     dstate = raw_dstate if (raw_dstate.get("date") == today) else {}
 
@@ -175,7 +176,9 @@ def run_daily_audit(push_to_gh: bool = True) -> dict:
     hhmm = now_ist().strftime("%H:%M")
     n_open = len(dstate.get("open_legs", []))
     itm_g = dstate.get("itm_exercise_guard") or {}
-    if dstate_stale:
+    if dstate_missing:
+        add_check("overnight", "Zero Overnight & ITM STT Guard", "WARN", f"No local daemon state file found for {today} — daemon may not have run.")
+    elif dstate_stale:
         add_check("overnight", "Zero Overnight & ITM STT Guard", "WARN", f"Stale local daemon state from {raw_dstate.get('date')} — daemon did not record today ({today}).")
     elif hhmm >= "15:25":
         if n_open == 0:
@@ -200,13 +203,14 @@ def run_daily_audit(push_to_gh: bool = True) -> dict:
     actual_cash = float(pf.get("cash", INITIAL_CAPITAL))
     # Two-sided cash tolerance (allows up to ₹100 legacy unlogged yield from Dec 24 first run, catches any shortfall OR phantom excess!)
     cash_diff = abs(actual_cash - expected_cash)
-    # Also reconcile Swing sleeve charges/realized P&L parity
+    # Also reconcile Swing sleeve charges, realized P&L & cash parity
     sw_j = (pf_sw or {}).get("journal", [])
     sw_ch_diff = abs(sum(float(j.get("charges", 0.0) or 0.0) for j in sw_j) - float((pf_sw or {}).get("total_charges", 0.0) or 0.0))
-    if ch_diff > 15.0 or real_diff > 15.0 or cash_diff > 100.0 or sw_ch_diff > 15.0:
-        add_check("accounting", "Cash & Journal Reconciliation", "FAIL", f"Drift: ch_diff=₹{ch_diff:.2f}, real_diff=₹{real_diff:.2f}, cash_diff=₹{cash_diff:.2f}, sw_ch_diff=₹{sw_ch_diff:.2f}.")
+    sw_real_diff = abs(sum(float(j.get("realized_pnl", 0.0) or 0.0) for j in sw_j if j.get("realized_pnl") is not None) - float((pf_sw or {}).get("realized_pnl", 0.0) or 0.0))
+    if ch_diff > 15.0 or real_diff > 15.0 or cash_diff > 100.0 or sw_ch_diff > 15.0 or sw_real_diff > 15.0:
+        add_check("accounting", "Cash & Journal Reconciliation", "FAIL", f"Drift: ch_diff=₹{ch_diff:.2f}, real_diff=₹{real_diff:.2f}, cash_diff=₹{cash_diff:.2f}, sw_diff=₹{sw_ch_diff+sw_real_diff:.2f}.")
     else:
-        add_check("accounting", "Cash & Journal Reconciliation", "PASS", f"Two-sided check passed: Cash ₹{actual_cash:,.0f} (diff ₹{cash_diff:.2f}) · Charges ₹{stored_ch:,.2f} · Swing diff ₹{sw_ch_diff:.2f}.")
+        add_check("accounting", "Cash & Journal Reconciliation", "PASS", f"Two-sided check passed: Cash ₹{actual_cash:,.0f} (diff ₹{cash_diff:.2f}) · Charges ₹{stored_ch:,.2f} · Swing diff ₹{sw_ch_diff+sw_real_diff:.2f}.")
 
     # ── CHECK 5: Stop-Loss Enforcement on EVERY Short Leg Today (Open + Closed!) ──
     short_legs_today = [l for l in legs_today if l.get("side") == "SELL"]

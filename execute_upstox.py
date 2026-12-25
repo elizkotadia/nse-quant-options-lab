@@ -101,8 +101,11 @@ def main():
     ap = argparse.ArgumentParser(description="Upstox Free API v2 Execution Bot")
     ap.add_argument("--strategy", choices=["top8", "fip5"], default="top8", help="top8 (Monthly) or fip5 (Bi-Weekly)")
     ap.add_argument("--capital", type=float, default=200_000.0, help="Total capital in INR (default 200000)")
-    ap.add_argument("--live", action="store_true", help="Fire REAL orders on Upstox (omit for safe dry-run)")
+    ap.add_argument("--live", action="store_true", help="DISABLED — legacy script; real order routing deferred to Stage B")
     args = ap.parse_args()
+    if args.live:
+        print("BLOCKED: execute_upstox.py is a legacy dry-run script (--live disabled until Stage B verified execution).")
+        sys.exit(1)
 
     with open(DATA_JSON) as f:
         data = json.load(f)

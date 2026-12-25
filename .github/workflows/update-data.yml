@@ -2,9 +2,9 @@ name: Monthly Equity Rebalance & Signal Refresh
 
 on:
   schedule:
-    # Runs 1st–7th of each month at 8:30 PM IST (15:00 UTC) so holidays/weekends never skip a monthly S4 rebalance.
+    # POSIX cron: day-of-month AND day-of-week is OR — so restrict to days 1–7 only and check weekday in job!
     # GCP `algo-bot` owns all daily weekday live options, swing options, and EOD equity MTM!
-    - cron: '0 15 1-7 * 1-5'
+    - cron: '0 15 1-7 * *'
   workflow_dispatch:
 
 permissions:
@@ -25,10 +25,19 @@ jobs:
       - name: Install dependencies
         run: pip install --no-cache-dir pandas numpy yfinance matplotlib requests
 
-      - name: Fetch live NSE, Upstox 1-Min Candles & India VIX data and rebuild docs/data.json
-        env:
-          UPSTOX_ANALYTICS_TOKEN: ${{ secrets.UPSTOX_ANALYTICS_TOKEN }}
-        run: python update_github_pages.py
+      - name: Skip weekends on scheduled runs
+        if: github.event_name == 'schedule'
+        run: |
+          DOW=$(date -u +%u)
+          if [ "$DOW" -gt 5 ]; then
+            echo "Weekend (DOW=$DOW) — skipping scheduled monthly rebalance check."
+            exit 0
+          fi
+
+      - name: Fetch live NSE & VIX data and run monthly Plan S4 Top-8 rebalance
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "$(date -u +%u)" -gt 5 ]; then exit 0; fi
+          python update_github_pages.py
 
       - name: Commit updated live signals & backtest data
         run: |

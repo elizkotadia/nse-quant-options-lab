@@ -373,8 +373,11 @@ def main():
     ap = argparse.ArgumentParser(description="Live Upstox 1-Min Options Scanner & Bot (Safe Dry-Run Default)")
     ap.add_argument("--mode", choices=["scan", "synpanic", "optimal"], default="scan")
     ap.add_argument("--capital", type=float, default=200_000.0)
-    ap.add_argument("--live", action="store_true", help="Actually submit orders to Upstox (default: dry-run)")
+    ap.add_argument("--live", action="store_true", help="DISABLED — legacy script; real order routing deferred to Stage B")
     args = ap.parse_args()
+    if args.live:
+        print("BLOCKED: live_1m_options_bot.py is a legacy dry-run scanner (--live disabled until Stage B verified execution).")
+        sys.exit(1)
 
     tok = load_token()
     client = UpstoxClient(tok)

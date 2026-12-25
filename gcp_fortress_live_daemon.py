@@ -609,19 +609,24 @@ def compute_marketable_limit(q: dict, side: str, symbol: str) -> tuple:
 
 
 def live_fill(q: dict, side: str, symbol: str) -> float:
-    """Uses exact real-time top-of-book ask (for BUY) / bid (for SELL) with conservative fallback."""
+    """Uses exact real-time top-of-book ask (for BUY) / bid (for SELL), clamped inside our own Marketable Limit price."""
     ltp = float(q.get("ltp", 0.0) or 0.0)
     bid = float(q.get("bid", 0.0) or 0.0)
     ask = float(q.get("ask", 0.0) or 0.0)
+    lim_px, _ = compute_marketable_limit(q, side, symbol)
     min_s = 0.50 if symbol == "NIFTY" else 1.00
     if side == "BUY":
         if ask > 0 and (ltp <= 0 or ask <= ltp * 1.15):
-            return round(max(ask, ltp), 2)
-        return round(ltp + max(min_s, 0.005 * ltp), 2)
+            raw = round(max(ask, ltp), 2)
+        else:
+            raw = round(ltp + max(min_s, 0.005 * ltp), 2)
+        return round(min(raw, lim_px), 2) if lim_px > 0 else raw
     else:
         if bid > 0 and (ltp <= 0 or bid >= ltp * 0.85):
-            return round(max(0.05, min(bid, ltp)), 2)
-        return round(max(0.05, ltp - max(min_s, 0.005 * ltp)), 2)
+            raw = round(max(0.05, min(bid, ltp)), 2)
+        else:
+            raw = round(max(0.05, ltp - max(min_s, 0.005 * ltp)), 2)
+        return round(max(0.05, max(raw, lim_px)), 2) if lim_px > 0 else raw
 
 
 def find_wing(cmap: dict, ref_k: int, ot: str, target_dist: int, max_dist: int):
@@ -744,11 +749,16 @@ class FortressLivePaperDaemon:
                 if d.get("date") == self.today:
                     return d
                 if d.get("open_legs"):
-                    log(f"WARNING: Prior date ({d.get('date')}) had {len(d['open_legs'])} unclosed open_legs — preserving them for immediate EOD close!")
-                    d["date"] = self.today
-                    d["entered"] = {}
-                    d["finalized"] = False
-                    return d
+                    log(f"WARNING: Prior date ({d.get('date')}) had {len(d['open_legs'])} unclosed open_legs — flagging for immediate exit!")
+                    for ol in d["open_legs"]:
+                        ol["force_exit_now"] = True
+                    return {
+                        "date": self.today, "entered": {}, "open_legs": d["open_legs"],
+                        "entered_legs_history": [], "order_audit_log": [],
+                        "margin_used": 0.0, "peak_margin_used": 0.0,
+                        "day_start_eq": INITIAL_CAPITAL, "day_start_eq_initialized": False,
+                        "halted": False, "finalized": False,
+                    }
             except Exception as e:
                 # FAIL CLOSED on corrupt state file: halt NEW entries so we never double-enter!
                 log(f"CRITICAL: Corrupt {LOCAL_STATE_FILE} ({e}) — halting NEW entries until inspected!")
@@ -786,9 +796,11 @@ class FortressLivePaperDaemon:
 
     def _load_pfs_from_github(self) -> tuple:
         ports = {}
+        gh_ok = False
         try:
             full = self.gh.fetch_paper_state()
             ports = full.get("portfolios", {})
+            gh_ok = True
         except Exception as e:
             log(f"WARNING: GitHub startup fetch failed ({e}) — loading local crash-recovery backup!")
         local_bak = {}
@@ -797,6 +809,8 @@ class FortressLivePaperDaemon:
                 local_bak = json.load(open(LOCAL_PF_BACKUP_FILE))
             except Exception:
                 pass
+        if not gh_ok and not local_bak:
+            raise RuntimeError("ABORT STARTUP: GitHub fetch failed AND no local_pf_backup.json exists — refusing to create blank ₹2L books that could overwrite live history!")
         def pick_newer(gh_p, lb_p):
             if lb_p and not gh_p:
                 return lb_p
@@ -1002,6 +1016,10 @@ class FortressLivePaperDaemon:
         self.dstate["peak_margin_used"] = round(max(float(self.dstate.get("peak_margin_used", 0.0)), chosen_req_margin), 2)
         log(f"UPSTOX NRML MARGIN APPROVED {tag}: {chosen_lots} lot(s) (q={qty}) | Required=₹{chosen_req_margin:,.0f} | Cash=₹{self.pf['cash']:,.0f}")
 
+        # Lock entered[tag] BEFORE opening leg 1 so a mid-entry crash can NEVER re-enter the whole straddle!
+        self.dstate["entered"][tag] = True
+        self._save_local_state()
+
         # STEP 2: BUY BOTH PROTECTIVE WINGS FIRST (exact live hedge order sequence!)
         for wk, winfo, ot in [(cw_k, cw_info, "CE"), (pw_k, pw_info, "PE")]:
             wfill = live_fill(winfo, "BUY", symbol)
@@ -1015,7 +1033,6 @@ class FortressLivePaperDaemon:
             self._open_leg(f"{tag}_{ot}", symbol, f"{symbol} {expiry} {mk}{ot}", minfo["key"], "SELL", qty,
                            sfill, sl_px, None, exit_hhmm, sleeve, tag, f"Step 2 Short {ot} ({int(sl_pct*100)}% SL @ ₹{sl_px:.1f})", quote=minfo)
 
-        self.dstate["entered"][tag] = True
         self._save_local_state()
 
     def _compute_morning_hl(self, symbol: str):
@@ -1061,11 +1078,11 @@ class FortressLivePaperDaemon:
             self.dstate["entered"][tag] = True
             self._save_local_state()
             return
+        self.dstate["entered"][tag] = True
+        self._save_local_state()
         self._open_leg(tag, symbol, f"{symbol} {expiry} {atm}{otype}", info["key"], "BUY", lot_sz,
                        bfill, bfill * 0.65, bfill * 2.80, "15:15", f"FORTRESS {symbol} PM Buyer", tag,
                        f"Positive-Skew Breakout ({spot:,.1f} broke {'High '+str(round(m_hi,1)) if otype=='CE' else 'Low '+str(round(m_lo,1))})", quote=info)
-        self.dstate["entered"][tag] = True
-        self._save_local_state()
 
     def _manage_open_legs(self, hhmm: str, force_kill: bool = False):
         if not self.dstate["open_legs"]:
@@ -1079,9 +1096,15 @@ class FortressLivePaperDaemon:
         still_open = []
         any_closed = False
 
-        for leg in ordered_legs:
+        for idx, leg in enumerate(ordered_legs):
             q = quotes.get(leg["key"])
             if not q or q["ltp"] <= 0:
+                if leg.get("force_exit_now"):
+                    # Carried-over expired contract with no live quote: settle at last_px/0 and remove so it doesn't hang forever!
+                    self.dstate["open_legs"] = [l for l in self.dstate["open_legs"] if l["id"] != leg["id"]]
+                    self._close_leg(leg, 0.0, "Expired Prior-Day Carryover Settlement")
+                    any_closed = True
+                    continue
                 still_open.append(leg)
                 continue
             ltp = q["ltp"]
@@ -1095,7 +1118,10 @@ class FortressLivePaperDaemon:
                 and any(l["group"] == leg["group"] and l["side"] == "SELL" for l in still_open)
             )
 
-            if force_kill:
+            if leg.get("force_exit_now"):
+                if not has_short_sibling:
+                    close_reason = "Immediate Prior-Day Carryover Exit"
+            elif force_kill:
                 if not has_short_sibling:
                     close_reason = "Daily -4% Kill-Switch Square-Off"
             elif hhmm >= "15:18" and leg["side"] == "BUY" and ltp > 0.50:
@@ -1116,13 +1142,13 @@ class FortressLivePaperDaemon:
                     close_reason = f"Live TP Hit (LTP ₹{ltp:.2f} >= ₹{leg['tp_px']:.2f})"
 
             if close_reason:
-                # ONLY clearly-OTM worthless BUY dust wings (<= Rs 0.25) expire at Rs 0.00 (Rs 0 brokerage/STT).
-                # Short SELL legs are ALWAYS actively bought back at 15:15 (NEVER left unclosed into expiry pin risk!).
                 bid_px = float(q.get("bid", 0.0) or 0.0)
                 is_otm_dust_wing = (hhmm >= "15:15" and leg["side"] == "BUY" and (ltp <= 0.25 or (bid_px <= 0.10 and ltp <= 0.50)))
                 xfill = 0.0 if is_otm_dust_wing else live_fill(q, close_side, leg["symbol"])
                 if xfill == 0.0:
                     close_reason = "Expired Worthless OTM Wing @ ₹0.00 (₹0 Brokerage)"
+                # Remove leg from dstate["open_legs"] BEFORE _close_leg() saves state (zero crash double-booking!)
+                self.dstate["open_legs"] = still_open + ordered_legs[idx + 1:]
                 self._close_leg(leg, xfill, close_reason, quote=q)
                 any_closed = True
             else:
@@ -1147,17 +1173,20 @@ class FortressLivePaperDaemon:
                     self.dstate["peak_margin_used"] = round(max(float(self.dstate.get("peak_margin_used", 0.0)), rm), 2)
                     self.last_margin_poll_ts = now_ts
 
-        # Daily -4% Kill-Switch check: compute upnl ONLY on still_open legs (zero double-counting with closed cash!)
+        # Daily -4% Kill-Switch check: runs EVEN WHEN still_open is empty (latches halted=True so no new afternoon entries!)
         upnl_still_open = sum(
             (l["entry_px"] - l["last_px"]) * l["qty"] if l["side"] == "SELL" else (l["last_px"] - l["entry_px"]) * l["qty"]
             for l in still_open
         )
         day_base = float(self.dstate.get("day_start_eq") or self.pf["initial_capital"])
-        if not force_kill and still_open and (self.pf["cash"] + upnl_still_open - day_base) <= -(day_base * MAX_DAILY_LOSS_PCT):
-            log(f"KILL-SWITCH TRIGGERED: Daily P&L breached -{MAX_DAILY_LOSS_PCT*100:.0f}% (eq ₹{self.pf['cash']+upnl_still_open:,.0f} vs base ₹{day_base:,.0f}) — squaring off all legs!")
-            self.dstate["halted"] = True
-            self._manage_open_legs(hhmm, force_kill=True)
-            return
+        if (self.pf["cash"] + upnl_still_open - day_base) <= -(day_base * MAX_DAILY_LOSS_PCT):
+            if not self.dstate.get("halted"):
+                log(f"KILL-SWITCH TRIGGERED: Daily P&L breached -{MAX_DAILY_LOSS_PCT*100:.0f}% (eq ₹{self.pf['cash']+upnl_still_open:,.0f} vs base ₹{day_base:,.0f}) — halting new entries & squaring off!")
+                self.dstate["halted"] = True
+                self._save_local_state()
+            if not force_kill and still_open:
+                self._manage_open_legs(hhmm, force_kill=True)
+                return
 
         self._save_local_state()
 
@@ -1192,6 +1221,8 @@ class FortressLivePaperDaemon:
                         cs = "BUY" if leg["side"] == "SELL" else "SELL"
                         is_otm_wing = (is_exp and leg["side"] == "BUY" and q["ltp"] <= 0.25)
                         xf = 0.0 if is_otm_wing else live_fill(q, cs, sw["symbol"])
+                        if xf > 0:
+                            self._record_order_audit(leg["key"], sw["symbol"], cs, leg["qty"], q, xf)
                         ch = 0.0 if xf == 0.0 else self.upstox.get_exact_brokerage(leg["key"], leg["qty"], cs, xf, product=PRODUCT_TYPE)
                         gross = (leg["entry_px"] - xf) * leg["qty"] if leg["side"] == "SELL" else (xf - leg["entry_px"]) * leg["qty"]
                         realized = gross - leg["entry_charges"] - ch
@@ -1284,6 +1315,8 @@ class FortressLivePaperDaemon:
             return
         qty = chosen_lots * lot_sz
         bf, sf = live_fill(bi, "BUY", symbol), live_fill(si, "SELL", symbol)
+        self._record_order_audit(bi["key"], symbol, "BUY", qty, bi, bf)
+        self._record_order_audit(si["key"], symbol, "SELL", qty, si, sf)
         cb = self.upstox.get_exact_brokerage(bi["key"], qty, "BUY", bf, product=PRODUCT_TYPE)
         cs = self.upstox.get_exact_brokerage(si["key"], qty, "SELL", sf, product=PRODUCT_TYPE)
         self.pf_swing["cash"] -= (cb + cs)
@@ -1463,8 +1496,10 @@ class FortressLivePaperDaemon:
             if self.gh.push_paper_state(full_state, msg):
                 self.last_push_ts = now_ts
                 self.dirty = False
+                return True
         except Exception as e:
             log(f"Sync failed: {e}")
+        return False
 
     def _verify_eod_flat_and_reconcile(self):
         """Safeguard 4: Verifies zero open intraday/ITM legs + reconciles against Upstox live /positions."""
@@ -1510,16 +1545,23 @@ class FortressLivePaperDaemon:
                         time.sleep(POLL_SECS)
                         continue
                     self._verify_eod_flat_and_reconcile()
-                    # Accrue daily LiquidBees interest on idle cash (90% collateral haircut parity) & track explicitly for 2-sided audit!
-                    y_intra = round(max(0.0, self.pf["cash"] * 0.90) * (LIQUIDBEES_YIELD / 252.0), 2)
-                    self.pf["cash"] += y_intra
-                    self.pf["liquid_yield_total"] = round(float(self.pf.get("liquid_yield_total", 0.0)) + y_intra, 2)
-                    sw_used = sum(float(sw.get("margin_used", 0.0)) for sw in self.pf_swing.get("open_swings", []))
-                    y_sw = round(max(0.0, (self.pf_swing["cash"] - sw_used) * 0.90) * (LIQUIDBEES_YIELD / 252.0), 2)
-                    self.pf_swing["cash"] += y_sw
-                    self.pf_swing["liquid_yield_total"] = round(float(self.pf_swing.get("liquid_yield_total", 0.0)) + y_sw, 2)
+                    # Accrue daily LiquidBees interest ONCE per day (idempotent across mid-finalize retries!)
+                    if self.dstate.get("yield_accrued_date") != self.today:
+                        y_intra = round(max(0.0, self.pf["cash"] * 0.90) * (LIQUIDBEES_YIELD / 252.0), 2)
+                        self.pf["cash"] += y_intra
+                        self.pf["liquid_yield_total"] = round(float(self.pf.get("liquid_yield_total", 0.0)) + y_intra, 2)
+                        sw_used = sum(float(sw.get("margin_used", 0.0)) for sw in self.pf_swing.get("open_swings", []))
+                        y_sw = round(max(0.0, (self.pf_swing["cash"] - sw_used) * 0.90) * (LIQUIDBEES_YIELD / 252.0), 2)
+                        self.pf_swing["cash"] += y_sw
+                        self.pf_swing["liquid_yield_total"] = round(float(self.pf_swing.get("liquid_yield_total", 0.0)) + y_sw, 2)
+                        self.dstate["yield_accrued_date"] = self.today
+                        self._save_local_state()
                     ltps = self.upstox.get_ltp([NIFTY_KEY, SENSEX_KEY, VIX_KEY])
-                    self._sync_to_github(ltps.get(NIFTY_KEY, 0), ltps.get(SENSEX_KEY, 0), ltps.get(VIX_KEY, 0), force=True, finalize=True)
+                    pushed = self._sync_to_github(ltps.get(NIFTY_KEY, 0), ltps.get(SENSEX_KEY, 0), ltps.get(VIX_KEY, 0), force=True, finalize=True)
+                    if not pushed and hhmm < "15:29":
+                        log("Finalize GitHub push failed — retrying before exit...")
+                        time.sleep(10)
+                        continue
                     self.dstate["finalized"] = True
                     self._save_local_state()
                 log("Market closed & finalized. Daemon exiting cleanly for today.")
@@ -1535,18 +1577,19 @@ class FortressLivePaperDaemon:
                 ltps = self.upstox.get_ltp([NIFTY_KEY, SENSEX_KEY, VIX_KEY])
                 sp_n, sp_s, vix = ltps.get(NIFTY_KEY, 0.0), ltps.get(SENSEX_KEY, 0.0), ltps.get(VIX_KEY, 0.0)
 
-                # Fail-closed shock check: require valid reference closes & live LTP/VIX before allowing short selling!
+                # Fail-closed shock check (LATCHES for the entire day once triggered!)
                 ref_ok = (self.prev_close["NIFTY"] > 0 and self.prev_close["SENSEX"] > 0 and sp_n > 0 and sp_s > 0 and vix > 0)
                 nf_mv = abs(sp_n / self.prev_close["NIFTY"] - 1.0) if (self.prev_close["NIFTY"] > 0 and sp_n > 0) else 0.0
                 sx_mv = abs(sp_s / self.prev_close["SENSEX"] - 1.0) if (self.prev_close["SENSEX"] > 0 and sp_s > 0) else 0.0
-                vol_shock = (vix >= SHOCK_VIX_LIMIT) or (max(nf_mv, sx_mv) >= SHOCK_MOVE_PCT)
-                if vol_shock and not self.dstate.get("event_guard", {}).get("shock_triggered"):
+                already_shocked = bool(self.dstate.get("event_guard", {}).get("shock_triggered"))
+                vol_shock = already_shocked or (vix >= SHOCK_VIX_LIMIT) or (max(nf_mv, sx_mv) >= SHOCK_MOVE_PCT)
+                if vol_shock and not already_shocked:
                     self.dstate["event_guard"] = {
                         "mode": f"SHOCK_PAUSE (VIX={vix:.1f}, Move={max(nf_mv,sx_mv)*100:.2f}%)",
                         "shock_triggered": True,
                     }
                     self._save_local_state()
-                    log(f"VOLATILITY SHOCK GUARD: VIX={vix:.2f}, Move={max(nf_mv,sx_mv)*100:.2f}% — pausing new short-option entries today!")
+                    log(f"VOLATILITY SHOCK GUARD LATCHED: VIX={vix:.2f}, Move={max(nf_mv,sx_mv)*100:.2f}% — pausing all new short-option entries for the rest of today!")
 
                 allow_new_entries = (not self.dstate.get("halted"))
                 allow_short_sell = allow_new_entries and ref_ok and (not self.is_macro_blackout) and (not vol_shock)

@@ -3,6 +3,7 @@ __pycache__/
 *.pyc
 .env
 .gh_curl_hdr
+*.tmp.*
 live_daemon_state.json
 local_pf_backup.json
 live_daemon.lock
