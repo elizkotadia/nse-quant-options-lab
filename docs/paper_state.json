@@ -1,5 +1,5 @@
 {
-  "last_updated_ist": "2026-12-25 01:52 IST",
+  "last_updated_ist": "2026-12-25 15:26 IST",
   "last_market_date": "2026-12-24",
   "portfolios": {
     "plan_opt4_1m": {
@@ -155,11 +155,11 @@
         }
       ],
       "daily_audit": {
-        "date": "2026-12-24",
-        "ran_at_ist": "2026-12-24 15:26 IST",
-        "overall": "PASS",
-        "passed": 12,
-        "warnings": 0,
+        "date": "2026-12-25",
+        "ran_at_ist": "2026-12-25 15:26 IST",
+        "overall": "WARN",
+        "passed": 11,
+        "warnings": 1,
         "failed": 0,
         "total": 12,
         "checks": [
@@ -167,73 +167,73 @@
             "id": "hedge",
             "name": "Zero Naked Short Legs",
             "status": "PASS",
-            "detail": "2 protective BUY wing(s) placed before 2 SELL leg(s)."
+            "detail": "No short option trades today \u2014 100% hedged."
           },
           {
             "id": "margin",
-            "name": "Real SEBI Margin Parity",
+            "name": "Real SEBI NRML Margin Parity",
             "status": "PASS",
-            "detail": "No active option margin exposure to test today."
+            "detail": "No option trades today \u2014 zero margin exposure."
           },
           {
             "id": "overnight",
             "name": "Zero Overnight & ITM STT Guard",
             "status": "PASS",
-            "detail": "0 intraday legs open (no ITM exercise STT risk) \u00b7 Paper mode (read-only Analytics token \u2014 live reconciliation activates with trading token)"
+            "detail": "Pending 15:18 IST check"
           },
           {
             "id": "accounting",
             "name": "Cash & Journal Reconciliation",
             "status": "PASS",
-            "detail": "Charges reconciled cleanly (\u20b9169.23 across 8 ledger rows, diff \u20b90.00)."
+            "detail": "Two-sided check passed: Cash \u20b9202,139 (diff \u20b944.11) \u00b7 Charges \u20b9169.23 \u00b7 Swing diff \u20b90.00."
           },
           {
             "id": "stoploss",
             "name": "Stop-Loss Guard on Short Legs",
             "status": "PASS",
-            "detail": "No unprotected short legs."
+            "detail": "No short option entries today."
           },
           {
             "id": "liquidity",
             "name": "Marketable-Limit & Price Sanity",
             "status": "PASS",
-            "detail": "3 Marketable-Limit order(s) verified (2% collar)"
+            "detail": "All 0 order(s) verified as Marketable-Limit (2% collar, NRML)."
           },
           {
             "id": "candle_match",
             "name": "Live Fill vs Exchange 1m Candle",
             "status": "PASS",
-            "detail": "No intraday open fills to cross-check."
+            "detail": "No intraday fills today to cross-check."
           },
           {
             "id": "brokerage",
             "name": "Upstox Brokerage API Integrity",
             "status": "PASS",
-            "detail": "Exact Upstox charges logged on all fills today (\u20b9169.23)."
+            "detail": "Exact Upstox NRML API charges logged on all fills today (\u20b90.00, 0 fallbacks)."
           },
           {
             "id": "killswitch",
             "name": "Daily -4% Kill-Switch Guard",
             "status": "PASS",
-            "detail": "Daily P&L +1.07% (\u20b9+2,139) safely inside -4.0% limit."
+            "detail": "Daily P&L +0.00% (\u20b9+0 vs base \u20b9202,139) safely inside -4.0% limit."
           },
           {
             "id": "otr",
-            "name": "SEBI OTR & Retry-Cap Guard",
+            "name": "SEBI OTR & API Error Guard",
             "status": "PASS",
-            "detail": "0 rejections \u00b7 0 retries \u00b7 3 orders inside \u00b140%/\u20b920 OTR-exempt band."
+            "detail": "0 rejections \u00b7 0 retries \u00b7 0 simulated LIMIT orders inside \u00b140%/\u20b920 OTR band (paper mode)."
           },
           {
             "id": "holiday_recon",
-            "name": "Holiday Gate & Broker Recon",
-            "status": "PASS",
-            "detail": "Holiday gate: Trading Day (Upstox Holiday API verified) (upstox_api) \u00b7 Recon: Paper mode (read-only Analytics token \u2014 live reconciliation activates with trading token)"
+            "name": "Holiday, Event & Broker Recon",
+            "status": "WARN",
+            "detail": "Missing holiday/event state (hol=True, ev=MISSING)."
           },
           {
             "id": "infra",
-            "name": "Static IPv6, Algo-ID & Token",
+            "name": "IPv6, Token & 3-Sleeve Health",
             "status": "PASS",
-            "detail": "IPv6 2600:1900:4000:1548:: \u00b7 Algo=FORTRESS_SEBI_RETAIL \u00b7 Upstox 200 \u00b7 Token 311.5d left."
+            "detail": "IPv6 2600:1900:4000:1548:: \u00b7 Algo=FORTRESS_SEBI_RETAIL \u00b7 Token 310.5d \u00b7 Swing=0 open \u00b7 S4=10 holdings."
           }
         ]
       }
