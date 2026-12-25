@@ -203,14 +203,20 @@ def run_daily_audit(push_to_gh: bool = True) -> dict:
     actual_cash = float(pf.get("cash", INITIAL_CAPITAL))
     # Two-sided cash tolerance (allows up to ₹100 legacy unlogged yield from Dec 24 first run, catches any shortfall OR phantom excess!)
     cash_diff = abs(actual_cash - expected_cash)
-    # Also reconcile Swing sleeve charges, realized P&L & cash parity
+    # Also reconcile Swing sleeve charges, realized P&L & two-sided cash parity
     sw_j = (pf_sw or {}).get("journal", [])
     sw_ch_diff = abs(sum(float(j.get("charges", 0.0) or 0.0) for j in sw_j) - float((pf_sw or {}).get("total_charges", 0.0) or 0.0))
-    sw_real_diff = abs(sum(float(j.get("realized_pnl", 0.0) or 0.0) for j in sw_j if j.get("realized_pnl") is not None) - float((pf_sw or {}).get("realized_pnl", 0.0) or 0.0))
-    if ch_diff > 15.0 or real_diff > 15.0 or cash_diff > 100.0 or sw_ch_diff > 15.0 or sw_real_diff > 15.0:
-        add_check("accounting", "Cash & Journal Reconciliation", "FAIL", f"Drift: ch_diff=₹{ch_diff:.2f}, real_diff=₹{real_diff:.2f}, cash_diff=₹{cash_diff:.2f}, sw_diff=₹{sw_ch_diff+sw_real_diff:.2f}.")
+    sw_real_stored = float((pf_sw or {}).get("realized_pnl", 0.0) or 0.0)
+    sw_real_diff = abs(sum(float(j.get("realized_pnl", 0.0) or 0.0) for j in sw_j if j.get("realized_pnl") is not None) - sw_real_stored)
+    sw_open_ch = sum(float(l.get("entry_charges", 0.0) or 0.0) for sw in (pf_sw or {}).get("open_swings", []) for l in sw.get("legs", []))
+    sw_expected_cash = float((pf_sw or {}).get("initial_capital", INITIAL_CAPITAL)) + sw_real_stored + float((pf_sw or {}).get("liquid_yield_total", 0.0) or 0.0) - sw_open_ch
+    sw_cash_diff = abs(float((pf_sw or {}).get("cash", INITIAL_CAPITAL)) - sw_expected_cash) if pf_sw else 0.0
+    if not pf:
+        add_check("accounting", "Cash & Journal Reconciliation", "FAIL", "Missing plan_opt4_1m portfolio in paper_state.json!")
+    elif ch_diff > 15.0 or real_diff > 15.0 or cash_diff > 100.0 or sw_ch_diff > 15.0 or sw_real_diff > 15.0 or sw_cash_diff > 100.0:
+        add_check("accounting", "Cash & Journal Reconciliation", "FAIL", f"Drift: ch_diff=₹{ch_diff:.2f}, real_diff=₹{real_diff:.2f}, cash_diff=₹{cash_diff:.2f}, sw_diff=₹{sw_ch_diff+sw_real_diff+sw_cash_diff:.2f}.")
     else:
-        add_check("accounting", "Cash & Journal Reconciliation", "PASS", f"Two-sided check passed: Cash ₹{actual_cash:,.0f} (diff ₹{cash_diff:.2f}) · Charges ₹{stored_ch:,.2f} · Swing diff ₹{sw_ch_diff+sw_real_diff:.2f}.")
+        add_check("accounting", "Cash & Journal Reconciliation", "PASS", f"Two-sided check passed: Cash ₹{actual_cash:,.0f} (diff ₹{cash_diff:.2f}) · Charges ₹{stored_ch:,.2f} · Swing diff ₹{sw_ch_diff+sw_real_diff+sw_cash_diff:.2f}.")
 
     # ── CHECK 5: Stop-Loss Enforcement on EVERY Short Leg Today (Open + Closed!) ──
     short_legs_today = [l for l in legs_today if l.get("side") == "SELL"]
@@ -384,4 +390,6 @@ def run_daily_audit(push_to_gh: bool = True) -> dict:
 
 
 if __name__ == "__main__":
-    run_daily_audit(push_to_gh=("--no-push" not in sys.argv))
+    rep = run_daily_audit(push_to_gh=("--no-push" not in sys.argv))
+    if rep.get("overall") == "FAIL":
+        sys.exit(1)

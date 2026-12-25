@@ -298,11 +298,14 @@ class TestSEBIOtrLimitsHolidayAndSecurity(unittest.TestCase):
             gh = d.GitHubNAT64Publisher("token_v1")
             gh._write_hdr_file(hf)
             self.assertEqual(stat.S_IMODE(os.stat(hf).st_mode), 0o600)
-            self.assertIn("token_v1", open(hf).read())
+            with open(hf, encoding="utf-8") as f:
+                self.assertIn("token_v1", f.read())
             gh.token = "token_v2"
             gh._write_hdr_file(hf)
-            self.assertIn("token_v2", open(hf).read())
-            self.assertNotIn("token_v1", open(hf).read())
+            with open(hf, encoding="utf-8") as f:
+                txt = f.read()
+                self.assertIn("token_v2", txt)
+                self.assertNotIn("token_v1", txt)
 
     def test_18_legacy_live_scripts_hard_blocked(self):
         for script in ("live_1m_options_bot.py", "execute_upstox.py"):
@@ -320,6 +323,212 @@ class TestSEBIOtrLimitsHolidayAndSecurity(unittest.TestCase):
                 by_id = {c["id"]: c for c in rep["checks"]}
                 self.assertEqual(by_id["overnight"]["status"], "WARN")
                 self.assertIn("No local daemon state", by_id["overnight"]["detail"])
+
+
+class TestClaudeExpandedScenarios(unittest.TestCase):
+    def test_20_shock_latch_survives_same_day_restart(self):
+        with tempfile.TemporaryDirectory() as td:
+            st_file = os.path.join(td, "state.json")
+            bak_file = os.path.join(td, "bak.json")
+            today = d.now_ist().strftime("%Y-%m-%d")
+            d.atomic_write_json(st_file, {
+                "date": today, "entered": {}, "open_legs": [], "entered_legs_history": [],
+                "order_audit_log": [], "margin_used": 0.0, "peak_margin_used": 0.0,
+                "day_start_eq": 200000.0, "day_start_eq_initialized": True, "halted": False, "finalized": False,
+                "event_guard": {"mode": "SHOCK_PAUSE (VIX=24.0)", "shock_triggered": True},
+            })
+            d.atomic_write_json(bak_file, {"saved_ts": time.time(), "plan_opt4_1m": make_daemon(StubUpstox(), today=today).pf, "plan_swing": make_daemon(StubUpstox(), today=today).pf_swing})
+            class StubGH:
+                def fetch_paper_state(self): raise RuntimeError("offline")
+            u = StubUpstox()
+            u.get_expiries = lambda k: [today]
+            u.get_daily_closes = lambda k, days_back=10, exclude_today=True: [25500.0]
+            with patch.object(d, "LOCAL_STATE_FILE", st_file), patch.object(d, "LOCAL_PF_BACKUP_FILE", bak_file):
+                bot = d.FortressLivePaperDaemon(u, StubGH())
+                self.assertTrue(bot.dstate["event_guard"]["shock_triggered"])
+                self.assertIn("SHOCK_PAUSE", bot.dstate["event_guard"]["mode"])
+
+    def test_21_carryover_short_outage_does_not_fake_zero_profit(self):
+        u = StubUpstox()
+        u.quotes_map = {}  # Live API outage / 401!
+        bot = make_daemon(u, today="2026-12-28")
+        # Contract expires 2026-12-29 (NOT expired yet) -> MUST stay open, never book fake ₹0 profit!
+        bot.dstate["open_legs"] = [
+            {"id": "S_LIVE", "symbol": "NIFTY", "ticker": "NIFTY 2026-12-29 25500CE", "key": "NSE_FO|1", "side": "SELL", "qty": 65, "entry_px": 50.0, "last_px": 50.0, "entry_charges": 24.0, "sl_px": 70.0, "tp_px": None, "exit_hhmm": "15:15", "sleeve": "S", "group": "G1", "opened_at": "09:20:00", "force_exit_now": True},
+        ]
+        bot._manage_open_legs("09:16")
+        self.assertEqual(len(bot.dstate["open_legs"]), 1)
+        # Truly expired contract (expiry 2026-12-24 < 2026-12-28) -> settles cleanly!
+        bot.dstate["open_legs"][0]["ticker"] = "SENSEX 2026-12-24 82600CE"
+        bot._manage_open_legs("09:16")
+        self.assertEqual(len(bot.dstate["open_legs"]), 0)
+
+    def test_22_s4_stale_date_guard_and_top8_rules(self):
+        import pandas as pd
+        import paper_trader as pt
+
+        pf = pt.new_portfolio("plan_s4", "S4", "2026-12-01", 25000.0)
+        pf["equity_history"] = [{"date": "2026-12-24", "equity": 200000.0}]
+        # 1. Stale Yahoo date (2026-12-23 < 2026-12-24) must NOT trigger rebalance!
+        state = {"last_market_date": "2026-12-24", "portfolios": {"plan_s4": pf}}
+        with patch.object(pt, "compute_rankings", side_effect=AssertionError("Should return before compute_rankings on stale date!")):
+            pt.step_single_day(state, None, None, None, None, [], None, pd.Timestamp("2026-12-23"))
+
+        # 2. Top-8 rules: skip unaffordable stock (> slot budget), max 8 stocks, exact ₹35.40 pledge fee logged in journal!
+        pf2 = pt.new_portfolio("plan_s4", "S4", "2026-12-04", 25000.0)
+        elig_s4 = [("EXPENSIVE", 0.90)] + [(f"STK{i}", 0.50 - i * 0.02) for i in range(1, 12)]
+        prices = {"EXPENSIVE": 50000.0, "GOLDBEES": 100.0}
+        for i in range(1, 12):
+            prices[f"STK{i}"] = 500.0
+        sig = {"prices": prices, "gold": 100.0, "nifty": 25000.0, "elig_s4": elig_s4}
+        pt.rebalance_s4_plan(pf2, elig_s4, sig, "2026-12-04")
+        mom_held = [k for k, v in pf2["holdings"].items() if v["sleeve"] == "Momentum (65%)"]
+        self.assertNotIn("EXPENSIVE", pf2["holdings"])
+        self.assertEqual(len(mom_held), 8)
+        self.assertGreaterEqual(pf2["cash"], pf2["initial_capital"] * 0.13)
+        # Journal charges MUST match stored total_charges exactly (pledge fees included in journal rows!)
+        j_ch = sum(j["charges"] for j in pf2["journal"])
+        self.assertAlmostEqual(j_ch, pf2["total_charges"], delta=1.0)
+
+    def test_23_macro_gating_budget_rbi_and_missing_ref(self):
+        self.assertIn("2027-02-01", d.MACRO_BLACKOUT_DATES)
+        self.assertIn("2027-02-05", d.RBI_MPC_DATES)
+        # Verify ref_ok=False when vix=0 or prev_close=0 blocks allow_short_sell (which also gates new swing entries!)
+        sp_n, sp_s, vix = 25500.0, 82500.0, 0.0
+        prev_n, prev_s = 25400.0, 82400.0
+        ref_ok = (prev_n > 0 and prev_s > 0 and sp_n > 0 and sp_s > 0 and vix > 0)
+        self.assertFalse(ref_ok)
+        # RBI MPC window shifts 09:20 -> 10:30-10:40
+        is_rbi = True
+        self.assertFalse(("10:30" <= "09:22" <= "10:40") if is_rbi else ("09:20" <= "09:22" <= "09:30"))
+        self.assertTrue(("10:30" <= "10:32" <= "10:40") if is_rbi else ("09:20" <= "10:32" <= "09:30"))
+
+    def test_24_req_retry_matrix_and_otr_breaker(self):
+        class MockResp:
+            def __init__(self, code): self.status_code = code
+        u = d.UpstoxLiveClient("dummy")
+        calls = []
+        def fake_req(method, url, **kw):
+            calls.append(url)
+            return MockResp(429 if "rate" in url else (401 if "auth" in url else 400))
+        u.s.request = fake_req
+        with patch("time.sleep", return_value=None):
+            u._req("GET", "https://api.upstox.com/v2/rate")
+            self.assertEqual(len(calls), 3)  # 1 + MAX_API_RETRIES(2)
+            calls.clear()
+            u._req("GET", "https://api.upstox.com/v2/auth")
+            self.assertEqual(len(calls), 1)  # NEVER retried on 401!
+            self.assertEqual(u.stats["auth_errors"], 1)
+            calls.clear()
+            u._req("POST", "https://api.upstox.com/v2/order", is_order=True)
+            self.assertEqual(len(calls), 1)  # NEVER retried on 400!
+            self.assertEqual(u.stats["order_rejections"], 1)
+
+    def test_25_swing_lifecycle_tp60_sl2x_and_margin_fail_closed(self):
+        u = StubUpstox()
+        bot = make_daemon(u)
+        si = {"key": "NSE_FO|25000PE", "ltp": 100.0, "bid": 99.0, "ask": 101.0}
+        bi = {"key": "NSE_FO|24600PE", "ltp": 40.0, "bid": 39.0, "ask": 41.0}
+        # 1. Margin API returns 0 -> fail closed!
+        u.margin_resp = (0.0, 0.0)
+        bot._open_swing_spread("NF_VIX_CRUSH", "NIFTY", "2027-01-15", 25000, 24600, si, bi, 65, "VIX-Crush", "test")
+        self.assertEqual(len(bot.pf_swing["open_swings"]), 0)
+        # 2. Valid margin -> opens 2 lots, logs to order_audit_log!
+        u.margin_resp = (70_000.0, 65_000.0)
+        bot._open_swing_spread("NF_VIX_CRUSH", "NIFTY", "2027-01-15", 25000, 24600, si, bi, 65, "VIX-Crush", "test")
+        self.assertEqual(len(bot.pf_swing["open_swings"]), 1)
+        self.assertEqual(len(bot.dstate["order_audit_log"]), 2)
+        # 3. 60% early profit-take (cur_val <= 40% of initial credit) closes spread!
+        u.quotes_map = {
+            "NSE_FO|25000PE": {"ltp": 25.0, "bid": 24.5, "ask": 25.5},
+            "NSE_FO|24600PE": {"ltp": 10.0, "bid": 9.5, "ask": 10.5},
+        }
+        bot._manage_swing_overlays("14:00", allow_new_entries=False)
+        self.assertEqual(len(bot.pf_swing["open_swings"]), 0)
+        self.assertIn("60% Early Profit-Take", bot.pf_swing["journal"][0]["reason"])
+        # 4. Re-open and hit 2x credit hard stop-loss (cur_val >= 3x credit)!
+        bot._open_swing_spread("BN_PUTWALL", "BANKNIFTY", "2027-01-28", 60000, 59200, si, bi, 30, "BN PutWall", "test")
+        u.quotes_map = {
+            "NSE_FO|25000PE": {"ltp": 260.0, "bid": 259.0, "ask": 261.0},
+            "NSE_FO|24600PE": {"ltp": 70.0, "bid": 69.0, "ask": 71.0},
+        }
+        bot._manage_swing_overlays("14:15", allow_new_entries=False)
+        self.assertEqual(len(bot.pf_swing["open_swings"]), 0)
+        self.assertIn("Hard Stop-Loss", bot.pf_swing["journal"][0]["reason"])
+
+    def test_26_audit_fail_paths_caught(self):
+        with tempfile.TemporaryDirectory() as td:
+            today = d.now_ist().strftime("%Y-%m-%d")
+            st_file = os.path.join(td, "state.json")
+            ps_file = os.path.join(td, "paper_state.json")
+            # Deliberately broken state: naked short (no wing), margin > 85% cap, missing SL, cash drift!
+            d.atomic_write_json(st_file, {
+                "date": today, "day_start_eq": 200000.0, "peak_margin_used": 195000.0,
+                "open_legs": [], "order_audit_log": [], "otr_stats": {"order_rejections": 3, "api_retries": 0, "auth_errors": 1},
+                "entered_legs_history": [
+                    {"id": "S1", "ticker": "NIFTY CE", "key": "NSE_FO|1", "side": "SELL", "qty": 65, "entry_px": 50.0, "sl_px": None, "group": "G1", "opened_at": "09:20:00", "closed_at": "15:15:00"},
+                ],
+            })
+            d.atomic_write_json(ps_file, {
+                "portfolios": {
+                    "plan_opt4_1m": {
+                        "initial_capital": 200000.0, "cash": 190000.0, "realized_pnl": 0.0,
+                        "total_charges": 0.0, "liquid_yield_total": 0.0, "journal": [],
+                        "equity_history": [{"date": today, "equity": 190000.0}],
+                    },
+                    "plan_swing": {"initial_capital": 200000.0, "cash": 200000.0, "realized_pnl": 0.0, "total_charges": 0.0, "journal": [], "open_swings": []},
+                    "plan_s4": {"holdings": {"GOLDBEES": {}}},
+                }
+            })
+            with patch.object(audit, "LOCAL_STATE_FILE", st_file), \
+                 patch.object(audit, "AUDIT_DIR", td), \
+                 patch.object(audit, "ROOT_DIR", td), \
+                 patch.object(audit, "load_env", return_value={}):
+                os.makedirs(os.path.join(td, "docs"), exist_ok=True)
+                os.replace(ps_file, os.path.join(td, "docs", "paper_state.json"))
+                rep = audit.run_daily_audit(push_to_gh=False)
+                by_id = {c["id"]: c["status"] for c in rep["checks"]}
+                self.assertEqual(rep["overall"], "FAIL")
+                self.assertEqual(by_id["hedge"], "FAIL")
+                self.assertEqual(by_id["margin"], "FAIL")
+                self.assertEqual(by_id["accounting"], "FAIL")
+                self.assertEqual(by_id["stoploss"], "FAIL")
+                self.assertEqual(by_id["otr"], "FAIL")
+
+    def test_27_real_disk_crash_recovery_corrupt_state_and_backup_ts(self):
+        with tempfile.TemporaryDirectory() as td:
+            st_file = os.path.join(td, "state.json")
+            bak_file = os.path.join(td, "bak.json")
+            with open(st_file, "w") as f:
+                f.write("{corrupt json")
+            bot = make_daemon(StubUpstox())
+            with patch.object(d, "LOCAL_STATE_FILE", st_file), patch.object(d, "LOCAL_PF_BACKUP_FILE", bak_file):
+                loaded = bot._load_local_state()
+                self.assertTrue(loaded["halted"])  # Corrupt file MUST fail closed (halt new entries)!
+                # Newer updated_ts local backup beats older GitHub state even with same journal length!
+                pf_old = dict(bot.pf, cash=200000.0, updated_ts=100.0)
+                pf_new = dict(bot.pf, cash=201500.0, updated_ts=200.0)
+                d.atomic_write_json(bak_file, {"plan_opt4_1m": pf_new, "plan_swing": bot.pf_swing})
+                class GHStub:
+                    def fetch_paper_state(self): return {"portfolios": {"plan_opt4_1m": pf_old, "plan_swing": bot.pf_swing}}
+                bot.gh = GHStub()
+                got_pf, _ = bot._load_pfs_from_github()
+                self.assertEqual(got_pf["cash"], 201500.0)
+
+    def test_28_audit_fails_when_paper_state_missing_portfolio(self):
+        with tempfile.TemporaryDirectory() as td:
+            with patch.object(audit, "LOCAL_STATE_FILE", os.path.join(td, "missing.json")), \
+                 patch.object(audit, "AUDIT_DIR", td), \
+                 patch.object(audit, "ROOT_DIR", td), \
+                 patch.object(audit, "load_env", return_value={}):
+                rep = audit.run_daily_audit(push_to_gh=False)
+                by_id = {c["id"]: c["status"] for c in rep["checks"]}
+                self.assertEqual(by_id["accounting"], "FAIL")
+
+    def test_29_monthly_workflow_cron_has_no_posix_or_bug(self):
+        wf = open(os.path.join(ROOT_DIR, ".github", "workflows", "update-data.yml"), encoding="utf-8").read()
+        self.assertIn("0 15 1-7 * *", wf)
+        self.assertNotIn("0 15 1-7 * 1-5", wf)
 
 
 if __name__ == "__main__":

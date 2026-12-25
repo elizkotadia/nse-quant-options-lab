@@ -26,10 +26,10 @@ jobs:
           python-version: '3.12'
 
       - name: Install runtime dependencies
-        run: pip install --no-cache-dir pandas numpy requests
+        run: pip install --no-cache-dir pandas numpy requests matplotlib
 
       - name: Syntax check core scripts
         run: python -m py_compile gcp_fortress_live_daemon.py daily_live_readiness_audit.py paper_trader.py build_gh_pages.py kite_readonly_check.py
 
-      - name: Run 19 automated trading scenarios & edge-case tests
+      - name: Run 29 automated trading scenarios & edge-case tests
         run: python -m unittest discover -s tests -v

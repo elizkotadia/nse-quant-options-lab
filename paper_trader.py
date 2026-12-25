@@ -772,13 +772,16 @@ def step_pledged_dual_engine(pf: dict, sig: dict, df_idx_upto: pd.DataFrame, dt_
 def step_single_day(state: dict, c, h, l, v, equities, df_idx, dt: pd.Timestamp):
     dt_str = str(dt.date())
     ym = dt_str[:7]
+    pfs4 = state["portfolios"]["plan_s4"]
+    # Stale-date guard BEFORE rebalancing: never let an older Yahoo bar trigger a rebalance after a newer GCP EOD date!
+    if pfs4.get("equity_history") and pfs4["equity_history"][-1]["date"] > dt_str:
+        return
     sig = compute_rankings(c, h, l, v, equities, dt)
 
     # Core Equity Sleeve: Plan S4 (65% Top-8 M0 Exit>16 + 20% Gold + 15% Cash)
     # T+1 Pledge Safety: rebalance on 1st Friday of the month (weekday==4) so T+1 settlement lands Monday
-    # (never collides with Tuesday NIFTY or Thursday SENSEX expiry!), with fallback at day >= 5 if Friday was a holiday.
-    pfs4 = state["portfolios"]["plan_s4"]
-    if pfs4["last_rebal_month"] != ym and (dt.weekday() == 4 or dt.day >= 5):
+    # (never collides with Tuesday NIFTY or Thursday SENSEX expiry!), with fallback at day >= 7 if 1st Friday was a holiday.
+    if pfs4["last_rebal_month"] != ym and (dt.weekday() == 4 or dt.day >= 7):
         rebalance_s4_plan(pfs4, sig["elig_s4"], sig=sig, dt_str=dt_str)
         pfs4["last_rebal_month"] = ym
         pfs4["last_rebal_date"] = dt_str

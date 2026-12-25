@@ -709,12 +709,15 @@ class FortressLivePaperDaemon:
         self.prev_close = {"NIFTY": 0.0, "SENSEX": 0.0}
         self._refresh_reference_data()
 
-        # Macro Event-Day & Dynamic Shock Guard state
+        # Macro Event-Day & Dynamic Shock Guard state (PRESERVE same-day shock latch across restarts!)
         self.is_macro_blackout = (self.today in MACRO_BLACKOUT_DATES) or (self.today[5:] == "02-01")
         self.macro_reason = MACRO_BLACKOUT_DATES.get(self.today, "Union Budget Day" if self.today[5:] == "02-01" else "")
         self.is_rbi_mpc = self.today in RBI_MPC_DATES
         ev_mode = f"BLACKOUT ({self.macro_reason})" if self.is_macro_blackout else ("RBI_MPC (delay 09:20 -> 10:30)" if self.is_rbi_mpc else "NORMAL")
-        self.dstate["event_guard"] = {"mode": ev_mode, "shock_triggered": False}
+        if not self.dstate.get("event_guard", {}).get("shock_triggered"):
+            self.dstate["event_guard"] = {"mode": ev_mode, "shock_triggered": False}
+        else:
+            ev_mode = self.dstate["event_guard"].get("mode", ev_mode)
         self._save_local_state()
 
         log(
@@ -1100,11 +1103,14 @@ class FortressLivePaperDaemon:
             q = quotes.get(leg["key"])
             if not q or q["ltp"] <= 0:
                 if leg.get("force_exit_now"):
-                    # Carried-over expired contract with no live quote: settle at last_px/0 and remove so it doesn't hang forever!
-                    self.dstate["open_legs"] = [l for l in self.dstate["open_legs"] if l["id"] != leg["id"]]
-                    self._close_leg(leg, 0.0, "Expired Prior-Day Carryover Settlement")
-                    any_closed = True
-                    continue
+                    # Only settle at ₹0 if the option's expiry date in ticker is strictly BEFORE today (truly expired, NOT a live 401/429 outage!)
+                    parts = str(leg.get("ticker", "")).split()
+                    exp_s = parts[1] if len(parts) >= 2 and len(parts[1]) == 10 and parts[1][4] == "-" else ""
+                    if exp_s and exp_s < self.today:
+                        self.dstate["open_legs"] = still_open + ordered_legs[idx + 1:]
+                        self._close_leg(leg, 0.0, f"Expired Prior-Day Carryover Settlement ({exp_s})")
+                        any_closed = True
+                        continue
                 still_open.append(leg)
                 continue
             ltp = q["ltp"]
@@ -1591,7 +1597,7 @@ class FortressLivePaperDaemon:
                     self._save_local_state()
                     log(f"VOLATILITY SHOCK GUARD LATCHED: VIX={vix:.2f}, Move={max(nf_mv,sx_mv)*100:.2f}% — pausing all new short-option entries for the rest of today!")
 
-                allow_new_entries = (not self.dstate.get("halted"))
+                allow_new_entries = (not self.dstate.get("halted")) and (int(self.upstox.stats.get("order_rejections", 0)) < MAX_ORDER_REJECTIONS_PER_DAY)
                 allow_short_sell = allow_new_entries and ref_ok and (not self.is_macro_blackout) and (not vol_shock)
                 straddle_win = ("10:30" <= hhmm <= "10:40") if self.is_rbi_mpc else ("09:20" <= hhmm <= "09:30")
 
@@ -1616,8 +1622,8 @@ class FortressLivePaperDaemon:
                 # 4. ALWAYS run Live SL / TP / EOD square-off check (even if halted or blackout!)
                 self._manage_open_legs(hhmm)
 
-                # 5. ALWAYS run Swing exits; new swing entries blocked on blackout or halt!
-                self._manage_swing_overlays(hhmm, allow_new_entries=(allow_new_entries and not self.is_macro_blackout and not vol_shock))
+                # 5. ALWAYS run Swing exits; new swing entries gated by ref_ok + blackout + shock + halt!
+                self._manage_swing_overlays(hhmm, allow_new_entries=allow_short_sell)
 
                 # 6. Push immediately on any trade or every 15 min
                 self._sync_to_github(sp_n, sp_s, vix, force=False)
