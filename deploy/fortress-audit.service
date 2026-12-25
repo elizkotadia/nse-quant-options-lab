@@ -1,0 +1,10 @@
+[Unit]
+Description=FORTRESS-SEBI 12-Point Daily Live-Readiness Audit
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/quant-bot
+ExecStart=%h/quant-bot/.venv/bin/python %h/quant-bot/daily_live_readiness_audit.py
+StandardOutput=journal
+StandardError=journal

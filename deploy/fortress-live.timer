@@ -1,0 +1,10 @@
+[Unit]
+Description=Start FORTRESS-SEBI Daemon every weekday at 09:14 IST
+
+[Timer]
+OnCalendar=Mon..Fri 09:14:00 Asia/Kolkata
+Persistent=false
+Unit=fortress-live.service
+
+[Install]
+WantedBy=timers.target

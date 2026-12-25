@@ -50,6 +50,9 @@ except ImportError:
     PRODUCT_TYPE = "D"
     def now_ist(): return datetime.now(timezone(timedelta(hours=5, minutes=30)))
 
+from kite_live_executor import KiteLiveClient, OPEN_ORDER_STATUSES
+from ops_alerts import OpsNotifier
+
 EXPECTED_STATIC_IPV6 = "2600:1900:4000:1548::"
 AUDIT_DIR = os.path.join(ROOT_DIR, "audits")
 
@@ -90,12 +93,16 @@ def run_daily_audit(push_to_gh: bool = True) -> dict:
     if full_state is None:
         local_ps = os.path.join(ROOT_DIR, "docs", "paper_state.json")
         if os.path.exists(local_ps):
-            full_state = json.load(open(local_ps))
+            with open(local_ps, encoding="utf-8") as f:
+                full_state = json.load(f)
 
     pf = (full_state or {}).get("portfolios", {}).get("plan_opt4_1m", {})
     pf_sw = (full_state or {}).get("portfolios", {}).get("plan_swing", {})
     pf_s4 = (full_state or {}).get("portfolios", {}).get("plan_s4", {})
-    raw_dstate = json.load(open(LOCAL_STATE_FILE)) if os.path.exists(LOCAL_STATE_FILE) else {}
+    raw_dstate = {}
+    if os.path.exists(LOCAL_STATE_FILE):
+        with open(LOCAL_STATE_FILE, encoding="utf-8") as f:
+            raw_dstate = json.load(f)
     dstate_missing = not bool(raw_dstate)
     dstate_stale = bool(raw_dstate and raw_dstate.get("date") != today)
     dstate = raw_dstate if (raw_dstate.get("date") == today) else {}
@@ -310,19 +317,40 @@ def run_daily_audit(push_to_gh: bool = True) -> dict:
     hol = dstate.get("holiday_check") or {}
     evg = dstate.get("event_guard") or {}
     ev_lbl = evg.get("mode", "MISSING")
-    recon = dstate.get("broker_reconcile") or (upstox.get_broker_positions() if upstox else {})
+    exec_mode = str(dstate.get("execution_mode", "PAPER")).upper()
+    recon = dstate.get("broker_reconcile") or {}
+    # Always prefer a FRESH live Kite /portfolio/positions + /orders check when credentials exist!
+    k_key, k_tok = (env.get("KITE_API_KEY") or "").strip(), (env.get("KITE_ACCESS_TOKEN") or "").strip()
+    if k_key and k_tok:
+        kc = KiteLiveClient(k_key, k_tok)
+        pos_live = kc.get_positions()
+        ord_ok, ords = kc.get_orders()
+        open_fo_ords = [o for o in ords if str(o.get("exchange", "")).upper() in ("NFO", "BFO") and str(o.get("status", "")).upper() in OPEN_ORDER_STATUSES] if ord_ok else []
+        recon = {
+            "available": pos_live["available"] and ord_ok,
+            "ok": pos_live["available"] and ord_ok and (pos_live["open_count"] <= sum(len(sw.get("legs", [])) for sw in (pf_sw or {}).get("open_swings", []))) and (len(open_fo_ords) <= len((pf_sw or {}).get("open_swings", []))),
+            "broker_open_count": pos_live["open_count"],
+            "open_fo_orders": len(open_fo_ords),
+            "note": f"Fresh Kite check: {pos_live['open_count']} open F&O pos, {len(open_fo_ords)} live F&O orders" if (pos_live["available"] and ord_ok) else pos_live["note"],
+        }
+    elif not recon and upstox:
+        recon = upstox.get_broker_positions()
     if not hol.get("checked") and upstox:
         hol = upstox.check_exchange_holiday(today)
         hol["checked"] = True
-    if recon.get("available") and hhmm >= "15:25" and int(recon.get("open_count", 0)) > 0:
-        add_check("holiday_recon", "Holiday, Event & Broker Recon", "FAIL", f"Live broker reports {recon['open_count']} open position(s) after 15:25 IST!")
+    expected_swing_legs = sum(len(sw.get("legs", [])) for sw in (pf_sw or {}).get("open_swings", []))
+    broker_open = int(recon.get("broker_open_count", recon.get("open_count", 0)) or 0)
+    if exec_mode == "LIVE" and (not recon.get("available") or recon.get("ok") is False):
+        add_check("holiday_recon", "Holiday, Event & Broker Recon", "FAIL", f"LIVE MODE RECON FAILED: {recon.get('note', 'Broker /positions unavailable')}!")
+    elif recon.get("available") and hhmm >= "15:25" and (recon.get("ok") is False or broker_open > expected_swing_legs):
+        add_check("holiday_recon", "Holiday, Event & Broker Recon", "FAIL", f"Live broker reports {broker_open} open position(s) (expected <= {expected_swing_legs} swing legs) after 15:25 IST!")
     elif not hol.get("checked") or ev_lbl == "MISSING":
         add_check("holiday_recon", "Holiday, Event & Broker Recon", "WARN", f"Missing holiday/event state (hol={hol.get('checked')}, ev={ev_lbl}).")
     elif not recon.get("available"):
         # Be brutally honest: paper-mode read-only token CANNOT certify live broker reconciliation!
         add_check("holiday_recon", "Holiday, Event & Broker Recon", "WARN", f"PAPER MODE ONLY (no live broker /positions ACK) · Holiday: {hol.get('reason')} · EventGuard: {ev_lbl}")
     else:
-        add_check("holiday_recon", "Holiday, Event & Broker Recon", "PASS", f"LIVE RECON VERIFIED (0 open) · Holiday: {hol.get('reason')} · EventGuard: {ev_lbl}")
+        add_check("holiday_recon", "Holiday, Event & Broker Recon", "PASS", f"LIVE RECON VERIFIED ({recon.get('note', 'OK')}) · Holiday: {hol.get('reason')} · EventGuard: {ev_lbl}")
 
     # ── CHECK 12: Static IPv6, Token Health & Multi-Sleeve (Swing + S4) Integrity ──
     infra_warns = []
@@ -376,15 +404,23 @@ def run_daily_audit(push_to_gh: bool = True) -> dict:
     for c in checks:
         print(f"  [{c['status']:4s}] {c['name']:34s} | {c['detail']}")
 
-    # Push audit summary into docs/paper_state.json on GitHub Pages (reuse already-fetched state!)
-    if push_to_gh and gh and full_state:
+    # Push audit summary into docs/paper_state.json on GitHub Pages (re-fetch latest first so we never overwrite newer daemon state!)
+    if push_to_gh and gh:
         try:
-            if "plan_opt4_1m" in full_state.get("portfolios", {}):
-                full_state["portfolios"]["plan_opt4_1m"]["daily_audit"] = report
-                full_state["last_updated_ist"] = t_str
-                gh.push_paper_state(full_state, f"Daily Live-Readiness Audit ({today}): {overall} ({n_pass}/{len(checks)} PASS)")
+            fresh_state = gh.fetch_paper_state()
+            if "plan_opt4_1m" in fresh_state.get("portfolios", {}):
+                fresh_state["portfolios"]["plan_opt4_1m"]["daily_audit"] = report
+                fresh_state["last_updated_ist"] = t_str
+                gh.push_paper_state(fresh_state, f"Daily Live-Readiness Audit ({today}): {overall} ({n_pass}/{len(checks)} PASS)")
         except Exception as e:
             print(f"Audit GitHub push error: {e}")
+
+    # Optional Telegram / WhatsApp ops alert (silently no-op if unconfigured)
+    OpsNotifier(env).send(
+        "CRITICAL" if overall == "FAIL" else ("WARN" if overall == "WARN" else "INFO"),
+        f"15:26 Daily Audit: {overall} ({n_pass}/{len(checks)} PASS)",
+        "\n".join(f"[{c['status']}] {c['name']}: {c['detail']}" for c in checks if c["status"] != "PASS") or "All 12 checks passed.",
+    )
 
     return report
 

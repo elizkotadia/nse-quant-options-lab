@@ -1,0 +1,10 @@
+[Unit]
+Description=Run FORTRESS-SEBI 12-Point Audit every weekday at 15:26 IST
+
+[Timer]
+OnCalendar=Mon..Fri 15:26:00 Asia/Kolkata
+Persistent=false
+Unit=fortress-audit.service
+
+[Install]
+WantedBy=timers.target

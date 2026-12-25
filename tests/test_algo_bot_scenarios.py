@@ -20,6 +20,9 @@ sys.path.insert(0, ROOT_DIR)
 
 import gcp_fortress_live_daemon as d
 import daily_live_readiness_audit as audit
+import kite_live_executor as kle
+import kite_morning_auth as kma
+import ops_alerts as oa
 
 
 class StubUpstox(d.UpstoxLiveClient):
@@ -529,6 +532,895 @@ class TestClaudeExpandedScenarios(unittest.TestCase):
         wf = open(os.path.join(ROOT_DIR, ".github", "workflows", "update-data.yml"), encoding="utf-8").read()
         self.assertIn("0 15 1-7 * *", wf)
         self.assertNotIn("0 15 1-7 * 1-5", wf)
+
+
+SAMPLE_KITE_NFO_CSV = "\n".join([
+    "instrument_token,exchange_token,tradingsymbol,name,last_price,expiry,strike,tick_size,lot_size,instrument_type,segment,exchange",
+    "10001,1,NIFTY26DEC25500CE,NIFTY,100,2026-12-29,25500,0.05,65,CE,NFO-OPT,NFO",
+    "10002,2,NIFTY26DEC25500PE,NIFTY,95,2026-12-29,25500,0.05,65,PE,NFO-OPT,NFO",
+    "10003,3,NIFTY26DEC25900CE,NIFTY,5,2026-12-29,25900,0.05,65,CE,NFO-OPT,NFO",
+    "10004,4,NIFTY26DEC25100PE,NIFTY,4,2026-12-29,25100,0.05,65,PE,NFO-OPT,NFO",
+    "10005,5,NIFTY27JAN25000PE,NIFTY,100,2027-01-15,25000,0.05,65,PE,NFO-OPT,NFO",
+    "10006,6,NIFTY27JAN24600PE,NIFTY,40,2027-01-15,24600,0.05,65,PE,NFO-OPT,NFO",
+])
+
+SAMPLE_KITE_BFO_CSV = "\n".join([
+    "instrument_token,exchange_token,tradingsymbol,name,last_price,expiry,strike,tick_size,lot_size,instrument_type,segment,exchange",
+    "20001,1,SENSEX26DEC82900CE,SENSEX,45,2026-12-31,82900,0.05,20,CE,BFO-OPT,BFO",
+    "20002,2,SENSEX26DEC82100PE,SENSEX,42,2026-12-31,82100,0.05,20,PE,BFO-OPT,BFO",
+    "20003,3,SENSEX26DEC83900CE,SENSEX,3.5,2026-12-31,83900,0.05,20,CE,BFO-OPT,BFO",
+    "20004,4,SENSEX26DEC81100PE,SENSEX,3.0,2026-12-31,81100,0.05,20,PE,BFO-OPT,BFO",
+])
+
+
+class MockKiteBroker(kle.KiteLiveClient):
+    """Programmable in-memory Zerodha Kite Connect v3 broker simulator for Stage B fault injection."""
+    def __init__(self):
+        super().__init__("dummy_key", "dummy_tok", log_fn=lambda m: None)
+        self.orders = {}           # order_id -> dict
+        self.order_seq = []        # chronological list of placed order dicts
+        self.next_id = 100
+        self.margins = {"ok": True, "available_cash": 100_000.0, "raw_cash": 100_000.0, "collateral": 100_000.0, "net": 200_000.0, "utilised": 0.0, "effective_fo_margin": 200_000.0}
+        self.positions_resp = {"available": True, "open_count": 0, "positions": [], "all_fo_positions": [], "day_mtm": 0.0, "note": "Mock Kite 0 open"}
+        self.on_place = None       # optional hook(payload) -> (status_code_or_exc, custom_order_dict)
+        self.on_cancel = None      # optional hook(order_id)
+        self.on_modify = None      # optional hook(order_id, price)
+
+    def fetch_instruments_csv(self, exchange: str) -> str:
+        return SAMPLE_KITE_NFO_CSV if exchange == "NFO" else SAMPLE_KITE_BFO_CSV
+
+    def get_equity_margins(self) -> dict:
+        return dict(self.margins)
+
+    def get_positions(self) -> dict:
+        return dict(self.positions_resp)
+
+    def get_orders(self) -> tuple:
+        return True, list(self.orders.values())
+
+    def get_order_latest(self, order_id: str) -> dict:
+        return dict(self.orders.get(str(order_id), {}))
+
+    def place_order_idempotent(self, payload: dict, *, pre_check_tag: bool = True) -> dict:
+        if self.on_place is not None:
+            res = self.on_place(payload)
+            if res is not None:
+                return res
+        self.next_id += 1
+        oid = str(self.next_id)
+        is_sl = (payload.get("order_type") == "SL")
+        rec = {
+            "order_id": oid,
+            "tag": payload.get("tag", ""),
+            "tradingsymbol": payload["tradingsymbol"],
+            "exchange": payload["exchange"],
+            "transaction_type": payload["transaction_type"],
+            "order_type": payload["order_type"],
+            "product": payload["product"],
+            "quantity": int(payload["quantity"]),
+            "price": float(payload.get("price", 0.0)),
+            "trigger_price": float(payload.get("trigger_price", 0.0)),
+            "status": "TRIGGER PENDING" if is_sl else "COMPLETE",
+            "filled_quantity": 0 if is_sl else int(payload["quantity"]),
+            "average_price": 0.0 if is_sl else float(payload.get("price", 0.0)),
+        }
+        self.orders[oid] = rec
+        self.order_seq.append(dict(rec))
+        self.stats["orders_sent"] += 1
+        return {"ok": True, "order_id": oid, "recovered": False, "ambiguous": False, "error": ""}
+
+    def modify_order(self, order_id: str, *, price: float = None, trigger_price: float = None, order_type: str = None, quantity: int = None) -> bool:
+        if self.on_modify is not None:
+            return self.on_modify(str(order_id), price)
+        rec = self.orders.get(str(order_id))
+        if not rec:
+            return False
+        if price is not None:
+            rec["price"] = float(price)
+        return True
+
+    def cancel_order(self, order_id: str) -> bool:
+        if self.on_cancel is not None:
+            return self.on_cancel(str(order_id))
+        rec = self.orders.get(str(order_id))
+        if not rec:
+            return False
+        if rec["status"] not in kle.TERMINAL_ORDER_STATUSES:
+            rec["status"] = "CANCELLED"
+        return True
+
+
+def make_mapper_with_sample():
+    m = kle.KiteInstrumentMapper(tempfile.gettempdir())
+    m.load_from_csv_text(SAMPLE_KITE_NFO_CSV, exchange_filter="NFO")
+    m.load_from_csv_text(SAMPLE_KITE_BFO_CSV, exchange_filter="BFO")
+    m.loaded_date = "2026-12-28"
+    return m
+
+
+class TestStageBKiteLiveExecution(unittest.TestCase):
+    def test_30_double_guard_live_gate_and_segment_checks(self):
+        # 1. --live without LIVE_TRADING_ENABLED=true MUST fail closed!
+        with self.assertRaises(RuntimeError) as ctx:
+            d.build_live_executor_if_enabled(True, {"KITE_API_KEY": "k", "KITE_ACCESS_TOKEN": "t"}, "2026-12-28")
+        self.assertIn("LIVE_TRADING_ENABLED=true", str(ctx.exception))
+
+        # 2. Stale KITE_TOKEN_DATE fails closed!
+        kc = kle.KiteLiveClient("k", "t", log_fn=lambda m: None)
+        chk_stale = kc.verify_live_ready(token_date="2026-12-27", today_str="2026-12-28")
+        self.assertFalse(chk_stale["ok"])
+        self.assertIn("Stale", chk_stale["reason"])
+
+        # 3. Missing BFO/NFO segment fails closed!
+        class FakeResp:
+            status_code = 200
+            def json(self): return {"data": {"user_id": "FWZ175", "exchanges": ["NSE", "BSE"], "products": ["CNC", "MIS"]}}
+        kc._get = lambda path, **kw: FakeResp()
+        chk_seg = kc.verify_live_ready(token_date="2026-12-28", today_str="2026-12-28")
+        self.assertFalse(chk_seg["ok"])
+        self.assertIn("NFO", chk_seg["reason"])
+
+    def test_31_kite_instruments_csv_mapper_and_live_lot_sizes(self):
+        m = make_mapper_with_sample()
+        c_nf = m.resolve("NIFTY", "2026-12-29", 25500, "CE")
+        c_sx = m.resolve("SENSEX", "2026-12-31", 82900, "CE")
+        self.assertEqual(c_nf["tradingsymbol"], "NIFTY26DEC25500CE")
+        self.assertEqual(c_nf["lot_size"], 65)
+        self.assertEqual(c_sx["exchange"], "BFO")
+        self.assertEqual(c_sx["lot_size"], 20)
+        self.assertEqual(m.resolve_ticker("SENSEX 2026-12-31 82900CE")["tradingsymbol"], "SENSEX26DEC82900CE")
+        self.assertIsNone(m.resolve("NIFTY", "2026-12-29", 99999, "CE"))
+
+    def test_32_idempotent_post_timeout_recovers_existing_order_zero_duplicates(self):
+        kc = kle.KiteLiveClient("k", "t", log_fn=lambda m: None)
+        tag = kle.make_order_tag("2026-12-28", "SENSEX_1300_WCE", "W1S0")
+        self.assertTrue(tag.isalnum() and len(tag) <= 20)
+        post_calls = []
+
+        def fake_req(method, url, **kw):
+            if method == "POST":
+                post_calls.append(kw.get("data"))
+                raise kle.requests.Timeout("Gateway 504 timeout after broker accepted")
+            class _R:
+                status_code = 200
+                text = ""
+                def json(self):
+                    if not post_calls:
+                        return {"data": []}  # Pre-POST check sees empty book
+                    return {"data": [{
+                        "order_id": "998877", "tag": tag, "status": "COMPLETE",
+                        "exchange": "BFO", "tradingsymbol": "SENSEX26DEC83900CE",
+                        "transaction_type": "BUY", "quantity": 20,
+                    }]}
+            return _R()
+
+        kc.s.request = fake_req
+        with patch("time.sleep", return_value=None):
+            res = kc.place_order_idempotent({"exchange": "BFO", "tradingsymbol": "SENSEX26DEC83900CE", "transaction_type": "BUY", "order_type": "LIMIT", "quantity": 20, "price": 4.0, "product": "NRML", "validity": "DAY", "tag": tag})
+        self.assertTrue(res["ok"])
+        self.assertTrue(res["recovered"])
+        self.assertEqual(res["order_id"], "998877")
+        # CRITICAL: Exactly 1 POST was sent — ZERO duplicate orders!
+        self.assertEqual(len(post_calls), 1)
+        self.assertEqual(kc.stats["idempotent_recoveries"], 1)
+
+    def test_33_post_400_rejection_never_retried_trips_otr(self):
+        kc = kle.KiteLiveClient("k", "t", log_fn=lambda m: None)
+        calls = []
+        class _R400:
+            status_code = 400
+            text = "Insufficient funds"
+        def fake_req(method, url, **kw):
+            calls.append(method)
+            return _R400()
+        kc.s.request = fake_req
+        tag = kle.make_order_tag("2026-12-28", "S1", "E0")
+        res = kc.place_order_idempotent({"tag": tag}, pre_check_tag=False)
+        self.assertFalse(res["ok"])
+        self.assertEqual(len(calls), 1)  # NEVER retried on 400!
+        self.assertEqual(kc.stats["order_rejections"], 1)
+
+    def test_34_live_wing_partial_fill_aborts_shorts_and_unwinds_wing(self):
+        bk = MockKiteBroker()
+        mapper = make_mapper_with_sample()
+        ex = kle.KiteLiveExecutor(bk, mapper, poll_interval_secs=0.0, fill_timeout_secs=0.0, log_fn=lambda m: None)
+
+        # Make PE wing reject so only CE wing fills!
+        def reject_pe_wing(payload):
+            if payload["tradingsymbol"] == "SENSEX26DEC81100PE" and payload["transaction_type"] == "BUY":
+                bk.stats["order_rejections"] += 1
+                return {"ok": False, "order_id": "", "recovered": False, "error": "PE wing rejected"}
+            return None
+        bk.on_place = reject_pe_wing
+
+        ch = sample_sensex_chain()
+        res = ex.enter_hedged_straddle_live(
+            tag="SENSEX_1300", symbol="SENSEX", expiry="2026-12-31", qty=40,
+            cw_k=83900, cw_info=ch[(83900, "CE")], pw_k=81100, pw_info=ch[(81100, "PE")],
+            ce_k=82900, ce_info=ch[(82900, "CE")], pe_k=82100, pe_info=ch[(82100, "PE")],
+            sl_pct=3.0, date_str="2026-12-28",
+        )
+        self.assertFalse(res["ok"])
+        self.assertTrue(res["aborted"])
+        # Placed ONLY BUY CE wing + SELL CE wing unwind — ZERO short orders placed!
+        syms = [(o["transaction_type"], o["tradingsymbol"]) for o in bk.order_seq]
+        self.assertEqual(syms, [("BUY", "SENSEX26DEC83900CE"), ("SELL", "SENSEX26DEC83900CE")])
+
+    def test_35_live_happy_path_wing_first_short_second_and_broker_sl(self):
+        bk = MockKiteBroker()
+        mapper = make_mapper_with_sample()
+        ex = kle.KiteLiveExecutor(bk, mapper, poll_interval_secs=0.0, fill_timeout_secs=0.0, log_fn=lambda m: None)
+        ch = sample_sensex_chain()
+        res = ex.enter_hedged_straddle_live(
+            tag="SENSEX_1300", symbol="SENSEX", expiry="2026-12-31", qty=40,
+            cw_k=83900, cw_info=ch[(83900, "CE")], pw_k=81100, pw_info=ch[(81100, "PE")],
+            ce_k=82900, ce_info=ch[(82900, "CE")], pe_k=82100, pe_info=ch[(82100, "PE")],
+            sl_pct=3.0, date_str="2026-12-28",
+        )
+        self.assertTrue(res["ok"])
+        self.assertFalse(res["halt_required"])
+        # Sequence: BUY WCE, BUY WPE, SELL CE, BUY SL CE, SELL PE, BUY SL PE!
+        seq = [(o["transaction_type"], o["order_type"], o["tradingsymbol"]) for o in bk.order_seq]
+        self.assertEqual(seq, [
+            ("BUY", "LIMIT", "SENSEX26DEC83900CE"),
+            ("BUY", "LIMIT", "SENSEX26DEC81100PE"),
+            ("SELL", "LIMIT", "SENSEX26DEC82900CE"),
+            ("BUY", "SL", "SENSEX26DEC82900CE"),
+            ("SELL", "LIMIT", "SENSEX26DEC82100PE"),
+            ("BUY", "SL", "SENSEX26DEC82100PE"),
+        ])
+        for o in bk.order_seq:
+            self.assertEqual(o["product"], "NRML")
+            if o["order_type"] == "SL":
+                self.assertGreater(o["price"], o["trigger_price"])
+
+    def test_36_broker_sl_placement_failure_immediately_squares_off_short(self):
+        bk = MockKiteBroker()
+        mapper = make_mapper_with_sample()
+        ex = kle.KiteLiveExecutor(bk, mapper, poll_interval_secs=0.0, fill_timeout_secs=0.0, log_fn=lambda m: None)
+
+        def fail_ce_sl(payload):
+            if payload["order_type"] == "SL" and payload["tradingsymbol"] == "SENSEX26DEC82900CE":
+                return {"ok": False, "order_id": "", "recovered": False, "error": "SL rejected"}
+            return None
+        bk.on_place = fail_ce_sl
+
+        ch = sample_sensex_chain()
+        res = ex.enter_hedged_straddle_live(
+            tag="SENSEX_1300", symbol="SENSEX", expiry="2026-12-31", qty=40,
+            cw_k=83900, cw_info=ch[(83900, "CE")], pw_k=81100, pw_info=ch[(81100, "PE")],
+            ce_k=82900, ce_info=ch[(82900, "CE")], pe_k=82100, pe_info=ch[(82100, "PE")],
+            sl_pct=3.0, date_str="2026-12-28",
+        )
+        self.assertTrue(res["halt_required"])
+        # CE short was immediately squared off (BUY LIMIT), and orphan WCE unwound!
+        ce_orders = [(o["transaction_type"], o["order_type"]) for o in bk.order_seq if o["tradingsymbol"] == "SENSEX26DEC82900CE"]
+        self.assertEqual(ce_orders, [("SELL", "LIMIT"), ("BUY", "LIMIT")])
+        # Only protected PE pair remains open!
+        open_roles = [l["role"] for l in res["opened_legs"]]
+        self.assertEqual(open_roles, ["WPE", "PE"])
+
+    def test_37_broker_sl_already_filled_before_1515_zero_duplicate_buy(self):
+        bk = MockKiteBroker()
+        mapper = make_mapper_with_sample()
+        ex = kle.KiteLiveExecutor(bk, mapper, poll_interval_secs=0.0, fill_timeout_secs=0.0, log_fn=lambda m: None)
+        # Simulate broker SL already filled at ₹175.00 BEFORE 15:15 exit runs!
+        bk.orders["501"] = {"order_id": "501", "status": "COMPLETE", "filled_quantity": 40, "average_price": 175.0}
+        leg = {"id": "S1", "ticker": "SENSEX 2026-12-31 82900CE", "side": "SELL", "qty": 40, "sl_order_ids": ["501"]}
+        res = ex.close_leg_live(leg, {"ltp": 176.0, "bid": 175.0, "ask": 177.0}, date_str="2026-12-28", reason="15:15 EOD")
+        self.assertTrue(res["ok"])
+        self.assertTrue(res["via_broker_sl"])
+        self.assertEqual(res["avg_price"], 175.0)
+        # CRITICAL: ZERO new BUY orders sent (no accidental reverse LONG!)
+        self.assertEqual(len(bk.order_seq), 0)
+
+    def test_38_race_condition_sl_partially_fills_during_cancel(self):
+        bk = MockKiteBroker()
+        mapper = make_mapper_with_sample()
+        ex = kle.KiteLiveExecutor(bk, mapper, poll_interval_secs=0.0, fill_timeout_secs=0.0, log_fn=lambda m: None)
+        bk.orders["601"] = {"order_id": "601", "status": "TRIGGER PENDING", "filled_quantity": 0, "average_price": 0.0}
+
+        def race_fill_on_cancel(oid):
+            # 20 out of 80 filled in the millisecond before cancel arrived!
+            bk.orders[oid]["status"] = "CANCELLED"
+            bk.orders[oid]["filled_quantity"] = 20
+            bk.orders[oid]["average_price"] = 180.0
+            return True
+        bk.on_cancel = race_fill_on_cancel
+
+        leg = {"id": "S1", "ticker": "SENSEX 2026-12-31 82900CE", "side": "SELL", "qty": 80, "sl_order_ids": ["601"]}
+        res = ex.close_leg_live(leg, {"ltp": 182.0, "bid": 181.0, "ask": 183.0}, date_str="2026-12-28", reason="15:15 EOD")
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["closed_qty"], 80)
+        # Only 60 remaining qty sent as new BUY order (20 already closed by SL!)
+        self.assertEqual(len(bk.order_seq), 1)
+        self.assertEqual(bk.order_seq[0]["quantity"], 60)
+
+    def test_39_exit_limit_order_escalates_within_otr_band_until_filled(self):
+        bk = MockKiteBroker()
+        mapper = make_mapper_with_sample()
+        ex = kle.KiteLiveExecutor(bk, mapper, poll_interval_secs=0.0, fill_timeout_secs=0.0, log_fn=lambda m: None)
+
+        def open_first(payload):
+            bk.next_id += 1
+            oid = str(bk.next_id)
+            bk.orders[oid] = {"order_id": oid, "status": "OPEN", "filled_quantity": 0, "average_price": 0.0, "price": payload["price"]}
+            bk.order_seq.append(dict(bk.orders[oid]))
+            return {"ok": True, "order_id": oid, "recovered": False, "error": ""}
+
+        modified_prices = []
+        def fill_on_modify(oid, new_px):
+            modified_prices.append(new_px)
+            bk.orders[oid]["status"] = "COMPLETE"
+            bk.orders[oid]["filled_quantity"] = 20
+            bk.orders[oid]["average_price"] = new_px
+            return True
+
+        bk.on_place = open_first
+        bk.on_modify = fill_on_modify
+        c = mapper.resolve("SENSEX", "2026-12-31", 82900, "CE")
+        res = ex.execute_limit_order(c, "BUY", 20, {"ltp": 50.0, "bid": 49.5, "ask": 50.5}, date_str="2026-12-28", leg_id="E1", escalate_on_timeout=True)
+        self.assertTrue(res["ok"])
+        self.assertEqual(len(modified_prices), 1)
+        self.assertTrue(kle.is_within_sebi_otr_band(modified_prices[0], 50.0))
+
+    def test_40_startup_broker_position_mismatch_fails_closed(self):
+        bk = MockKiteBroker()
+        # Unexpected open short at Zerodha that is NOT in local_state!
+        bk.positions_resp = {
+            "available": True, "open_count": 1, "day_mtm": -500.0, "note": "1 open",
+            "positions": [{"exchange": "NFO", "tradingsymbol": "NIFTY26DEC25500CE", "quantity": -65, "pnl": -500.0}],
+            "all_fo_positions": [{"exchange": "NFO", "tradingsymbol": "NIFTY26DEC25500CE", "quantity": -65, "pnl": -500.0}],
+        }
+        ex = kle.KiteLiveExecutor(bk, make_mapper_with_sample(), poll_interval_secs=0.0, fill_timeout_secs=0.0, log_fn=lambda m: None)
+        with tempfile.TemporaryDirectory() as td:
+            st_file = os.path.join(td, "state.json")
+            bak_file = os.path.join(td, "bak.json")
+            today = d.now_ist().strftime("%Y-%m-%d")
+            d.atomic_write_json(bak_file, {"saved_ts": time.time(), "plan_opt4_1m": make_daemon(StubUpstox(), today=today).pf, "plan_swing": make_daemon(StubUpstox(), today=today).pf_swing})
+            class StubGH:
+                def fetch_paper_state(self): raise RuntimeError("offline")
+            u = StubUpstox()
+            u.get_expiries = lambda k: [today]
+            u.get_daily_closes = lambda k, days_back=10, exclude_today=True: [25500.0]
+            with patch.object(d, "LOCAL_STATE_FILE", st_file), patch.object(d, "LOCAL_PF_BACKUP_FILE", bak_file):
+                bot = d.FortressLivePaperDaemon(u, StubGH(), live_mode=True, kite_executor=ex)
+                self.assertTrue(bot.dstate["halted"])
+                self.assertFalse(bot.dstate["broker_reconcile"]["ok"])
+
+    def test_41_sebi_50_50_collateral_cap_and_unified_live_kill_switch(self):
+        # 1. SEBI 50:50 rule: ₹40k cash + ₹1.6L collateral = ₹2L net, BUT effective_fo_margin capped at 2*cash = ₹80k!
+        kc = kle.KiteLiveClient("k", "t", log_fn=lambda m: None)
+        class _RM:
+            status_code = 200
+            def json(self):
+                return {"data": {"available": {"cash": 40000.0, "live_balance": 40000.0, "collateral": 160000.0}, "utilised": {"debits": 0.0}, "net": 200000.0}}
+        kc._get = lambda path, **kw: _RM()
+        m = kc.get_equity_margins()
+        self.assertEqual(m["effective_fo_margin"], 80_000.0)
+
+        # 2. Unified live kill-switch triggers when live broker day_mtm <= -4% (even if local intraday cash is flat!)
+        bk = MockKiteBroker()
+        bk.positions_resp = {"available": True, "open_count": 1, "positions": [], "all_fo_positions": [], "day_mtm": -8500.0, "note": "Live loss"}
+        ex = kle.KiteLiveExecutor(bk, make_mapper_with_sample(), poll_interval_secs=0.0, fill_timeout_secs=0.0, log_fn=lambda m: None)
+        u = StubUpstox()
+        u.quotes_map = {"BSE_FO|82900CE": {"ltp": 45.0, "bid": 44.5, "ask": 45.5}}
+        bot = make_daemon(u, cash=200_000.0)
+        bot.live_mode = True
+        bot.kite_exec = ex
+        bot.last_broker_poll_ts = 0.0
+        bot.dstate["open_legs"] = [{
+            "id": "S1", "symbol": "SENSEX", "ticker": "SENSEX 2026-12-31 82900CE", "key": "BSE_FO|82900CE",
+            "side": "SELL", "qty": 20, "entry_px": 45.0, "last_px": 45.0, "entry_charges": 24.0,
+            "sl_px": 180.0, "tp_px": None, "exit_hhmm": "15:15", "sleeve": "HZ", "group": "G1", "opened_at": "13:00:00",
+        }]
+        bot._manage_open_legs("13:30")
+        self.assertTrue(bot.dstate["halted"])
+        self.assertEqual(len(bot.dstate["open_legs"]), 0)
+
+    def test_42_2027_holiday_calendar_and_fail_closed_exit_only_mode(self):
+        class OfflineUpstox(d.UpstoxLiveClient):
+            def __init__(self): super().__init__("dummy")
+            def _req(self, *a, **kw): return None
+        u = OfflineUpstox()
+        self.assertTrue(u.check_exchange_holiday("2027-01-26")["is_holiday"])
+        self.assertTrue(u.check_exchange_holiday("2027-03-22")["is_holiday"])
+        self.assertTrue(u.check_exchange_holiday("2027-10-29")["is_holiday"])
+        self.assertFalse(u.check_exchange_holiday("2027-01-04")["is_holiday"])
+
+        # Unknown year (2028) + offline API + open swing -> stays active in EXIT-ONLY mode (halted=True, is_holiday=False)!
+        with tempfile.TemporaryDirectory() as td:
+            st_file = os.path.join(td, "state.json")
+            bak_file = os.path.join(td, "bak.json")
+            pf_base = make_daemon(StubUpstox(), today="2028-05-10").pf
+            pf_sw = make_daemon(StubUpstox(), today="2028-05-10").pf_swing
+            pf_sw["open_swings"] = [{"tag": "NF_VIX_CRUSH", "symbol": "NIFTY", "expiry": "2028-05-18", "sleeve": "S", "init_credit": 2000.0, "margin_used": 50000.0, "legs": []}]
+            d.atomic_write_json(bak_file, {"saved_ts": time.time(), "plan_opt4_1m": pf_base, "plan_swing": pf_sw})
+            class StubGH:
+                def fetch_paper_state(self): raise RuntimeError("offline")
+            u2 = StubUpstox()
+            u2.holiday_resp = {"is_holiday": True, "nse_open": False, "bse_open": False, "reason": "FAIL-CLOSED", "source": "fail_closed"}
+            u2.get_expiries = lambda k: []
+            u2.get_daily_closes = lambda k, days_back=10, exclude_today=True: []
+            with patch.object(d, "LOCAL_STATE_FILE", st_file), patch.object(d, "LOCAL_PF_BACKUP_FILE", bak_file):
+                bot = d.FortressLivePaperDaemon(u2, StubGH())
+                self.assertFalse(bot.is_holiday)
+                self.assertTrue(bot.dstate["halted"])
+
+    def test_43_daily_audit_live_mode_kite_reconciliation(self):
+        with tempfile.TemporaryDirectory() as td:
+            today = d.now_ist().strftime("%Y-%m-%d")
+            st_file = os.path.join(td, "state.json")
+            os.makedirs(os.path.join(td, "docs"), exist_ok=True)
+            ps_file = os.path.join(td, "docs", "paper_state.json")
+            d.atomic_write_json(ps_file, {
+                "portfolios": {
+                    "plan_opt4_1m": {"initial_capital": 200000.0, "cash": 200000.0, "realized_pnl": 0.0, "total_charges": 0.0, "liquid_yield_total": 0.0, "journal": [], "equity_history": [{"date": today, "equity": 200000.0}]},
+                    "plan_swing": {"initial_capital": 200000.0, "cash": 200000.0, "realized_pnl": 0.0, "total_charges": 0.0, "liquid_yield_total": 0.0, "journal": [], "open_swings": []},
+                    "plan_s4": {"holdings": {"GOLDBEES": {}}},
+                }
+            })
+            # Case A: LIVE mode with broker unavailable -> Check 11 MUST FAIL!
+            d.atomic_write_json(st_file, {
+                "date": today, "execution_mode": "LIVE", "day_start_eq": 200000.0, "open_legs": [],
+                "holiday_check": {"checked": True, "reason": "Trading Day"},
+                "event_guard": {"mode": "NORMAL"},
+                "broker_reconcile": {"available": False, "ok": False, "note": "Kite 401 expired"},
+            })
+            with patch.object(audit, "LOCAL_STATE_FILE", st_file), patch.object(audit, "AUDIT_DIR", td), patch.object(audit, "ROOT_DIR", td), patch.object(audit, "load_env", return_value={}):
+                rep_fail = audit.run_daily_audit(push_to_gh=False)
+                by_id = {c["id"]: c["status"] for c in rep_fail["checks"]}
+                self.assertEqual(by_id["holiday_recon"], "FAIL")
+
+            # Case B: LIVE mode with Kite verified 0 open -> Check 11 MUST PASS!
+            d.atomic_write_json(st_file, {
+                "date": today, "execution_mode": "LIVE", "day_start_eq": 200000.0, "open_legs": [],
+                "holiday_check": {"checked": True, "reason": "Trading Day"},
+                "event_guard": {"mode": "NORMAL"},
+                "broker_reconcile": {"available": True, "ok": True, "broker_open_count": 0, "note": "Kite live positions matched (0 open F&O)"},
+            })
+            with patch.object(audit, "LOCAL_STATE_FILE", st_file), patch.object(audit, "AUDIT_DIR", td), patch.object(audit, "ROOT_DIR", td), patch.object(audit, "load_env", return_value={}):
+                rep_pass = audit.run_daily_audit(push_to_gh=False)
+                by_id = {c["id"]: c["status"] for c in rep_pass["checks"]}
+                self.assertEqual(by_id["holiday_recon"], "PASS")
+
+    def test_44_ops_alerts_sanitizes_secrets_and_noops_safely(self):
+        n = oa.OpsNotifier({})
+        self.assertFalse(n.enabled)
+        self.assertFalse(n.send("INFO", "Test", "Body"))
+        clean = oa.sanitize_alert_text("Err: Authorization Bearer abc.def.ghi and token mykey:mysecret and ghp_1234567890ABCDEF")
+        self.assertNotIn("abc.def.ghi", clean)
+        self.assertNotIn("mysecret", clean)
+        self.assertNotIn("ghp_1234567890ABCDEF", clean)
+        self.assertIn("[REDACTED]", clean)
+
+    def test_45_kill_switch_never_mixes_broker_net_with_paper_cash(self):
+        bk = MockKiteBroker()
+        # Zerodha net is ₹2,50,000 while local paper cash is ₹2,00,000 — ZERO loss on either account!
+        bk.margins["net"] = 250_000.0
+        bk.positions_resp = {"available": True, "open_count": 0, "positions": [], "all_fo_positions": [], "day_mtm": 0.0, "note": "flat"}
+        ex = kle.KiteLiveExecutor(bk, make_mapper_with_sample(), poll_interval_secs=0.0, fill_timeout_secs=0.0, log_fn=lambda m: None)
+        u = StubUpstox()
+        u.quotes_map = {"BSE_FO|82900CE": {"ltp": 45.0, "bid": 44.5, "ask": 45.5}}
+        bot = make_daemon(u, cash=200_000.0)
+        bot.live_mode = True
+        bot.kite_exec = ex
+        bot.dstate["day_start_eq"] = 200_000.0
+        bot.dstate["broker_day_start_eq"] = 250_000.0
+        bot.dstate["open_legs"] = [{
+            "id": "S1", "symbol": "SENSEX", "ticker": "SENSEX 2026-12-31 82900CE", "key": "BSE_FO|82900CE",
+            "side": "SELL", "qty": 20, "entry_px": 45.0, "last_px": 45.0, "entry_charges": 24.0,
+            "sl_px": 180.0, "tp_px": None, "exit_hhmm": "15:15", "sleeve": "HZ", "group": "G1", "opened_at": "13:00:00",
+        }]
+        bot._manage_open_legs("13:30")
+        self.assertFalse(bot.dstate["halted"])
+        self.assertEqual(len(bot.dstate["open_legs"]), 1)
+
+    def test_46_partial_sl_fill_and_failed_buyback_never_double_counted(self):
+        bk = MockKiteBroker()
+        mapper = make_mapper_with_sample()
+        ex = kle.KiteLiveExecutor(bk, mapper, poll_interval_secs=0.0, fill_timeout_secs=0.0, log_fn=lambda m: None)
+        # Short 80, SL already filled 40 on cancel, buyback of remaining 40 fails!
+        bk.orders["701"] = {"order_id": "701", "status": "TRIGGER PENDING", "filled_quantity": 0, "average_price": 0.0}
+        def partial_fill_on_cancel(oid):
+            bk.orders[oid]["status"] = "CANCELLED"
+            bk.orders[oid]["filled_quantity"] = 40
+            bk.orders[oid]["average_price"] = 180.0
+            return True
+        def reject_buyback(payload):
+            if payload["order_type"] == "LIMIT" and payload["transaction_type"] == "BUY":
+                return {"ok": False, "order_id": "", "recovered": False, "ambiguous": False, "error": "RMS reject"}
+            return None
+        bk.on_cancel = partial_fill_on_cancel
+        bk.on_place = reject_buyback
+
+        u = StubUpstox()
+        u.quotes_map = {
+            "BSE_FO|82900CE": {"ltp": 185.0, "bid": 184.0, "ask": 186.0},
+            "BSE_FO|83900CE": {"ltp": 25.0, "bid": 24.0, "ask": 26.0},
+        }
+        bot = make_daemon(u, cash=200_000.0)
+        bot.live_mode = True
+        bot.kite_exec = ex
+        bot.dstate["open_legs"] = [
+            {"id": "G1_WCE", "symbol": "SENSEX", "ticker": "SENSEX 2026-12-31 83900CE", "key": "BSE_FO|83900CE", "side": "BUY", "qty": 80, "entry_px": 3.5, "last_px": 25.0, "entry_charges": 24.0, "sl_px": None, "tp_px": None, "exit_hhmm": "15:15", "sleeve": "HZ", "group": "G1", "opened_at": "13:00:00"},
+            {"id": "G1_CE", "symbol": "SENSEX", "ticker": "SENSEX 2026-12-31 82900CE", "key": "BSE_FO|82900CE", "side": "SELL", "qty": 80, "entry_px": 45.0, "last_px": 185.0, "entry_charges": 24.0, "sl_px": 180.0, "tp_px": None, "exit_hhmm": "15:15", "sleeve": "HZ", "group": "G1", "opened_at": "13:00:00", "sl_order_ids": ["701"], "sl_order_date": "2026-12-28"},
+        ]
+        bot._manage_open_legs("15:15")
+        # Short drops from 80 -> 40, new protective SL re-placed on remaining 40, wing STILL OPEN (never released)!
+        shorts = [l for l in bot.dstate["open_legs"] if l["side"] == "SELL"]
+        wings = [l for l in bot.dstate["open_legs"] if l["side"] == "BUY"]
+        self.assertEqual(len(shorts), 1)
+        self.assertEqual(shorts[0]["qty"], 40)
+        self.assertEqual(shorts[0]["sl_accounted_qty"].get("701"), 40)
+        self.assertEqual(len(wings), 1)
+        self.assertTrue(len(shorts[0]["sl_order_ids"]) == 1)  # Re-placed fresh SL on remaining 40!
+        # Next poll: old SL 701 is NOT double-counted — short stays open at 40!
+        bot._manage_open_legs("15:15")
+        self.assertEqual([l for l in bot.dstate["open_legs"] if l["side"] == "SELL"][0]["qty"], 40)
+
+    def test_47_partial_swing_close_persists_reduced_qty_no_overclose(self):
+        bk = MockKiteBroker()
+        mapper = make_mapper_with_sample()
+        ex = kle.KiteLiveExecutor(bk, mapper, poll_interval_secs=0.0, fill_timeout_secs=0.0, log_fn=lambda m: None)
+        first_call = [True]
+        def partial_first_buy(payload):
+            if payload["transaction_type"] == "BUY" and payload["order_type"] == "LIMIT" and first_call[0]:
+                first_call[0] = False
+                bk.next_id += 1
+                oid = str(bk.next_id)
+                bk.orders[oid] = {"order_id": oid, "status": "CANCELLED", "filled_quantity": 65, "average_price": 25.0}
+                bk.order_seq.append(dict(payload, order_id=oid, filled_quantity=65))
+                return {"ok": True, "order_id": oid, "recovered": False, "ambiguous": False, "error": ""}
+            return None
+        bk.on_place = partial_first_buy
+
+        u = StubUpstox()
+        u.quotes_map = {
+            "NSE_FO|25000PE": {"ltp": 25.0, "bid": 24.5, "ask": 25.5},
+            "NSE_FO|24600PE": {"ltp": 10.0, "bid": 9.5, "ask": 10.5},
+        }
+        bot = make_daemon(u)
+        bot.live_mode = True
+        bot.kite_exec = ex
+        bot.pf_swing["open_swings"] = [{
+            "tag": "NF_VIX_CRUSH", "symbol": "NIFTY", "expiry": "2027-01-15", "sleeve": "VIX", "init_credit": 7800.0, "margin_used": 70000.0,
+            "legs": [
+                {"ticker": "NIFTY 2027-01-15 24600PE", "key": "NSE_FO|24600PE", "side": "BUY", "qty": 130, "entry_px": 40.0, "last_px": 10.0, "entry_charges": 24.0},
+                {"ticker": "NIFTY 2027-01-15 25000PE", "key": "NSE_FO|25000PE", "side": "SELL", "qty": 130, "entry_px": 100.0, "last_px": 25.0, "entry_charges": 24.0, "sl_px": 220.0, "sl_order_ids": [], "sl_order_date": "2026-12-28"},
+            ],
+        }]
+        bot._manage_swing_overlays("14:00", allow_new_entries=False)
+        # Remaining short qty reduced from 130 -> 65; wing stayed open!
+        rem_short = [l for l in bot.pf_swing["open_swings"][0]["legs"] if l["side"] == "SELL"][0]
+        self.assertEqual(rem_short["qty"], 65)
+        # Clear backoff & retry -> closes ONLY remaining 65 (never over-buys 130!)
+        rem_short["next_exit_retry_ts"] = 0.0
+        bot._manage_swing_overlays("14:01", allow_new_entries=False)
+        self.assertEqual(len(bot.pf_swing["open_swings"]), 0)
+        buy_limits = [o["quantity"] for o in bk.order_seq if o["transaction_type"] == "BUY" and o["order_type"] == "LIMIT"]
+        self.assertEqual(buy_limits, [130, 65])
+
+    def test_48_swing_broker_sl_fill_detected_and_day2_flat_short_skips_new_sl(self):
+        bk = MockKiteBroker()
+        mapper = make_mapper_with_sample()
+        ex = kle.KiteLiveExecutor(bk, mapper, poll_interval_secs=0.0, fill_timeout_secs=0.0, log_fn=lambda m: None)
+        bk.orders["801"] = {"order_id": "801", "status": "COMPLETE", "filled_quantity": 65, "average_price": 225.0}
+        u = StubUpstox()
+        u.quotes_map = {
+            "NSE_FO|25000PE": {"ltp": 225.0, "bid": 224.0, "ask": 226.0},
+            "NSE_FO|24600PE": {"ltp": 65.0, "bid": 64.0, "ask": 66.0},
+        }
+        bot = make_daemon(u)
+        bot.live_mode = True
+        bot.kite_exec = ex
+        bot.pf_swing["open_swings"] = [{
+            "tag": "NF_VIX_CRUSH", "symbol": "NIFTY", "expiry": "2027-01-15", "sleeve": "VIX", "init_credit": 3900.0, "margin_used": 35000.0,
+            "legs": [
+                {"ticker": "NIFTY 2027-01-15 24600PE", "key": "NSE_FO|24600PE", "side": "BUY", "qty": 65, "entry_px": 40.0, "last_px": 65.0, "entry_charges": 24.0},
+                {"ticker": "NIFTY 2027-01-15 25000PE", "key": "NSE_FO|25000PE", "side": "SELL", "qty": 65, "entry_px": 100.0, "last_px": 225.0, "entry_charges": 24.0, "sl_px": 220.0, "sl_order_ids": ["801"], "sl_order_date": "2026-12-28"},
+            ],
+        }]
+        bot._manage_swing_overlays("11:00", allow_new_entries=False)
+        # Short closed via broker SL (ZERO BUY order sent for short!), paired wing automatically unwound!
+        self.assertEqual(len(bot.pf_swing["open_swings"]), 0)
+        self.assertEqual([(o["transaction_type"], o["tradingsymbol"]) for o in bk.order_seq], [("SELL", "NIFTY27JAN24600PE")])
+
+        # Day-2 check: broker reports 0 position on short -> MUST NOT place a new SL order!
+        bk.order_seq.clear()
+        bk.positions_resp = {"available": True, "open_count": 0, "positions": [], "all_fo_positions": [], "day_mtm": 0.0, "note": "flat"}
+        bot.pf_swing["open_swings"] = [{
+            "tag": "NF_VIX_CRUSH", "symbol": "NIFTY", "expiry": "2027-01-15", "sleeve": "VIX", "init_credit": 3900.0, "margin_used": 35000.0,
+            "legs": [
+                {"ticker": "NIFTY 2027-01-15 25000PE", "key": "NSE_FO|25000PE", "side": "SELL", "qty": 65, "entry_px": 100.0, "last_px": 80.0, "entry_charges": 24.0, "sl_px": 220.0, "sl_order_ids": ["OLD"], "sl_order_date": "2026-12-24"},
+            ],
+        }]
+        bot._manage_swing_overlays("09:16", allow_new_entries=False)
+        self.assertEqual(len(bk.order_seq), 0)
+        self.assertTrue(bot.dstate["halted"])
+
+    def test_49_non_terminal_ambiguous_short_never_unwinds_protective_wing(self):
+        bk = MockKiteBroker()
+        mapper = make_mapper_with_sample()
+        ex = kle.KiteLiveExecutor(bk, mapper, poll_interval_secs=0.0, fill_timeout_secs=0.0, log_fn=lambda m: None)
+
+        def ambiguous_ce_short(payload):
+            if payload["tradingsymbol"] == "SENSEX26DEC82900CE" and payload["transaction_type"] == "SELL":
+                return {"ok": False, "order_id": "", "recovered": False, "ambiguous": True, "error": "Ambiguous 504"}
+            return None
+        bk.on_place = ambiguous_ce_short
+
+        ch = sample_sensex_chain()
+        res = ex.enter_hedged_straddle_live(
+            tag="SENSEX_1300", symbol="SENSEX", expiry="2026-12-31", qty=40,
+            cw_k=83900, cw_info=ch[(83900, "CE")], pw_k=81100, pw_info=ch[(81100, "PE")],
+            ce_k=82900, ce_info=ch[(82900, "CE")], pe_k=82100, pe_info=ch[(82100, "PE")],
+            sl_pct=3.0, date_str="2026-12-28",
+        )
+        self.assertTrue(res["halt_required"])
+        # CRITICAL: WCE was NOT unwound because CE short was ambiguous (could still fill at broker)!
+        self.assertIn("WCE", [l["role"] for l in res["opened_legs"]])
+        self.assertFalse(any(o["tradingsymbol"] == "SENSEX26DEC83900CE" and o["transaction_type"] == "SELL" for o in bk.order_seq))
+
+    def test_50_exit_retries_use_unique_monotonic_tags_never_adopt_old_order(self):
+        bk = MockKiteBroker()
+        mapper = make_mapper_with_sample()
+        ex = kle.KiteLiveExecutor(bk, mapper, poll_interval_secs=0.0, fill_timeout_secs=0.0, log_fn=lambda m: None)
+        seen_tags = []
+        def capture_reject(payload):
+            seen_tags.append(payload["tag"])
+            return {"ok": False, "order_id": "", "recovered": False, "ambiguous": False, "error": "unfilled"}
+        bk.on_place = capture_reject
+        leg = {"id": "S1", "ticker": "SENSEX 2026-12-31 82900CE", "side": "SELL", "qty": 20}
+        ex.close_leg_live(leg, {"ltp": 50.0, "bid": 49.0, "ask": 51.0}, date_str="2026-12-28", reason="EOD", attempt=1)
+        ex.close_leg_live(leg, {"ltp": 50.0, "bid": 49.0, "ask": 51.0}, date_str="2026-12-28", reason="EOD", attempt=2)
+        self.assertEqual(len(seen_tags), 2)
+        self.assertNotEqual(seen_tags[0], seen_tags[1])
+
+    def test_51_partial_wing_unwind_tracks_residual_wing_and_books_unwind_pnl(self):
+        bk = MockKiteBroker()
+        mapper = make_mapper_with_sample()
+        ex = kle.KiteLiveExecutor(bk, mapper, poll_interval_secs=0.0, fill_timeout_secs=0.0, log_fn=lambda m: None)
+        def fail_pe_and_partial_unwind(payload):
+            if payload["tradingsymbol"] == "SENSEX26DEC81100PE" and payload["transaction_type"] == "BUY":
+                return {"ok": False, "order_id": "", "recovered": False, "ambiguous": False, "error": "PE reject"}
+            if payload["tradingsymbol"] == "SENSEX26DEC83900CE" and payload["transaction_type"] == "SELL":
+                bk.next_id += 1
+                oid = str(bk.next_id)
+                bk.orders[oid] = {"order_id": oid, "status": "CANCELLED", "filled_quantity": 20, "average_price": 3.0}
+                return {"ok": True, "order_id": oid, "recovered": False, "ambiguous": False, "error": ""}
+            return None
+        bk.on_place = fail_pe_and_partial_unwind
+        unwinds = []
+        ch = sample_sensex_chain()
+        res = ex.enter_hedged_straddle_live(
+            tag="SENSEX_1300", symbol="SENSEX", expiry="2026-12-31", qty=40,
+            cw_k=83900, cw_info=ch[(83900, "CE")], pw_k=81100, pw_info=ch[(81100, "PE")],
+            ce_k=82900, ce_info=ch[(82900, "CE")], pe_k=82100, pe_info=ch[(82100, "PE")],
+            sl_pct=3.0, date_str="2026-12-28", on_unwind_fill=lambda **kw: unwinds.append(kw),
+        )
+        # Residual 20 qty of CE wing is STILL tracked with force_exit_now=True AND 20-qty unwind was booked!
+        self.assertTrue(res["halt_required"])
+        self.assertEqual(len(res["opened_legs"]), 1)
+        self.assertEqual(res["opened_legs"][0]["qty"], 20)
+        self.assertTrue(res["opened_legs"][0]["force_exit_now"])
+        self.assertEqual(len(unwinds), 1)
+        self.assertEqual(unwinds[0]["qty"], 20)
+
+    def test_52_carryover_intraday_short_clears_expired_prior_day_sl_ids(self):
+        with tempfile.TemporaryDirectory() as td:
+            st_file = os.path.join(td, "state.json")
+            d.atomic_write_json(st_file, {
+                "date": "2026-12-24",
+                "open_legs": [{
+                    "id": "S1", "symbol": "SENSEX", "ticker": "SENSEX 2026-12-31 82900CE", "key": "BSE_FO|82900CE",
+                    "side": "SELL", "qty": 20, "entry_px": 45.0, "last_px": 45.0, "entry_charges": 24.0,
+                    "sl_px": 180.0, "sl_order_ids": ["YESTERDAY_SL"], "sl_order_date": "2026-12-24",
+                }],
+            })
+            bot = make_daemon(StubUpstox(), today="2026-12-28")
+            with patch.object(d, "LOCAL_STATE_FILE", st_file):
+                loaded = bot._load_local_state()
+            self.assertEqual(loaded["open_legs"][0]["sl_order_ids"], [])
+            self.assertTrue(loaded["open_legs"][0]["force_exit_now"])
+
+    def test_53_reconcile_catches_untracked_live_open_sl_order_and_replaces_dead_sl(self):
+        bk = MockKiteBroker()
+        mapper = make_mapper_with_sample()
+        ex = kle.KiteLiveExecutor(bk, mapper, poll_interval_secs=0.0, fill_timeout_secs=0.0, log_fn=lambda m: None)
+        # 0 open positions, BUT a stale live BUY SL order is sitting at Zerodha!
+        bk.orders["901"] = {"order_id": "901", "exchange": "NFO", "tradingsymbol": "NIFTY26DEC25500CE", "transaction_type": "BUY", "order_type": "SL", "status": "TRIGGER PENDING"}
+        recon = ex.reconcile_positions([], [], today_str="2026-12-28")
+        self.assertFalse(recon["ok"])
+        self.assertEqual(len(recon["open_order_mismatches"]), 1)
+
+        # Unexpected broker SL REJECTED detected during polling -> daemon replaces it automatically!
+        bk2 = MockKiteBroker()
+        bk2.orders["902"] = {"order_id": "902", "status": "REJECTED", "status_message": "Trigger breached", "filled_quantity": 0, "average_price": 0.0}
+        ex2 = kle.KiteLiveExecutor(bk2, mapper, poll_interval_secs=0.0, fill_timeout_secs=0.0, log_fn=lambda m: None)
+        u = StubUpstox()
+        u.quotes_map = {"BSE_FO|82900CE": {"ltp": 50.0, "bid": 49.5, "ask": 50.5}}
+        bot = make_daemon(u)
+        bot.live_mode = True
+        bot.kite_exec = ex2
+        bot.dstate["open_legs"] = [{
+            "id": "S1", "symbol": "SENSEX", "ticker": "SENSEX 2026-12-31 82900CE", "key": "BSE_FO|82900CE",
+            "side": "SELL", "qty": 20, "entry_px": 45.0, "last_px": 50.0, "entry_charges": 24.0,
+            "sl_px": 180.0, "tp_px": None, "exit_hhmm": "15:15", "sleeve": "HZ", "group": "G1", "opened_at": "13:00:00",
+            "sl_order_ids": ["902"], "sl_order_date": "2026-12-28",
+        }]
+        bot._manage_open_legs("13:15")
+        self.assertNotEqual(bot.dstate["open_legs"][0]["sl_order_ids"], ["902"])
+        self.assertEqual(len(bot.dstate["open_legs"][0]["sl_order_ids"]), 1)
+
+    def test_54_gcp_token_sync_command_executes_cleanly_and_timers_have_ist_tz(self):
+        # 1. Execute the exact base64 remote command locally against an isolated temp HOME!
+        with tempfile.TemporaryDirectory() as td:
+            cmd_str = kma.build_gcp_sync_command().replace("python3 ", f"{sys.executable} ", 1)
+            env_copy = dict(os.environ, HOME=td)
+            res = subprocess.run(["/bin/sh", "-c", cmd_str], input="tok_abc_123\n2026-12-28\n", text=True, capture_output=True, env=env_copy)
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertIn("GCP_TOKEN_SYNC_OK", res.stdout)
+            env_file = os.path.join(td, "quant-bot", ".env")
+            self.assertEqual(stat.S_IMODE(os.stat(env_file).st_mode), 0o600)
+            with open(env_file, encoding="utf-8") as f:
+                txt = f.read()
+            self.assertIn("KITE_ACCESS_TOKEN=tok_abc_123", txt)
+            self.assertIn("KITE_TOKEN_DATE=2026-12-28", txt)
+
+        # 2. Verify deploy systemd timers specify Asia/Kolkata and service prevents exit-78 restart loops!
+        for fn in ("fortress-live.timer", "fortress-audit.timer"):
+            with open(os.path.join(ROOT_DIR, "deploy", fn), encoding="utf-8") as f:
+                t_txt = f.read()
+            self.assertIn("Asia/Kolkata", t_txt)
+        with open(os.path.join(ROOT_DIR, "deploy", "fortress-live.service"), encoding="utf-8") as f:
+            svc_txt = f.read()
+        self.assertIn("RestartPreventExitStatus=78", svc_txt)
+
+    def test_55_pending_non_terminal_exit_resolved_before_new_close_order(self):
+        bk = MockKiteBroker()
+        mapper = make_mapper_with_sample()
+        ex = kle.KiteLiveExecutor(bk, mapper, poll_interval_secs=0.0, fill_timeout_secs=0.0, log_fn=lambda m: None)
+        # First exit order stays OPEN even after cancel (non-terminal / ambiguous)!
+        def stuck_open_order(payload):
+            bk.next_id += 1
+            oid = str(bk.next_id)
+            bk.orders[oid] = {"order_id": oid, "status": "OPEN", "filled_quantity": 0, "average_price": 0.0, "price": payload["price"]}
+            bk.order_seq.append(dict(payload, order_id=oid))
+            return {"ok": True, "order_id": oid, "recovered": False, "ambiguous": False, "error": ""}
+        bk.on_place = stuck_open_order
+        bk.on_cancel = lambda oid: False  # Cancel rejected/timed out!
+
+        leg = {"id": "S1", "ticker": "SENSEX 2026-12-31 82900CE", "side": "SELL", "qty": 40}
+        r1 = ex.close_leg_live(leg, {"ltp": 50.0, "bid": 49.0, "ask": 51.0}, date_str="2026-12-28", reason="EOD", attempt=1)
+        self.assertFalse(r1["ok"])
+        self.assertEqual(len(r1["pending_exit_order_ids"]), 1)
+        # Persist pending_exit_order_ids on leg, then suppose order filled at broker before retry 2!
+        leg["pending_exit_order_ids"] = r1["pending_exit_order_ids"]
+        leg["pending_exit_date"] = "2026-12-28"
+        oid1 = r1["pending_exit_order_ids"][0]
+        bk.orders[oid1]["status"] = "COMPLETE"
+        bk.orders[oid1]["filled_quantity"] = 40
+        bk.orders[oid1]["average_price"] = 51.5
+
+        r2 = ex.close_leg_live(leg, {"ltp": 50.0, "bid": 49.0, "ask": 51.0}, date_str="2026-12-28", reason="EOD", attempt=2)
+        self.assertTrue(r2["ok"])
+        self.assertEqual(r2["avg_price"], 51.5)
+        # CRITICAL: Only ONE exit order was EVER placed (resolved pending order instead of sending C2!)
+        self.assertEqual(len(bk.order_seq), 1)
+
+    def test_56_ambiguous_swing_and_straddle_short_locks_wing_against_exit(self):
+        bk = MockKiteBroker()
+        mapper = make_mapper_with_sample()
+        ex = kle.KiteLiveExecutor(bk, mapper, poll_interval_secs=0.0, fill_timeout_secs=0.0, log_fn=lambda m: None)
+        def amb_short(payload):
+            if payload["transaction_type"] == "SELL":
+                return {"ok": False, "order_id": "", "recovered": False, "ambiguous": True, "error": "504 ambiguous"}
+            return None
+        bk.on_place = amb_short
+
+        # 1. Swing ambiguous short -> sets ambiguous_short_locked=True (NOT force_exit_now), next loop KEEPS wing!
+        si = {"key": "NSE_FO|25000PE", "ltp": 100.0, "bid": 99.0, "ask": 101.0}
+        bi = {"key": "NSE_FO|24600PE", "ltp": 40.0, "bid": 39.0, "ask": 41.0}
+        sres = ex.enter_hedged_swing_live(tag="SW1", symbol="NIFTY", expiry="2027-01-15", qty=65, ks=25000, si=si, kb=24600, bi=bi, date_str="2026-12-28")
+        self.assertTrue(sres["ambiguous_short_locked"])
+        self.assertFalse(sres.get("force_exit_now", False))
+
+        # 2. Straddle locked wing -> scheduled 15:15 EOD exit MUST NOT close the locked wing!
+        u = StubUpstox()
+        u.quotes_map = {"BSE_FO|83900CE": {"ltp": 10.0, "bid": 9.5, "ask": 10.5}}
+        bot = make_daemon(u)
+        bot.dstate["open_legs"] = [{
+            "id": "G1_WCE", "symbol": "SENSEX", "ticker": "SENSEX 2026-12-31 83900CE", "key": "BSE_FO|83900CE",
+            "side": "BUY", "qty": 40, "entry_px": 3.5, "last_px": 10.0, "entry_charges": 24.0,
+            "sl_px": None, "tp_px": None, "exit_hhmm": "15:15", "sleeve": "HZ", "group": "G1", "opened_at": "13:00:00",
+            "wing_locked_ambiguous_short": True,
+        }]
+        bot._manage_open_legs("15:15")
+        self.assertEqual(len(bot.dstate["open_legs"]), 1)
+
+    def test_57_immediate_sl_fill_on_day2_swing_refresh_never_rebuys_short(self):
+        bk = MockKiteBroker()
+        mapper = make_mapper_with_sample()
+        ex = kle.KiteLiveExecutor(bk, mapper, poll_interval_secs=0.0, fill_timeout_secs=0.0, log_fn=lambda m: None)
+        bk.positions_resp = {
+            "available": True, "open_count": 2, "day_mtm": 0.0, "note": "open",
+            "positions": [
+                {"exchange": "NFO", "tradingsymbol": "NIFTY27JAN25000PE", "quantity": -65, "pnl": 0.0},
+                {"exchange": "NFO", "tradingsymbol": "NIFTY27JAN24600PE", "quantity": 65, "pnl": 0.0},
+            ],
+            "all_fo_positions": [],
+        }
+        def immediate_fill_sl(payload):
+            if payload["order_type"] == "SL":
+                bk.next_id += 1
+                oid = str(bk.next_id)
+                bk.orders[oid] = {"order_id": oid, "status": "COMPLETE", "filled_quantity": 65, "average_price": 225.0}
+                bk.order_seq.append(dict(payload, order_id=oid))
+                return {"ok": True, "order_id": oid, "recovered": False, "ambiguous": False, "error": ""}
+            return None
+        bk.on_place = immediate_fill_sl
+
+        u = StubUpstox()
+        u.quotes_map = {
+            "NSE_FO|25000PE": {"ltp": 225.0, "bid": 224.0, "ask": 226.0},
+            "NSE_FO|24600PE": {"ltp": 70.0, "bid": 69.0, "ask": 71.0},
+        }
+        bot = make_daemon(u)
+        bot.live_mode = True
+        bot.kite_exec = ex
+        bot.pf_swing["open_swings"] = [{
+            "tag": "NF_VIX_CRUSH", "symbol": "NIFTY", "expiry": "2027-01-15", "sleeve": "VIX", "init_credit": 3900.0, "margin_used": 35000.0,
+            "legs": [
+                {"ticker": "NIFTY 2027-01-15 24600PE", "key": "NSE_FO|24600PE", "side": "BUY", "qty": 65, "entry_px": 40.0, "last_px": 70.0, "entry_charges": 24.0},
+                {"ticker": "NIFTY 2027-01-15 25000PE", "key": "NSE_FO|25000PE", "side": "SELL", "qty": 65, "entry_px": 100.0, "last_px": 225.0, "entry_charges": 24.0, "sl_px": 220.0, "sl_order_ids": ["OLD"], "sl_order_date": "2026-12-24"},
+            ],
+        }]
+        bot._manage_swing_overlays("09:16", allow_new_entries=False)
+        # Short closed via immediate SL (ZERO duplicate BUY LIMIT on short!), paired wing unwound cleanly!
+        self.assertEqual(len(bot.pf_swing["open_swings"]), 0)
+        seq = [(o["transaction_type"], o["order_type"], o["tradingsymbol"]) for o in bk.order_seq]
+        self.assertEqual(seq, [("BUY", "SL", "NIFTY27JAN25000PE"), ("SELL", "LIMIT", "NIFTY27JAN24600PE")])
+        # Cash reflects real SL loss (short lost 125*65=-8125, wing gained 30*65=+1950 -> net loss booked!)
+        self.assertLess(bot.pf_swing["cash"], 200_000.0)
+
+    def test_58_partial_close_and_partial_sl_book_exact_pnl_and_charges(self):
+        bk = MockKiteBroker()
+        mapper = make_mapper_with_sample()
+        ex = kle.KiteLiveExecutor(bk, mapper, poll_interval_secs=0.0, fill_timeout_secs=0.0, log_fn=lambda m: None)
+        bk.orders["950"] = {"order_id": "950", "status": "OPEN", "filled_quantity": 20, "average_price": 100.0}
+        u = StubUpstox()
+        u.quotes_map = {"BSE_FO|82900CE": {"ltp": 95.0, "bid": 94.0, "ask": 96.0}}
+        bot = make_daemon(u, cash=200_000.0)
+        bot.live_mode = True
+        bot.kite_exec = ex
+        bot.dstate["open_legs"] = [{
+            "id": "S1", "symbol": "SENSEX", "ticker": "SENSEX 2026-12-31 82900CE", "key": "BSE_FO|82900CE",
+            "side": "SELL", "qty": 40, "entry_px": 45.0, "last_px": 95.0, "entry_charges": 24.0,
+            "sl_px": 180.0, "tp_px": None, "exit_hhmm": "15:15", "sleeve": "HZ", "group": "G1", "opened_at": "13:00:00",
+            "sl_order_ids": ["950"], "sl_order_date": "2026-12-28",
+        }]
+        bot._manage_open_legs("13:20")
+        # 20 qty partial SL loss = (45 - 100) * 20 = -₹1,100 - ₹24 exit brokerage = -₹1,124 booked immediately!
+        self.assertAlmostEqual(bot.pf["cash"], 200_000.0 - 1124.0, delta=0.5)
+        self.assertEqual(bot.dstate["open_legs"][0]["qty"], 20)
+        self.assertEqual(bot.dstate["open_legs"][0]["entry_charges"], 12.0)  # Exact half of entry charges left!
+        self.assertIn("PARTIAL CLOSE", bot.pf["journal"][0]["action"])
+        self.assertFalse(bot.dstate["halted"])
+
+    def test_59_timestamp_tie_prefers_local_backup_preserving_live_sl_metadata(self):
+        with tempfile.TemporaryDirectory() as td:
+            bak_file = os.path.join(td, "bak.json")
+            bot = make_daemon(StubUpstox())
+            sw_local = dict(bot.pf_swing, updated_ts=500.0, open_swings=[{"tag": "SW1", "legs": [{"sl_order_ids": ["LIVE_SL_1"]}]}])
+            sw_gh = dict(bot.pf_swing, updated_ts=500.0, open_swings=[{"tag": "SW1", "legs": [{}]}])  # Sanitized GitHub copy!
+            d.atomic_write_json(bak_file, {"plan_opt4_1m": dict(bot.pf, updated_ts=500.0), "plan_swing": sw_local})
+            class GHStub:
+                def fetch_paper_state(self): return {"portfolios": {"plan_opt4_1m": dict(bot.pf, updated_ts=500.0), "plan_swing": sw_gh}}
+            bot.gh = GHStub()
+            with patch.object(d, "LOCAL_PF_BACKUP_FILE", bak_file):
+                _, got_sw = bot._load_pfs_from_github()
+            self.assertEqual(got_sw["open_swings"][0]["legs"][0].get("sl_order_ids"), ["LIVE_SL_1"])
 
 
 if __name__ == "__main__":

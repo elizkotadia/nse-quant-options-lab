@@ -7,6 +7,7 @@ __pycache__/
 live_daemon_state.json
 local_pf_backup.json
 live_daemon.lock
+kite_instruments_*.json
 audits/
 opt4_live_journal.csv
 trade_journal.csv

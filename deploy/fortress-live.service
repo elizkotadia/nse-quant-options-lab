@@ -1,0 +1,22 @@
+[Unit]
+Description=FORTRESS-SEBI Intraday & Swing Trading Daemon (Paper Mode Default)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/quant-bot
+# PAPER MODE DEFAULT — To enable Stage B live orders ONLY after 4-6 weeks of clean paper runs:
+#   1. Complete morning OAuth via `kite_morning_auth.py --request-token <TOK> --push-gcp`
+#   2. Set `LIVE_TRADING_ENABLED=true` in %h/quant-bot/.env
+#   3. Append `--live` to ExecStart below
+ExecStart=%h/quant-bot/.venv/bin/python %h/quant-bot/gcp_fortress_live_daemon.py
+Restart=on-failure
+RestartSec=15
+# Exit code 78 = EX_CONFIG (missing/expired daily Kite token or blocked --live gate) — do NOT restart-loop!
+RestartPreventExitStatus=78
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=default.target

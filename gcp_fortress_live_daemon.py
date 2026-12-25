@@ -30,12 +30,16 @@ import fcntl
 import base64
 import socket
 import signal
+import argparse
 import urllib.parse
 import urllib3
 from datetime import datetime, timezone, timedelta
 import numpy as np
 import pandas as pd
 import requests
+
+from kite_live_executor import KiteLiveClient, KiteInstrumentMapper, KiteLiveExecutor, apply_sl_placement_result
+from ops_alerts import OpsNotifier
 
 # Force instant IPv6 socket resolution on IPv6-only GCP VM (avoids 20s IPv4 connect timeouts!)
 urllib3.util.connection.allowed_gai_family = lambda: socket.AF_INET6
@@ -78,8 +82,10 @@ MARKET_PROTECTION_PCT = 0.02       # 2% Marketable Limit collar (blocks freak tr
 FREEZE_QTY = {"NIFTY": 1755, "BANKNIFTY": 600, "SENSEX": 1000}
 PRODUCT_TYPE = "D"                 # NRML / Carryforward consistently across margin, brokerage & orders (0 RMS fee!)
 
-# Built-in fallback NSE/BSE 2026 trading holidays (used only if Upstox holiday API is unreachable)
-NSE_HOLIDAYS_2026_FALLBACK = {
+# Built-in fallback NSE/BSE 2026-2027 trading holidays (used only if Upstox holiday API is unreachable)
+# 2027 dates from official NSE Circular NSE/FAOP/78112 (Ref 179/2026, issued Dec 22, 2026).
+NSE_HOLIDAYS_FALLBACK = {
+    # 2026
     "2026-01-26": "Republic Day",
     "2026-03-03": "Holi",
     "2026-03-26": "Shri Ram Navami",
@@ -95,7 +101,21 @@ NSE_HOLIDAYS_2026_FALLBACK = {
     "2026-11-10": "Diwali-Balipratipada",
     "2026-11-24": "Prakash Gurpurb Sri Guru Nanak Dev",
     "2026-12-25": "Christmas",
+    # 2027
+    "2027-01-26": "Republic Day",
+    "2027-03-10": "Id-Ul-Fitr (Ramadan Eid)",
+    "2027-03-22": "Holi",
+    "2027-03-26": "Good Friday",
+    "2027-04-14": "Dr. Baba Saheb Ambedkar Jayanti",
+    "2027-04-15": "Shri Ram Navami",
+    "2027-04-19": "Shri Mahavir Jayanti",
+    "2027-05-17": "Bakri Id",
+    "2027-06-16": "Muharram",
+    "2027-10-29": "Diwali Laxmi Pujan",
 }
+# Backward-compatible alias for tests/imports
+NSE_HOLIDAYS_2026_FALLBACK = NSE_HOLIDAYS_FALLBACK
+FALLBACK_HOLIDAY_YEARS = ("2026-", "2027-")
 
 # Macro Event-Day Protection (empirically validated 2021-2026):
 # 1. Union Budget / Major Election Days (2.4x–4.6x normal whipsaw): SKIP all short-option selling!
@@ -405,14 +425,14 @@ class UpstoxLiveClient:
                 "reason": "Trading Day (Upstox Holiday API verified)" if not reasons else f"Partial Holiday: {', '.join(dict.fromkeys(reasons))}",
                 "source": "upstox_api",
             }
-        # API failed: only allow fallback within known 2026 calendar, otherwise FAIL CLOSED!
+        # API failed: only allow fallback within known 2026-2027 calendar, otherwise FAIL CLOSED!
         if dt.weekday() >= 5:
             return {"is_holiday": True, "nse_open": False, "bse_open": False, "reason": f"Weekend ({dt.strftime('%A')})", "source": "fallback_calendar"}
-        if date_str in NSE_HOLIDAYS_2026_FALLBACK:
-            return {"is_holiday": True, "nse_open": False, "bse_open": False, "reason": NSE_HOLIDAYS_2026_FALLBACK[date_str], "source": "fallback_calendar"}
-        if date_str.startswith("2026-"):
-            return {"is_holiday": False, "nse_open": True, "bse_open": True, "reason": "Trading Day (2026 fallback calendar)", "source": "fallback_calendar"}
-        return {"is_holiday": True, "nse_open": False, "bse_open": False, "reason": "FAIL-CLOSED: Upstox Holiday API unreachable outside 2026 fallback", "source": "fail_closed"}
+        if date_str in NSE_HOLIDAYS_FALLBACK:
+            return {"is_holiday": True, "nse_open": False, "bse_open": False, "reason": NSE_HOLIDAYS_FALLBACK[date_str], "source": "fallback_calendar"}
+        if date_str.startswith(FALLBACK_HOLIDAY_YEARS):
+            return {"is_holiday": False, "nse_open": True, "bse_open": True, "reason": f"Trading Day ({date_str[:4]} fallback calendar)", "source": "fallback_calendar"}
+        return {"is_holiday": True, "nse_open": False, "bse_open": False, "reason": "FAIL-CLOSED: Upstox Holiday API unreachable outside 2026-2027 fallback", "source": "fail_closed"}
 
     def get_broker_positions(self) -> dict:
         """
@@ -651,22 +671,33 @@ def find_wing(cmap: dict, ref_k: int, ot: str, target_dist: int, max_dist: int):
 # LIVE FORTRESS-5 ENGINE STATE MACHINE
 # ==============================================================================
 class FortressLivePaperDaemon:
-    def __init__(self, upstox: UpstoxLiveClient, gh: GitHubNAT64Publisher):
+    def __init__(self, upstox: UpstoxLiveClient, gh: GitHubNAT64Publisher, *, live_mode: bool = False, kite_executor: KiteLiveExecutor = None, notifier: OpsNotifier = None):
         self.upstox = upstox
         self.gh = gh
+        self.live_mode = bool(live_mode and kite_executor is not None)
+        self.kite_exec = kite_executor if self.live_mode else None
+        self.notifier = notifier or OpsNotifier({})
         self.today = now_ist().strftime("%Y-%m-%d")
         self.running = True
         self.last_push_ts = 0.0
         self.last_margin_poll_ts = 0.0
+        self.last_broker_poll_ts = 0.0
         self.dirty = False
 
         # Local per-day state (crash-safe atomic persistence!)
         self.dstate = self._load_local_state()
+        self.dstate["execution_mode"] = "LIVE" if self.live_mode else "PAPER"
         # Sync base portfolios (with local backup fallback so GitHub/NAT64 outage NEVER crashes startup!)
         self.pf, self.pf_swing = self._load_pfs_from_github()
-        # Set true day_start_eq from today's actual opening cash on new trading day (never hardcoded ₹2L!)
+        # Keep local book baseline (`day_start_eq`) strictly separate from live broker baseline (`broker_day_start_eq`)!
         if not self.dstate.get("day_start_eq_initialized"):
             self.dstate["day_start_eq"] = round(float(self.pf.get("cash", INITIAL_CAPITAL)), 2)
+            broker_base = self.dstate["day_start_eq"]
+            if self.live_mode:
+                km = self.kite_exec.kite.get_equity_margins()
+                if km["ok"] and km["net"] > 0:
+                    broker_base = km["net"]
+            self.dstate["broker_day_start_eq"] = round(float(broker_base), 2)
             self.dstate["day_start_eq_initialized"] = True
         # Restore cumulative daily OTR stats across restarts
         prev_otr = self.dstate.get("otr_stats") or {}
@@ -676,6 +707,7 @@ class FortressLivePaperDaemon:
         # Safeguard 1: Official NSE/BSE Exchange Holiday Gate (checks NSE & BSE separately, fails closed on unknown years)
         hol_info = self.upstox.check_exchange_holiday(self.today)
         self.is_holiday = bool(hol_info["is_holiday"])
+        self.holiday_fail_closed = (hol_info.get("source") == "fail_closed")
         self.nse_open = bool(hol_info["nse_open"])
         self.bse_open = bool(hol_info["bse_open"])
         hol_reason, hol_src = hol_info["reason"], hol_info["source"]
@@ -689,7 +721,28 @@ class FortressLivePaperDaemon:
         self.dstate.setdefault("peak_margin_used", 0.0)
         self.dstate.setdefault("otr_stats", dict(self.upstox.stats))
         self.dstate.setdefault("itm_exercise_guard", {"verified": False, "detail": "Pending 15:18 IST check"})
-        self.dstate["broker_reconcile"] = self.upstox.get_broker_positions()
+
+        if self.live_mode:
+            recon = self.kite_exec.reconcile_positions(
+                self.dstate.get("open_legs", []), self.pf_swing.get("open_swings", []), today_str=self.today,
+            )
+            self.dstate["broker_reconcile"] = recon
+            if not recon["ok"]:
+                # FAIL CLOSED: unexpected live broker positions or open orders -> halt NEW entries!
+                self.dstate["halted"] = True
+                log(f"CRITICAL STARTUP RECONCILE FAILED: {recon['note']} — halting NEW entries!")
+                self.notifier.send("CRITICAL", "Startup Position/Order Mismatch — Halted", recon["note"])
+        else:
+            self.dstate["broker_reconcile"] = self.upstox.get_broker_positions()
+
+        has_open_exposure = bool(self.dstate.get("open_legs") or self.pf_swing.get("open_swings"))
+        if self.holiday_fail_closed and has_open_exposure:
+            # Holiday API is down on an unknown year, BUT we have open swings/carryover legs!
+            # Stay alive in EXIT-ONLY mode (halted=True) so open positions still get managed cleanly.
+            self.dstate["halted"] = True
+            self.is_holiday = False
+            log(f"HOLIDAY FAIL-CLOSED EXIT-ONLY MODE: {hol_reason} — halting NEW entries, staying active to manage open positions!")
+
         self._save_local_state()
 
         if self.is_holiday:
@@ -720,11 +773,14 @@ class FortressLivePaperDaemon:
             ev_mode = self.dstate["event_guard"].get("mode", ev_mode)
         self._save_local_state()
 
-        log(
-            f"Started FORTRESS-SEBI Paper Daemon | Algo={ALGO_NAME} | {hol_reason} | EventGuard={ev_mode} | "
+        mode_lbl = "LIVE (KITE)" if self.live_mode else "PAPER"
+        start_msg = (
+            f"Started FORTRESS-SEBI [{mode_lbl}] | Algo={ALGO_NAME} | {hol_reason} | EventGuard={ev_mode} | "
             f"NIFTY Exp={self.n_near} (0DTE={self.n_is_0dte}) | SENSEX Exp={self.s_near} (0DTE={self.s_is_0dte}) | "
             f"Equity=₹{self.pf['cash']:,.0f} | DayBase=₹{self.dstate['day_start_eq']:,.0f} | BrokerRecon={self.dstate['broker_reconcile']['note']}"
         )
+        log(start_msg)
+        self.notifier.send("INFO", f"Daemon Started ({mode_lbl})", start_msg)
 
     def _refresh_reference_data(self):
         """Refreshes expiry calendars & completed prior-day closes if missing on startup."""
@@ -748,13 +804,18 @@ class FortressLivePaperDaemon:
     def _load_local_state(self) -> dict:
         if os.path.exists(LOCAL_STATE_FILE):
             try:
-                d = json.load(open(LOCAL_STATE_FILE))
+                with open(LOCAL_STATE_FILE, encoding="utf-8") as f:
+                    d = json.load(f)
                 if d.get("date") == self.today:
                     return d
                 if d.get("open_legs"):
                     log(f"WARNING: Prior date ({d.get('date')}) had {len(d['open_legs'])} unclosed open_legs — flagging for immediate exit!")
                     for ol in d["open_legs"]:
                         ol["force_exit_now"] = True
+                        # Kite DAY SL orders expire at 15:30 daily — clear stale prior-day SL IDs so carryover exits work!
+                        if ol.get("sl_order_date") != self.today:
+                            ol["sl_order_ids"] = []
+                            ol["sl_accounted_qty"] = {}
                     return {
                         "date": self.today, "entered": {}, "open_legs": d["open_legs"],
                         "entered_legs_history": [], "order_audit_log": [],
@@ -784,7 +845,7 @@ class FortressLivePaperDaemon:
         }
 
     def _save_local_state(self):
-        self.dstate["otr_stats"] = dict(self.upstox.stats)
+        self._sync_otr_stats()
         atomic_write_json(LOCAL_STATE_FILE, self.dstate)
         if hasattr(self, "pf") and hasattr(self, "pf_swing"):
             ts_now = round(time.time(), 3)
@@ -809,7 +870,8 @@ class FortressLivePaperDaemon:
         local_bak = {}
         if os.path.exists(LOCAL_PF_BACKUP_FILE):
             try:
-                local_bak = json.load(open(LOCAL_PF_BACKUP_FILE))
+                with open(LOCAL_PF_BACKUP_FILE, encoding="utf-8") as f:
+                    local_bak = json.load(f)
             except Exception:
                 pass
         if not gh_ok and not local_bak:
@@ -822,7 +884,8 @@ class FortressLivePaperDaemon:
             if lb_p and gh_p:
                 lb_ts = float(lb_p.get("updated_ts", 0.0) or 0.0)
                 gh_ts = float(gh_p.get("updated_ts", 0.0) or 0.0)
-                if lb_ts > gh_ts or len(lb_p.get("journal", [])) > len(gh_p.get("journal", [])):
+                # Prefer local backup on timestamp tie so sanitized GitHub state NEVER strips live Kite metadata!
+                if lb_ts >= gh_ts or len(lb_p.get("journal", [])) > len(gh_p.get("journal", [])):
                     return lb_p
                 return gh_p
             return None
@@ -894,7 +957,24 @@ class FortressLivePaperDaemon:
             log(f"OTR CIRCUIT BREAKER: {self.upstox.stats['order_rejections']} rejections reached — halting new entries!")
             self.dstate["halted"] = True
 
-    def _open_leg(self, leg_id, symbol, ticker, key, side, qty, fill_px, sl_px, tp_px, exit_hhmm, sleeve, group, reason, quote=None):
+    def _notify(self, level: str, title: str, body: str = ""):
+        notifier = getattr(self, "notifier", None)
+        if notifier is not None:
+            notifier.send(level, title, body)
+
+    def _sync_otr_stats(self):
+        merged = dict(self.upstox.stats)
+        if getattr(self, "live_mode", False) and getattr(self, "kite_exec", None) is not None:
+            ks = self.kite_exec.kite.stats
+            for k in ("api_retries", "rate_limits_429", "timeouts_5xx", "order_rejections", "auth_errors"):
+                merged[k] = int(merged.get(k, 0)) + int(ks.get(k, 0))
+            merged["kite_orders_sent"] = int(ks.get("orders_sent", 0))
+            merged["kite_orders_filled"] = int(ks.get("orders_filled", 0))
+            merged["kite_idempotent_recoveries"] = int(ks.get("idempotent_recoveries", 0))
+        self.dstate["otr_stats"] = merged
+        return merged
+
+    def _open_leg(self, leg_id, symbol, ticker, key, side, qty, fill_px, sl_px, tp_px, exit_hhmm, sleeve, group, reason, quote=None, *, kite_contract=None, order_ids=None, sl_order_ids=None, sl_accounted_qty=None, force_exit_now=False):
         q = quote or {"ltp": fill_px, "bid": fill_px, "ask": fill_px}
         self._record_order_audit(key, symbol, side, qty, q, fill_px)
         ch = self.upstox.get_exact_brokerage(key, qty, side, fill_px, product=PRODUCT_TYPE)
@@ -909,10 +989,73 @@ class FortressLivePaperDaemon:
             "exit_hhmm": exit_hhmm, "sleeve": sleeve, "group": group,
             "opened_at": now_ist().strftime("%H:%M:%S"),
         }
+        if kite_contract:
+            leg["kite_contract"] = kite_contract
+        if order_ids:
+            leg["order_ids"] = list(order_ids)
+        if sl_order_ids:
+            leg["sl_order_ids"] = list(sl_order_ids)
+            leg["sl_order_date"] = self.today
+        if sl_accounted_qty:
+            leg["sl_accounted_qty"] = dict(sl_accounted_qty)
+        if force_exit_now:
+            leg["force_exit_now"] = True
         self.dstate["open_legs"].append(leg)
         self.dstate.setdefault("entered_legs_history", []).append(dict(leg))
-        self._add_journal(f"{side} (PAPER)", ticker, sleeve, qty, fill_px, ch, None, f"[{leg['opened_at']}] {reason}")
-        log(f"OPEN {side:4s} {ticker} x{qty} @ ₹{fill_px:.2f} [LIMIT {self.dstate['order_audit_log'][-1]['limit_px']:.2f}] (SL={leg['sl_px']} TP={leg['tp_px']} Ch=₹{ch:.2f})")
+        mode_tag = "LIVE" if getattr(self, "live_mode", False) else "PAPER"
+        self._add_journal(f"{side} ({mode_tag})", ticker, sleeve, qty, fill_px, ch, None, f"[{leg['opened_at']}] {reason}")
+        log(f"OPEN {side:4s} [{mode_tag}] {ticker} x{qty} @ ₹{fill_px:.2f} [LIMIT {self.dstate['order_audit_log'][-1]['limit_px']:.2f}] (SL={leg['sl_px']} TP={leg['tp_px']} Ch=₹{ch:.2f})")
+        self._notify("TRADE", f"OPEN {side} {ticker}", f"Qty={qty} @ ₹{fill_px:.2f} | SL={leg['sl_px']} | {reason}")
+        self.dirty = True
+        self._save_local_state()
+
+    def _book_live_unwind_pnl(self, *, target_pf, plan_id: str, symbol: str, expiry: str, contract: dict, qty: int, buy_px: float, sell_px: float, key: str, sleeve: str, reason: str, quote=None):
+        """Books realized P&L + charges for emergency abort/unwind fills so cash & journal never drift!"""
+        ticker = f"{symbol} {expiry} {contract['strike']}{contract['instrument_type']}"
+        ch_b = self.upstox.get_exact_brokerage(key, qty, "BUY", buy_px, product=PRODUCT_TYPE)
+        ch_s = self.upstox.get_exact_brokerage(key, qty, "SELL", sell_px, product=PRODUCT_TYPE)
+        tot_ch = round(ch_b + ch_s, 2)
+        realized = round((sell_px - buy_px) * qty - tot_ch, 2)
+        target_pf["cash"] += realized
+        target_pf["realized_pnl"] += realized
+        target_pf["total_charges"] += tot_ch
+        target_pf["total_trades"] += 1
+        if realized > 0:
+            target_pf["win_trades"] += 1
+        self._add_journal("UNWIND (LIVE)", ticker, sleeve, qty, sell_px, tot_ch, realized, f"[{now_ist().strftime('%H:%M:%S')}] {reason}", target_pf=target_pf, plan_id=plan_id)
+        log(f"BOOKED UNWIND {ticker} x{qty} (B=₹{buy_px:.2f}/S=₹{sell_px:.2f}) | Net P&L=₹{realized:+,.2f} | {reason}")
+        self.dirty = True
+        self._save_local_state()
+
+    def _book_partial_leg_close(self, leg: dict, closed_qty: int, fill_px: float, reason: str, *, target_pf, plan_id: str, symbol: str, sleeve: str, quote=None):
+        """
+        Books a partial fill immediately into cash, realized P&L, charges & journal, reducing
+        `leg['qty']` and proportional `leg['entry_charges']` so cash/kill-switch stay exact to the rupee!
+        """
+        orig_qty = int(leg.get("qty", 0))
+        cq = min(orig_qty, max(0, int(closed_qty)))
+        if cq <= 0:
+            return
+        close_side = "BUY" if leg["side"] == "SELL" else "SELL"
+        q = quote or {"ltp": fill_px, "bid": fill_px, "ask": fill_px}
+        self._record_order_audit(leg["key"], symbol, close_side, cq, q, fill_px)
+        ch = self.upstox.get_exact_brokerage(leg["key"], cq, close_side, fill_px, product=PRODUCT_TYPE)
+        part_entry_ch = round(float(leg.get("entry_charges", 0.0)) * (cq / float(orig_qty)), 2) if orig_qty > 0 else 0.0
+        leg["entry_charges"] = round(max(0.0, float(leg.get("entry_charges", 0.0)) - part_entry_ch), 2)
+        gross = (leg["entry_px"] - fill_px) * cq if leg["side"] == "SELL" else (fill_px - leg["entry_px"]) * cq
+        realized = gross - part_entry_ch - ch
+        target_pf["cash"] += gross - ch
+        target_pf["realized_pnl"] += realized
+        target_pf["total_charges"] += ch
+        target_pf["total_trades"] += 1
+        if realized > 0:
+            target_pf["win_trades"] += 1
+        leg["qty"] = max(0, orig_qty - cq)
+        self._add_journal(
+            f"PARTIAL CLOSE ({close_side})", leg["ticker"], sleeve, cq, fill_px, ch, realized,
+            f"[{now_ist().strftime('%H:%M:%S')}] {reason}", target_pf=target_pf, plan_id=plan_id,
+        )
+        log(f"PARTIAL CLOSE {leg['ticker']} x{cq} (rem={leg['qty']}) @ ₹{fill_px:.2f} | Net P&L=₹{realized:+,.2f} | {reason}")
         self.dirty = True
         self._save_local_state()
 
@@ -944,13 +1087,28 @@ class FortressLivePaperDaemon:
                 break
         self._add_journal(f"CLOSE ({close_side})", leg["ticker"], leg["sleeve"], qty, fill_px, ch, realized, f"[{closed_at}] {reason}")
         log(f"CLOSE {leg['ticker']} x{qty} @ ₹{fill_px:.2f} | Net P&L=₹{realized:+,.2f} | {reason}")
+        self._notify("TRADE", f"CLOSE {leg['ticker']} ({realized:+,.0f})", f"Qty={qty} @ ₹{fill_px:.2f} | {reason}")
         self.dirty = True
+        self._sync_otr_stats()
         self._save_local_state()
 
     def _free_margin_now(self) -> float:
         """Computes conservative free margin accounting for blocked short margin AND upfront long-option buy premium."""
         open_buy_prem = sum(l["entry_px"] * l["qty"] for l in self.dstate.get("open_legs", []) if l["side"] == "BUY")
         return max(0.0, float(self.pf["cash"]) - float(self.dstate.get("margin_used", 0.0)) - open_buy_prem)
+
+    def _live_margin_budget(self) -> tuple:
+        """
+        In LIVE mode, reads real Zerodha GET /user/margins/equity and enforces SEBI's 50:50 rule:
+          returns (effective_fo_margin, available_cash). Fails closed (0, 0) if API fails!
+        """
+        if not getattr(self, "live_mode", False) or getattr(self, "kite_exec", None) is None:
+            fm = self._free_margin_now()
+            return float(self.pf["cash"]), fm
+        m = self.kite_exec.kite.get_equity_margins()
+        if not m.get("ok"):
+            return 0.0, 0.0
+        return float(m["effective_fo_margin"]), float(m["available_cash"])
 
     def _enter_hedged_straddle_or_herozero(self, tag, symbol, expiry, otm_offset, sl_pct, margin_lot, lot_sz, exit_hhmm, sleeve):
         ltps = self.upstox.get_ltp([NIFTY_KEY if symbol == "NIFTY" else SENSEX_KEY])
@@ -981,8 +1139,28 @@ class FortressLivePaperDaemon:
             self._save_local_state()
             return
 
-        # Verify EXACT Upstox NRML ("D") combined basket margin (existing open legs + new basket) — FAIL CLOSED if API fails!
+        # In LIVE mode, resolve exact live lot_size from Zerodha's daily instruments CSV (fail closed if unmapped!)
+        if getattr(self, "live_mode", False) and getattr(self, "kite_exec", None) is not None:
+            c_ce = self.kite_exec.mapper.resolve(symbol, expiry, ce_k, "CE")
+            c_pe = self.kite_exec.mapper.resolve(symbol, expiry, pe_k, "PE")
+            c_cw = self.kite_exec.mapper.resolve(symbol, expiry, cw_k, "CE")
+            c_pw = self.kite_exec.mapper.resolve(symbol, expiry, pw_k, "PE")
+            if not (c_ce and c_pe and c_cw and c_pw):
+                log(f"ABORT LIVE {tag}: Kite contract mapping incomplete — failing closed!")
+                self.dstate["entered"][tag] = True
+                self._save_local_state()
+                return
+            lot_sz = int(c_ce["lot_size"])
+
+        # Verify EXACT Upstox NRML ("D") combined basket margin AND live Kite 50:50 collateral cap!
         free_margin = self._free_margin_now()
+        live_cap_base, live_cash_avail = self._live_margin_budget()
+        if getattr(self, "live_mode", False) and live_cap_base <= 0:
+            log(f"ABORT LIVE {tag}: Could not verify live Zerodha 50:50 equity margins — failing closed!")
+            self.dstate["entered"][tag] = True
+            self._save_local_state()
+            return
+
         existing_basket = [
             {"instrument_key": l["key"], "quantity": l["qty"], "transaction_type": l["side"], "product": PRODUCT_TYPE}
             for l in self.dstate.get("open_legs", [])
@@ -1003,13 +1181,20 @@ class FortressLivePaperDaemon:
                 self.dstate["entered"][tag] = True
                 self._save_local_state()
                 return
-            if req_m <= float(self.pf["cash"]) * SEBI_MARGIN_CAP_PCT and req_m <= (free_margin + float(self.dstate.get("margin_used", 0.0))) * SEBI_MARGIN_CAP_PCT:
-                chosen_lots = try_lots
-                chosen_req_margin = req_m
-                break
+            wing_cash_needed = (live_fill(cw_info, "BUY", symbol) + live_fill(pw_info, "BUY", symbol)) * q_try + 100.0
+            if getattr(self, "live_mode", False):
+                if req_m <= live_cap_base * SEBI_MARGIN_CAP_PCT and wing_cash_needed <= live_cash_avail:
+                    chosen_lots = try_lots
+                    chosen_req_margin = req_m
+                    break
+            else:
+                if req_m <= float(self.pf["cash"]) * SEBI_MARGIN_CAP_PCT and req_m <= (free_margin + float(self.dstate.get("margin_used", 0.0))) * SEBI_MARGIN_CAP_PCT:
+                    chosen_lots = try_lots
+                    chosen_req_margin = req_m
+                    break
 
         if chosen_lots <= 0:
-            log(f"REJECTED {tag}: Upstox NRML required margin exceeds 85% cap (cash ₹{self.pf['cash']:,.0f}, free ₹{free_margin:,.0f})")
+            log(f"REJECTED {tag}: NRML required margin exceeds 85% cap (cap_base ₹{live_cap_base:,.0f}, free_cash ₹{live_cash_avail:,.0f})")
             self.dstate["entered"][tag] = True
             self._save_local_state()
             return
@@ -1017,19 +1202,112 @@ class FortressLivePaperDaemon:
         qty = chosen_lots * lot_sz
         self.dstate["margin_used"] = round(chosen_req_margin, 2)
         self.dstate["peak_margin_used"] = round(max(float(self.dstate.get("peak_margin_used", 0.0)), chosen_req_margin), 2)
-        log(f"UPSTOX NRML MARGIN APPROVED {tag}: {chosen_lots} lot(s) (q={qty}) | Required=₹{chosen_req_margin:,.0f} | Cash=₹{self.pf['cash']:,.0f}")
+        log(f"NRML MARGIN APPROVED {tag}: {chosen_lots} lot(s) (q={qty}) | Required=₹{chosen_req_margin:,.0f} | Base=₹{live_cap_base:,.0f}")
 
         # Lock entered[tag] BEFORE opening leg 1 so a mid-entry crash can NEVER re-enter the whole straddle!
         self.dstate["entered"][tag] = True
         self._save_local_state()
 
-        # STEP 2: BUY BOTH PROTECTIVE WINGS FIRST (exact live hedge order sequence!)
+        if getattr(self, "live_mode", False) and getattr(self, "kite_exec", None) is not None:
+            role_keys = {"WCE": cw_info["key"], "WPE": pw_info["key"], "CE": ce_info["key"], "PE": pe_info["key"]}
+            persisted_ids = set()
+
+            def _on_live_fill(item):
+                lid = f"{tag}_{item['role']}"
+                if lid in persisted_ids:
+                    return
+                persisted_ids.add(lid)
+                c = item["contract"]
+                ot = c["instrument_type"]
+                r_txt = (
+                    "Step 1 LIVE Wing (Kite Fill Confirmed)"
+                    if item["side"] == "BUY"
+                    else f"Step 2 LIVE Short {ot} (Broker SL @ ₹{item['sl_px']})"
+                )
+                self._open_leg(
+                    lid, symbol, f"{symbol} {expiry} {c['strike']}{ot}", role_keys[item["role"]],
+                    item["side"], item["qty"], item["avg_price"], item["sl_px"], None, exit_hhmm, sleeve, tag, r_txt,
+                    quote=item["quote"], kite_contract=c, order_ids=item["order_ids"],
+                    sl_order_ids=item.get("sl_order_ids"), sl_accounted_qty=item.get("sl_accounted_qty"),
+                    force_exit_now=bool(item.get("force_exit_now")),
+                )
+
+            def _on_live_unwind(*, role, contract, qty, buy_px, sell_px, quote, reason):
+                # If wing was already persisted via _on_live_fill, remove/reduce it before booking unwind!
+                lid = f"{tag}_{role}"
+                for ol in list(self.dstate["open_legs"]):
+                    if ol["id"] == lid:
+                        if ol["qty"] <= qty:
+                            self.dstate["open_legs"].remove(ol)
+                        else:
+                            ol["qty"] -= qty
+                        break
+                self._book_live_unwind_pnl(
+                    target_pf=self.pf, plan_id="plan_opt4_1m", symbol=symbol, expiry=expiry,
+                    contract=contract, qty=qty, buy_px=buy_px, sell_px=sell_px,
+                    key=role_keys[role], sleeve=sleeve, reason=reason, quote=quote,
+                )
+
+            def _on_live_update(item):
+                lid = f"{tag}_{item['role']}"
+                for ol in self.dstate["open_legs"]:
+                    if ol["id"] == lid:
+                        ol["qty"] = int(item["qty"])
+                        if item.get("sl_order_ids") is not None:
+                            ol["sl_order_ids"] = list(item["sl_order_ids"])
+                            if ol["sl_order_ids"]:
+                                ol["sl_order_date"] = self.today
+                        if item.get("sl_accounted_qty") is not None:
+                            ol["sl_accounted_qty"] = dict(item["sl_accounted_qty"])
+                        if item.get("sl_px"):
+                            ol["sl_px"] = item["sl_px"]
+                        if item.get("force_exit_now"):
+                            ol["force_exit_now"] = True
+                        if item.get("wing_locked_ambiguous_short"):
+                            ol["wing_locked_ambiguous_short"] = True
+                        if item.get("pending_exit_order_ids"):
+                            ol["pending_exit_order_ids"] = list(item["pending_exit_order_ids"])
+                            ol["pending_exit_date"] = self.today
+                        break
+                self._save_local_state()
+
+            res = self.kite_exec.enter_hedged_straddle_live(
+                tag=tag, symbol=symbol, expiry=expiry, qty=qty,
+                cw_k=cw_k, cw_info=cw_info, pw_k=pw_k, pw_info=pw_info,
+                ce_k=ce_k, ce_info=ce_info, pe_k=pe_k, pe_info=pe_info,
+                sl_pct=sl_pct, date_str=self.today,
+                on_leg_fill=_on_live_fill, on_leg_update=_on_live_update, on_unwind_fill=_on_live_unwind,
+            )
+            if res.get("halt_required"):
+                self.dstate["halted"] = True
+                log(f"LIVE ENTRY HALTED {tag}: {res.get('error')}")
+                self._notify("CRITICAL", f"Live Entry Alert ({tag})", res.get("error", ""))
+            # Sync any updated flags from final_opened
+            final_by_id = {f"{tag}_{it['role']}": it for it in res.get("opened_legs", [])}
+            for ol in self.dstate["open_legs"]:
+                if ol["id"] in final_by_id:
+                    it = final_by_id[ol["id"]]
+                    ol["qty"] = int(it["qty"])
+                    if it.get("force_exit_now"):
+                        ol["force_exit_now"] = True
+                    if it.get("wing_locked_ambiguous_short"):
+                        ol["wing_locked_ambiguous_short"] = True
+                    if it.get("pending_exit_order_ids"):
+                        ol["pending_exit_order_ids"] = list(it["pending_exit_order_ids"])
+                        ol["pending_exit_date"] = self.today
+            if not res.get("opened_legs"):
+                self.dstate["margin_used"] = 0.0
+                log(f"LIVE ENTRY ABORTED {tag}: {res.get('error')}")
+            self._save_local_state()
+            return
+
+        # PAPER MODE: STEP 2 BUY BOTH PROTECTIVE WINGS FIRST
         for wk, winfo, ot in [(cw_k, cw_info, "CE"), (pw_k, pw_info, "PE")]:
             wfill = live_fill(winfo, "BUY", symbol)
             self._open_leg(f"{tag}_W{ot}", symbol, f"{symbol} {expiry} {wk}{ot}", winfo["key"], "BUY", qty,
                            wfill, None, None, exit_hhmm, sleeve, tag, "Step 1 Protective Wing (Upstox NRML Margin Verified)", quote=winfo)
 
-        # STEP 3: SELL MAIN CE & PE LEGS AT LIVE BID
+        # PAPER MODE: STEP 3 SELL MAIN CE & PE LEGS AT LIVE BID
         for mk, minfo, ot in [(ce_k, ce_info, "CE"), (pe_k, pe_info, "PE")]:
             sfill = live_fill(minfo, "SELL", symbol)
             sl_px = sfill * (1.0 + sl_pct)
@@ -1072,10 +1350,18 @@ class FortressLivePaperDaemon:
         info = cmap.get((atm, otype))
         if not info or not (8.0 <= info["ltp"] <= 180.0):
             return
+
+        kite_c = None
+        if getattr(self, "live_mode", False) and getattr(self, "kite_exec", None) is not None:
+            kite_c = self.kite_exec.mapper.resolve(symbol, expiry, atm, otype)
+            if not kite_c:
+                return
+            lot_sz = int(kite_c["lot_size"])
+
         bfill = live_fill(info, "BUY", symbol)
         # Verify free unpledged cash covers upfront option buy premium!
         buy_cost = bfill * lot_sz + 40.0
-        free_cash = self._free_margin_now()
+        _cap, free_cash = self._live_margin_budget()
         if buy_cost > free_cash:
             log(f"Skip {tag}: upfront option buy premium ₹{buy_cost:,.0f} exceeds free cash ₹{free_cash:,.0f}")
             self.dstate["entered"][tag] = True
@@ -1083,13 +1369,74 @@ class FortressLivePaperDaemon:
             return
         self.dstate["entered"][tag] = True
         self._save_local_state()
+
+        if getattr(self, "live_mode", False) and getattr(self, "kite_exec", None) is not None:
+            ex = self.kite_exec.execute_limit_order(kite_c, "BUY", lot_sz, info, date_str=self.today, leg_id=tag, suffix="PM")
+            if ex["filled_qty"] <= 0:
+                log(f"LIVE PM BUY {tag} unfilled: {ex['error']}")
+                return
+            bfill = ex["avg_price"]
+            self._open_leg(
+                tag, symbol, f"{symbol} {expiry} {atm}{otype}", info["key"], "BUY", ex["filled_qty"],
+                bfill, bfill * 0.65, bfill * 2.80, "15:15", f"FORTRESS {symbol} PM Buyer", tag,
+                f"LIVE Positive-Skew Breakout ({spot:,.1f} broke {'High '+str(round(m_hi,1)) if otype=='CE' else 'Low '+str(round(m_lo,1))})",
+                quote=info, kite_contract=kite_c, order_ids=ex["order_ids"],
+            )
+            return
+
         self._open_leg(tag, symbol, f"{symbol} {expiry} {atm}{otype}", info["key"], "BUY", lot_sz,
                        bfill, bfill * 0.65, bfill * 2.80, "15:15", f"FORTRESS {symbol} PM Buyer", tag,
                        f"Positive-Skew Breakout ({spot:,.1f} broke {'High '+str(round(m_hi,1)) if otype=='CE' else 'Low '+str(round(m_lo,1))})", quote=info)
 
+    def _check_unified_kill_switch(self, hhmm: str, still_open: list, *, any_closed: bool = False, force_kill: bool = False) -> bool:
+        """
+        Unified -4% Kill-Switch across Intraday + Swing!
+        Strictly compares local intraday P&L against `day_start_eq` (local cash base) AND,
+        in LIVE mode, compares Zerodha's combined F&O `day_mtm` against `broker_day_start_eq`
+        (NEVER mixes paper cash with broker net margin!).
+        """
+        upnl_still_open = sum(
+            (l["entry_px"] - l["last_px"]) * l["qty"] if l["side"] == "SELL" else (l["last_px"] - l["entry_px"]) * l["qty"]
+            for l in still_open
+        )
+        local_base = float(self.dstate.get("day_start_eq") or self.pf["initial_capital"])
+        local_day_pnl = self.pf["cash"] + upnl_still_open - local_base
+        breached = (local_day_pnl <= -(local_base * MAX_DAILY_LOSS_PCT))
+        breach_desc = f"Local P&L ₹{local_day_pnl:+,.0f} <= -{MAX_DAILY_LOSS_PCT*100:.0f}% of ₹{local_base:,.0f}"
+
+        now_ts = time.time()
+        if getattr(self, "live_mode", False) and getattr(self, "kite_exec", None) is not None:
+            if any_closed or (now_ts - getattr(self, "last_broker_poll_ts", 0.0) >= 15.0):
+                pinfo = self.kite_exec.kite.get_positions()
+                self.last_broker_poll_ts = now_ts
+                if pinfo["available"]:
+                    broker_base = float(self.dstate.get("broker_day_start_eq") or local_base)
+                    broker_mtm = float(pinfo["day_mtm"])
+                    if broker_mtm <= -(broker_base * MAX_DAILY_LOSS_PCT):
+                        breached = True
+                        breach_desc = f"Broker F&O MTM ₹{broker_mtm:+,.0f} <= -{MAX_DAILY_LOSS_PCT*100:.0f}% of ₹{broker_base:,.0f}"
+
+        if breached:
+            if not self.dstate.get("halted"):
+                msg = f"KILL-SWITCH TRIGGERED: {breach_desc} — halting new entries & squaring off!"
+                log(msg)
+                self._notify("CRITICAL", "DAILY -4% KILL-SWITCH TRIGGERED", msg)
+                self.dstate["halted"] = True
+                # Also flag open swings for exit on account-wide live kill-switch breach!
+                if getattr(self, "live_mode", False):
+                    for sw in self.pf_swing.get("open_swings", []):
+                        sw["force_exit_now"] = True
+                self._save_local_state()
+            if not force_kill and still_open:
+                self._manage_open_legs(hhmm, force_kill=True)
+            return True
+        return False
+
     def _manage_open_legs(self, hhmm: str, force_kill: bool = False):
         if not self.dstate["open_legs"]:
             self.dstate["margin_used"] = 0.0
+            # Still check unified broker kill-switch when flat intraday (covers swing-only days!)
+            self._check_unified_kill_switch(hhmm, [], any_closed=False, force_kill=force_kill)
             return
         keys = list({leg["key"] for leg in self.dstate["open_legs"]})
         quotes = self.upstox.get_quotes(keys)
@@ -1100,28 +1447,97 @@ class FortressLivePaperDaemon:
         any_closed = False
 
         for idx, leg in enumerate(ordered_legs):
+            is_live = bool(getattr(self, "live_mode", False) and getattr(self, "kite_exec", None) is not None)
+            # In LIVE mode, first check Zerodha's exchange-held protective SL (using delta fill accounting!)
+            active_sl_ids = leg.get("sl_order_ids") if (not leg.get("sl_order_date") or leg.get("sl_order_date") == self.today) else []
+            if is_live and active_sl_ids:
+                sl_st = self.kite_exec.check_broker_sl_status(active_sl_ids, leg["qty"], leg.get("sl_accounted_qty"))
+                leg["sl_accounted_qty"] = sl_st["sl_accounted_qty"]
+                if sl_st["fully_filled"]:
+                    leg["sl_order_ids"] = []
+                    self.dstate["open_legs"] = still_open + ordered_legs[idx + 1:]
+                    self._close_leg(leg, sl_st["avg_price"], f"Broker-Side Exchange SL Filled @ ₹{sl_st['avg_price']:.2f}", quote=quotes.get(leg["key"]))
+                    any_closed = True
+                    continue
+                if sl_st["delta_filled_qty"] > 0:
+                    # Partial SL fill detected -> book exact partial P&L & reduce remaining qty immediately!
+                    self._book_partial_leg_close(
+                        leg, sl_st["delta_filled_qty"], sl_st["avg_price"],
+                        f"Broker-Side Partial SL Fill @ ₹{sl_st['avg_price']:.2f}",
+                        target_pf=self.pf, plan_id="plan_opt4_1m", symbol=leg["symbol"], sleeve=leg["sleeve"],
+                        quote=quotes.get(leg["key"]),
+                    )
+                    if leg["qty"] <= 0:
+                        leg["sl_order_ids"] = []
+                        self.dstate["open_legs"] = still_open + ordered_legs[idx + 1:]
+                        self._save_local_state()
+                        any_closed = True
+                        continue
+                if sl_st["sl_dead"] and leg["side"] == "SELL":
+                    # Unexpected broker SL REJECTED/CANCELLED! Re-place via unified handler (never drop IDs or immediate fills!)
+                    leg["sl_order_ids"] = []
+                    c = leg.get("kite_contract") or self.kite_exec.mapper.resolve_ticker(leg.get("ticker", ""))
+                    q_now = quotes.get(leg["key"]) or {"ltp": leg.get("last_px", leg["entry_px"])}
+                    re_sl = self.kite_exec.place_protective_sl(
+                        c, int(leg["qty"]), float(leg["sl_px"]), float(q_now.get("ltp", leg["entry_px"])),
+                        date_str=self.today, leg_id=leg["id"], suffix_prefix=f"D{int(leg.get('sl_replaces', 0))+1}",
+                    ) if (c and leg.get("sl_px")) else {"ok": False, "sl_all_terminal": True, "sl_order_ids": [], "sl_accounted_qty": {}, "immediately_filled_qty": 0, "avg_price": 0.0, "error": "Missing contract/sl_px"}
+                    leg["sl_replaces"] = int(leg.get("sl_replaces", 0)) + 1
+                    ap = apply_sl_placement_result(leg, re_sl, self.today)
+                    if ap["imm_filled_qty"] > 0:
+                        # Temporarily restore pre-deduction qty for exact proportional booking
+                        leg["qty"] += ap["imm_filled_qty"]
+                        self._book_partial_leg_close(
+                            leg, ap["imm_filled_qty"], ap["imm_avg_price"],
+                            f"Immediate SL Fill on Dead-SL Replace @ ₹{ap['imm_avg_price']:.2f}",
+                            target_pf=self.pf, plan_id="plan_opt4_1m", symbol=leg["symbol"], sleeve=leg["sleeve"], quote=q_now,
+                        )
+                    if ap["fully_closed"]:
+                        self.dstate["open_legs"] = still_open + ordered_legs[idx + 1:]
+                        self._save_local_state()
+                        any_closed = True
+                        continue
+                    if re_sl["ok"]:
+                        log(f"REPLACED DEAD BROKER SL for {leg['ticker']} ({sl_st['dead_reason']})")
+                        self._notify("WARN", f"Replaced Dead SL ({leg['ticker']})", sl_st["dead_reason"])
+                    else:
+                        leg["force_exit_now"] = True
+                        self.dstate["halted"] = True
+                        log(f"CRITICAL: Broker SL dead ({sl_st['dead_reason']}) & replace failed ({re_sl['error']}) — forcing exit!")
+                        self._notify("CRITICAL", f"Broker SL Dead ({leg['ticker']})", f"{sl_st['dead_reason']} | {re_sl['error']}")
+                    self._save_local_state()
+
             q = quotes.get(leg["key"])
+            parts = str(leg.get("ticker", "")).split()
+            exp_s = parts[1] if len(parts) >= 2 and len(parts[1]) == 10 and parts[1][4] == "-" else ""
+
+            # Upstox quote outage safeguard (Claude #13): in LIVE mode on urgent/EOD exits, fallback to last_px so Kite exit runs!
+            urgent_exit = bool(leg.get("force_exit_now") or force_kill or hhmm >= leg["exit_hhmm"])
             if not q or q["ltp"] <= 0:
-                if leg.get("force_exit_now"):
-                    # Only settle at ₹0 if the option's expiry date in ticker is strictly BEFORE today (truly expired, NOT a live 401/429 outage!)
-                    parts = str(leg.get("ticker", "")).split()
-                    exp_s = parts[1] if len(parts) >= 2 and len(parts[1]) == 10 and parts[1][4] == "-" else ""
-                    if exp_s and exp_s < self.today:
+                if is_live and urgent_exit and float(leg.get("last_px", 0.0) or 0.0) > 0:
+                    fb_px = float(leg["last_px"])
+                    q = {"ltp": fb_px, "bid": fb_px, "ask": fb_px}
+                else:
+                    if leg.get("force_exit_now") and not is_live and exp_s and exp_s < self.today:
                         self.dstate["open_legs"] = still_open + ordered_legs[idx + 1:]
                         self._close_leg(leg, 0.0, f"Expired Prior-Day Carryover Settlement ({exp_s})")
                         any_closed = True
                         continue
-                still_open.append(leg)
-                continue
+                    still_open.append(leg)
+                    continue
+
             ltp = q["ltp"]
             leg["last_px"] = ltp
             close_reason = None
             close_side = "BUY" if leg["side"] == "SELL" else "SELL"
 
-            # Peak-margin invariant: NEVER close a protective BUY wing while its paired SELL leg is still open!
+            # Peak-margin invariant: NEVER close a protective BUY wing while its paired SELL leg is still open OR ambiguous!
             has_short_sibling = (
                 leg["side"] == "BUY"
-                and any(l["group"] == leg["group"] and l["side"] == "SELL" for l in still_open)
+                and (
+                    bool(leg.get("wing_locked_ambiguous_short"))
+                    or any(l["group"] == leg["group"] and l["side"] == "SELL" for l in still_open)
+                )
             )
 
             if leg.get("force_exit_now"):
@@ -1148,11 +1564,56 @@ class FortressLivePaperDaemon:
                     close_reason = f"Live TP Hit (LTP ₹{ltp:.2f} >= ₹{leg['tp_px']:.2f})"
 
             if close_reason:
+                # Rate-limit/backoff failed live exit retries (Claude #15: prevent 5s infinite retry flood!)
+                if is_live and time.time() < float(leg.get("next_exit_retry_ts", 0.0) or 0.0):
+                    still_open.append(leg)
+                    continue
                 bid_px = float(q.get("bid", 0.0) or 0.0)
-                is_otm_dust_wing = (hhmm >= "15:15" and leg["side"] == "BUY" and (ltp <= 0.25 or (bid_px <= 0.10 and ltp <= 0.50)))
-                xfill = 0.0 if is_otm_dust_wing else live_fill(q, close_side, leg["symbol"])
-                if xfill == 0.0:
+                is_expiry_day = (not exp_s or exp_s <= self.today)
+                # In LIVE mode, only skip broker exit for dust wings on actual expiry day!
+                is_otm_dust_wing = (
+                    hhmm >= "15:15" and leg["side"] == "BUY"
+                    and (not is_live or is_expiry_day)
+                    and (ltp <= 0.25 or (bid_px <= 0.10 and ltp <= 0.50))
+                )
+                if is_otm_dust_wing:
+                    xfill = 0.0
                     close_reason = "Expired Worthless OTM Wing @ ₹0.00 (₹0 Brokerage)"
+                elif is_live:
+                    leg["close_attempt"] = int(leg.get("close_attempt", 0)) + 1
+                    self._save_local_state()
+                    cres = self.kite_exec.close_leg_live(
+                        leg, q, date_str=self.today, reason=close_reason,
+                        attempt=leg["close_attempt"],
+                        quote_fn=lambda k=leg["key"]: (self.upstox.get_quotes([k]).get(k) or q),
+                    )
+                    leg["sl_order_ids"] = list(cres.get("sl_order_ids") or [])
+                    if leg["sl_order_ids"]:
+                        leg["sl_order_date"] = self.today
+                    leg["sl_accounted_qty"] = dict(cres.get("sl_accounted_qty") or leg.get("sl_accounted_qty") or {})
+                    leg["pending_exit_order_ids"] = list(cres.get("pending_exit_order_ids") or [])
+                    if leg["pending_exit_order_ids"]:
+                        leg["pending_exit_date"] = self.today
+                    if not cres["ok"]:
+                        if cres["closed_qty"] > 0:
+                            self._book_partial_leg_close(
+                                leg, cres["closed_qty"], cres["avg_price"],
+                                f"Partial Live Close ({close_reason})",
+                                target_pf=self.pf, plan_id="plan_opt4_1m", symbol=leg["symbol"], sleeve=leg["sleeve"], quote=q,
+                            )
+                        backoff = min(60.0, 5.0 * (2 ** min(4, int(leg["close_attempt"]) - 1)))
+                        leg["next_exit_retry_ts"] = time.time() + backoff
+                        self.dstate["halted"] = True
+                        log(f"CRITICAL LIVE CLOSE INCOMPLETE {leg['ticker']} (attempt {leg['close_attempt']}, retry in {backoff:.0f}s): {cres['error']}")
+                        self._notify("CRITICAL", f"Live Close Incomplete ({leg['ticker']})", cres["error"])
+                        still_open.append(leg)
+                        continue
+                    xfill = cres["avg_price"]
+                    if cres.get("via_broker_sl"):
+                        close_reason = f"Broker-Side Exchange SL Filled @ ₹{xfill:.2f} (0 duplicate exit)"
+                else:
+                    xfill = live_fill(q, close_side, leg["symbol"])
+
                 # Remove leg from dstate["open_legs"] BEFORE _close_leg() saves state (zero crash double-booking!)
                 self.dstate["open_legs"] = still_open + ordered_legs[idx + 1:]
                 self._close_leg(leg, xfill, close_reason, quote=q)
@@ -1179,20 +1640,8 @@ class FortressLivePaperDaemon:
                     self.dstate["peak_margin_used"] = round(max(float(self.dstate.get("peak_margin_used", 0.0)), rm), 2)
                     self.last_margin_poll_ts = now_ts
 
-        # Daily -4% Kill-Switch check: runs EVEN WHEN still_open is empty (latches halted=True so no new afternoon entries!)
-        upnl_still_open = sum(
-            (l["entry_px"] - l["last_px"]) * l["qty"] if l["side"] == "SELL" else (l["last_px"] - l["entry_px"]) * l["qty"]
-            for l in still_open
-        )
-        day_base = float(self.dstate.get("day_start_eq") or self.pf["initial_capital"])
-        if (self.pf["cash"] + upnl_still_open - day_base) <= -(day_base * MAX_DAILY_LOSS_PCT):
-            if not self.dstate.get("halted"):
-                log(f"KILL-SWITCH TRIGGERED: Daily P&L breached -{MAX_DAILY_LOSS_PCT*100:.0f}% (eq ₹{self.pf['cash']+upnl_still_open:,.0f} vs base ₹{day_base:,.0f}) — halting new entries & squaring off!")
-                self.dstate["halted"] = True
-                self._save_local_state()
-            if not force_kill and still_open:
-                self._manage_open_legs(hhmm, force_kill=True)
-                return
+        if self._check_unified_kill_switch(hhmm, still_open, any_closed=any_closed, force_kill=force_kill):
+            return
 
         self._save_local_state()
 
@@ -1209,6 +1658,105 @@ class FortressLivePaperDaemon:
             quotes = self.upstox.get_quotes(keys)
             keep = []
             for sw in swings:
+                is_live = bool(getattr(self, "live_mode", False) and getattr(self, "kite_exec", None) is not None)
+                # 1. In LIVE mode, check active same-day broker SL orders FIRST (Claude #4: detect filled/dead swing SL!)
+                if is_live and hhmm >= "09:15":
+                    live_pos_map = None
+                    for leg in list(sw["legs"]):
+                        if leg["side"] != "SELL":
+                            continue
+                        if leg.get("sl_order_date") == self.today and leg.get("sl_order_ids"):
+                            sl_st = self.kite_exec.check_broker_sl_status(leg["sl_order_ids"], leg["qty"], leg.get("sl_accounted_qty"))
+                            leg["sl_accounted_qty"] = sl_st["sl_accounted_qty"]
+                            if sl_st["fully_filled"]:
+                                # Broker SL already closed the swing short -> book it and force-exit the paired wing!
+                                leg["sl_order_ids"] = []
+                                q_sl = quotes.get(leg["key"], {"ltp": sl_st["avg_price"], "bid": sl_st["avg_price"], "ask": sl_st["avg_price"]})
+                                xf = sl_st["avg_price"]
+                                self._record_order_audit(leg["key"], sw["symbol"], "BUY", leg["qty"], q_sl, xf)
+                                ch = self.upstox.get_exact_brokerage(leg["key"], leg["qty"], "BUY", xf, product=PRODUCT_TYPE)
+                                realized = (leg["entry_px"] - xf) * leg["qty"] - leg["entry_charges"] - ch
+                                self.pf_swing["cash"] += (leg["entry_px"] - xf) * leg["qty"] - ch
+                                self.pf_swing["realized_pnl"] += realized
+                                self.pf_swing["total_charges"] += ch
+                                self.pf_swing["total_trades"] += 1
+                                if realized > 0: self.pf_swing["win_trades"] += 1
+                                self._add_journal("CLOSE (BUY)", leg["ticker"], sw["sleeve"], leg["qty"], xf, ch, realized,
+                                                  f"[{now_ist().strftime('%H:%M:%S')}] Broker-Side Swing SL Filled @ ₹{xf:.2f}", target_pf=self.pf_swing, plan_id="plan_swing")
+                                sw["legs"].remove(leg)
+                                sw["force_exit_now"] = True
+                                log(f"SWING BROKER SL FILLED {sw['tag']}: {leg['ticker']} @ ₹{xf:.2f} — forcing paired wing unwind!")
+                                self._notify("TRADE", f"Swing Broker SL Filled ({sw['tag']})", f"{leg['ticker']} @ ₹{xf:.2f}")
+                                self.dirty = True
+                                continue
+                            if sl_st["delta_filled_qty"] > 0:
+                                self._book_partial_leg_close(
+                                    leg, sl_st["delta_filled_qty"], sl_st["avg_price"],
+                                    f"Broker-Side Partial Swing SL Fill @ ₹{sl_st['avg_price']:.2f}",
+                                    target_pf=self.pf_swing, plan_id="plan_swing", symbol=sw["symbol"], sleeve=sw["sleeve"],
+                                    quote=quotes.get(leg["key"]),
+                                )
+                                if leg["qty"] <= 0:
+                                    leg["sl_order_ids"] = []
+                                    sw["legs"].remove(leg)
+                                    sw["force_exit_now"] = True
+                                    self._save_local_state()
+                                    continue
+                            if sl_st["sl_dead"]:
+                                leg["sl_order_ids"] = []
+                                leg["sl_order_date"] = ""  # Triggers immediate SL re-placement below!
+                        # 2. Refresh expired prior-day (or dead) DAY SL order — ONLY after confirming short is open at Zerodha!
+                        if leg.get("sl_px") and leg.get("sl_order_date") != self.today:
+                            c = leg.get("kite_contract") or self.kite_exec.mapper.resolve_ticker(leg.get("ticker", ""))
+                            if c:
+                                if live_pos_map is None:
+                                    pi = self.kite_exec.kite.get_positions()
+                                    live_pos_map = {(str(p.get("exchange", "")).upper(), str(p.get("tradingsymbol", ""))): int(p.get("quantity", 0) or 0) for p in pi["positions"]} if pi["available"] else None
+                                if live_pos_map is not None:
+                                    b_qty = live_pos_map.get((c["exchange"], c["tradingsymbol"]), 0)
+                                    if b_qty >= 0:
+                                        leg["sl_order_ids"] = []
+                                        sw["legs"].remove(leg)
+                                        sw["force_exit_now"] = True
+                                        self.dstate["halted"] = True
+                                        self._save_local_state()
+                                        log(f"CRITICAL: Swing short {leg['ticker']} already flat at Zerodha (pos={b_qty}) — skipping Day-2 SL & halting!")
+                                        self._notify("CRITICAL", f"Swing Short Already Flat ({sw['tag']})", f"{leg['ticker']} pos={b_qty}")
+                                        continue
+                                q_sl = quotes.get(leg["key"]) or {"ltp": leg.get("last_px", leg["entry_px"])}
+                                r_sl = self.kite_exec.place_protective_sl(
+                                    c, int(leg["qty"]), float(leg["sl_px"]), float(q_sl.get("ltp", leg["entry_px"])),
+                                    date_str=self.today, leg_id=f"{sw['tag']}_D{self.today[-2:]}",
+                                )
+                                # Unified SL handler: preserves live IDs + sl_order_date AND deducts/books any immediate fill!
+                                ap = apply_sl_placement_result(leg, r_sl, self.today)
+                                if ap["imm_filled_qty"] > 0:
+                                    leg["qty"] += ap["imm_filled_qty"]
+                                    self._book_partial_leg_close(
+                                        leg, ap["imm_filled_qty"], ap["imm_avg_price"],
+                                        f"Immediate SL Fill on Swing Daily Refresh @ ₹{ap['imm_avg_price']:.2f}",
+                                        target_pf=self.pf_swing, plan_id="plan_swing", symbol=sw["symbol"], sleeve=sw["sleeve"], quote=q_sl,
+                                    )
+                                if ap["fully_closed"]:
+                                    sw["legs"].remove(leg)
+                                    sw["force_exit_now"] = True  # Unwind paired wing cleanly (short is already flat!)
+                                    self._save_local_state()
+                                    log(f"SWING DAILY SL FILLED IMMEDIATELY {sw['tag']} @ ₹{ap['imm_avg_price']:.2f} — unwinding paired wing!")
+                                    continue
+                                if r_sl["ok"]:
+                                    log(f"REFRESHED DAILY BROKER SL for swing {sw['tag']}: trig=₹{r_sl['trigger_price']}")
+                                else:
+                                    sw["force_exit_now"] = True
+                                    self.dstate["halted"] = True
+                                    log(f"CRITICAL: Failed to refresh daily SL for swing {sw['tag']}: {r_sl['error']} — forcing exit!")
+                                    self._notify("CRITICAL", f"Swing Daily SL Refresh Failed ({sw['tag']})", r_sl["error"])
+                                self._save_local_state()
+                if not sw["legs"]:
+                    continue
+                if sw.get("ambiguous_short_locked"):
+                    # NEVER unwind swing wing while an ambiguous short order's broker outcome is unresolved!
+                    keep.append(sw)
+                    continue
                 cur_val = 0.0
                 ok_q = True
                 for leg in sw["legs"]:
@@ -1220,13 +1768,61 @@ class FortressLivePaperDaemon:
                 is_exp = (self.today >= sw["expiry"] and hhmm >= "15:10")
                 hit_tp = (ok_q and sw["init_credit"] > 0 and cur_val <= sw["init_credit"] * 0.40)
                 hit_sl = (ok_q and sw["init_credit"] > 0 and cur_val >= sw["init_credit"] * 3.00)  # 2x credit max loss SL!
-                if is_exp or hit_tp or hit_sl:
-                    reason = "60% Early Profit-Take Hit!" if hit_tp else ("Swing Hard Stop-Loss (2x Credit)" if hit_sl else f"Expiry Settlement ({sw['expiry']})")
-                    for leg in sorted(sw["legs"], key=lambda x: 0 if x["side"] == "SELL" else 1):
-                        q = quotes.get(leg["key"], {"ltp": leg.get("last_px", 0.05), "bid": 0, "ask": 0})
+                if is_exp or hit_tp or hit_sl or sw.get("force_exit_now"):
+                    reason = (
+                        "Forced Live Swing Exit" if sw.get("force_exit_now")
+                        else ("60% Early Profit-Take Hit!" if hit_tp else ("Swing Hard Stop-Loss (2x Credit)" if hit_sl else f"Expiry Settlement ({sw['expiry']})"))
+                    )
+                    swing_close_failed = False
+                    ordered_sw_legs = sorted(sw["legs"], key=lambda x: 0 if x["side"] == "SELL" else 1)
+                    rem_legs = []
+                    for s_idx, leg in enumerate(ordered_sw_legs):
+                        if swing_close_failed and leg["side"] == "BUY":
+                            rem_legs.append(leg)
+                            continue
+                        if is_live and time.time() < float(leg.get("next_exit_retry_ts", 0.0) or 0.0):
+                            swing_close_failed = True
+                            rem_legs.append(leg)
+                            continue
+                        q = quotes.get(leg["key"], {"ltp": leg.get("last_px", 0.05), "bid": leg.get("last_px", 0.05), "ask": leg.get("last_px", 0.05)})
                         cs = "BUY" if leg["side"] == "SELL" else "SELL"
                         is_otm_wing = (is_exp and leg["side"] == "BUY" and q["ltp"] <= 0.25)
-                        xf = 0.0 if is_otm_wing else live_fill(q, cs, sw["symbol"])
+                        if is_otm_wing:
+                            xf = 0.0
+                        elif is_live:
+                            leg["close_attempt"] = int(leg.get("close_attempt", 0)) + 1
+                            self._save_local_state()
+                            leg_arg = dict(leg, id=f"{sw['tag']}_{leg['side']}", symbol=sw["symbol"])
+                            cres = self.kite_exec.close_leg_live(
+                                leg_arg, q, date_str=self.today, reason=reason,
+                                attempt=leg["close_attempt"],
+                                quote_fn=lambda k=leg["key"]: (self.upstox.get_quotes([k]).get(k) or q),
+                            )
+                            leg["sl_order_ids"] = list(cres.get("sl_order_ids") or [])
+                            if leg["sl_order_ids"]:
+                                leg["sl_order_date"] = self.today
+                            leg["sl_accounted_qty"] = dict(cres.get("sl_accounted_qty") or leg.get("sl_accounted_qty") or {})
+                            leg["pending_exit_order_ids"] = list(cres.get("pending_exit_order_ids") or [])
+                            if leg["pending_exit_order_ids"]:
+                                leg["pending_exit_date"] = self.today
+                            if not cres["ok"]:
+                                if cres["closed_qty"] > 0:
+                                    self._book_partial_leg_close(
+                                        leg, cres["closed_qty"], cres["avg_price"],
+                                        f"Partial Swing Close ({reason})",
+                                        target_pf=self.pf_swing, plan_id="plan_swing", symbol=sw["symbol"], sleeve=sw["sleeve"], quote=q,
+                                    )
+                                backoff = min(60.0, 5.0 * (2 ** min(4, int(leg["close_attempt"]) - 1)))
+                                leg["next_exit_retry_ts"] = time.time() + backoff
+                                swing_close_failed = True
+                                self.dstate["halted"] = True
+                                log(f"CRITICAL LIVE SWING CLOSE INCOMPLETE {sw['tag']} {leg['ticker']} (closed {cres['closed_qty']}): {cres['error']}")
+                                self._notify("CRITICAL", f"Swing Close Incomplete ({sw['tag']})", cres["error"])
+                                rem_legs.append(leg)
+                                continue
+                            xf = cres["avg_price"]
+                        else:
+                            xf = live_fill(q, cs, sw["symbol"])
                         if xf > 0:
                             self._record_order_audit(leg["key"], sw["symbol"], cs, leg["qty"], q, xf)
                         ch = 0.0 if xf == 0.0 else self.upstox.get_exact_brokerage(leg["key"], leg["qty"], cs, xf, product=PRODUCT_TYPE)
@@ -1239,7 +1835,16 @@ class FortressLivePaperDaemon:
                         if realized > 0: self.pf_swing["win_trades"] += 1
                         self._add_journal(f"CLOSE ({cs})", leg["ticker"], sw["sleeve"], leg["qty"], xf, ch, realized,
                                           f"[{now_ist().strftime('%H:%M:%S')}] {reason}", target_pf=self.pf_swing, plan_id="plan_swing")
-                    log(f"CLOSED SWING {sw['tag']}: {reason}")
+                        # CRASH-SAFE (Claude #5): Remove closed leg from sw['legs'] & persist IMMEDIATELY before next leg!
+                        sw["legs"] = rem_legs + ordered_sw_legs[s_idx + 1:]
+                        self._save_local_state()
+                    if rem_legs:
+                        sw["legs"] = rem_legs
+                        sw["force_exit_now"] = True
+                        keep.append(sw)
+                    else:
+                        log(f"CLOSED SWING {sw['tag']}: {reason}")
+                        self._notify("TRADE", f"CLOSED SWING {sw['tag']}", reason)
                     self.dirty = True
                 else:
                     keep.append(sw)
@@ -1301,8 +1906,23 @@ class FortressLivePaperDaemon:
                             self._open_swing_spread("BN_PUTWALL", "BANKNIFTY", exp, ks, kb, si, bi, 30, "BANKNIFTY PutWall (TP60)", f"BN > 10D High & VIX {vix_now:.1f} | Max Put-OI Wall")
 
     def _open_swing_spread(self, tag, symbol, exp, ks, kb, si, bi, lot_sz, sleeve, reason):
-        used_sw = sum(float(sw.get("margin_used", 0.0)) for sw in self.pf_swing.get("open_swings", []))
-        free_m = max(0.0, self.pf_swing["cash"] - used_sw)
+        if getattr(self, "live_mode", False) and getattr(self, "kite_exec", None) is not None:
+            sc_map = self.kite_exec.mapper.resolve(symbol, exp, ks, "PE")
+            wc_map = self.kite_exec.mapper.resolve(symbol, exp, kb, "PE")
+            if not (sc_map and wc_map):
+                log(f"ABORT LIVE SWING {tag}: Kite contract mapping incomplete!")
+                return
+            lot_sz = int(sc_map["lot_size"])
+            live_cap_base, live_cash_avail = self._live_margin_budget()
+            if live_cap_base <= 0:
+                log(f"ABORT LIVE SWING {tag}: Live Zerodha margins unavailable!")
+                return
+            free_m = live_cap_base
+        else:
+            used_sw = sum(float(sw.get("margin_used", 0.0)) for sw in self.pf_swing.get("open_swings", []))
+            free_m = max(0.0, self.pf_swing["cash"] - used_sw)
+            live_cash_avail = free_m
+
         chosen_lots, chosen_m = 0, 0.0
         for try_l in [2, 1]:
             q = try_l * lot_sz
@@ -1313,13 +1933,112 @@ class FortressLivePaperDaemon:
             if rm <= 0:
                 log(f"ABORT SWING {tag}: Upstox /v2/charges/margin returned 0/error — failing closed!")
                 return
-            if rm <= free_m * SEBI_MARGIN_CAP_PCT:
+            wing_cash = live_fill(bi, "BUY", symbol) * q + 60.0
+            if rm <= free_m * SEBI_MARGIN_CAP_PCT and wing_cash <= live_cash_avail:
                 chosen_lots, chosen_m = try_l, rm
                 break
         if chosen_lots <= 0:
             log(f"Swing {tag} skipped — insufficient free swing margin (free ₹{free_m:,.0f})")
             return
         qty = chosen_lots * lot_sz
+
+        if getattr(self, "live_mode", False) and getattr(self, "kite_exec", None) is not None:
+            # Incremental persistence for swings (Claude #5): persist wing BEFORE short, and short BEFORE SL!
+            live_sw_rec = {"tag": tag, "symbol": symbol, "expiry": exp, "sleeve": sleeve, "init_credit": 0.0, "margin_used": chosen_m, "legs": []}
+            sw_added = [False]
+
+            def _ensure_sw_added():
+                if not sw_added[0]:
+                    self.pf_swing["open_swings"].append(live_sw_rec)
+                    sw_added[0] = True
+
+            def _on_sw_wing_fill(w_rec, force_exit_now=False):
+                bf = w_rec["avg_price"]
+                w_qty = w_rec["qty"]
+                self._record_order_audit(bi["key"], symbol, "BUY", w_qty, bi, bf)
+                cb = self.upstox.get_exact_brokerage(bi["key"], w_qty, "BUY", bf, product=PRODUCT_TYPE)
+                self.pf_swing["cash"] -= cb
+                self.pf_swing["total_charges"] += cb
+                wleg = {
+                    "ticker": f"{symbol} {exp} {kb}PE", "key": bi["key"], "side": "BUY", "qty": w_qty, "entry_px": bf, "last_px": bf, "entry_charges": cb,
+                    "kite_contract": w_rec["contract"], "order_ids": list(w_rec["order_ids"]),
+                }
+                live_sw_rec["legs"].append(wleg)
+                if force_exit_now:
+                    live_sw_rec["force_exit_now"] = True
+                _ensure_sw_added()
+                self._add_journal("BUY (LIVE Swing Wing)", wleg["ticker"], sleeve, w_qty, bf, cb, None, f"Step 1 LIVE Swing Hedge — {reason}", target_pf=self.pf_swing, plan_id="plan_swing")
+                self._save_local_state()
+
+            def _on_sw_short_fill(s_rec):
+                sf = s_rec["avg_price"]
+                s_qty = s_rec["qty"]
+                self._record_order_audit(si["key"], symbol, "SELL", s_qty, si, sf)
+                cs = self.upstox.get_exact_brokerage(si["key"], s_qty, "SELL", sf, product=PRODUCT_TYPE)
+                self.pf_swing["cash"] -= cs
+                self.pf_swing["total_charges"] += cs
+                sleg = {
+                    "ticker": f"{symbol} {exp} {ks}PE", "key": si["key"], "side": "SELL", "qty": s_qty, "entry_px": sf, "last_px": sf, "entry_charges": cs,
+                    "kite_contract": s_rec["contract"], "order_ids": list(s_rec["order_ids"]),
+                    "sl_order_ids": [], "sl_accounted_qty": {}, "sl_order_date": self.today, "sl_px": s_rec["sl_px"],
+                }
+                live_sw_rec["legs"].append(sleg)
+                bf0 = live_sw_rec["legs"][0]["entry_px"] if live_sw_rec["legs"] else 0.0
+                live_sw_rec["init_credit"] = (sf - bf0) * s_qty
+                self._add_journal("SELL (LIVE Swing)", sleg["ticker"], sleeve, s_qty, sf, cs, None, f"Step 2 LIVE Swing Short — {reason}", target_pf=self.pf_swing, plan_id="plan_swing")
+                self._save_local_state()
+
+            def _on_sw_unwind(*, role, contract, qty, buy_px, sell_px, quote, reason):
+                target_side = "BUY" if role == "SWW" else "SELL"
+                for lg in list(live_sw_rec["legs"]):
+                    if lg["side"] == target_side:
+                        if lg["qty"] <= qty:
+                            live_sw_rec["legs"].remove(lg)
+                        else:
+                            lg["qty"] -= qty
+                        break
+                self._book_live_unwind_pnl(
+                    target_pf=self.pf_swing, plan_id="plan_swing", symbol=symbol, expiry=exp,
+                    contract=contract, qty=qty, buy_px=buy_px, sell_px=sell_px,
+                    key=bi["key"] if role == "SWW" else si["key"], sleeve=sleeve, reason=reason, quote=quote,
+                )
+
+            sres = self.kite_exec.enter_hedged_swing_live(
+                tag=tag, symbol=symbol, expiry=exp, qty=qty, ks=ks, si=si, kb=kb, bi=bi,
+                date_str=self.today, on_wing_fill=_on_sw_wing_fill, on_short_fill=_on_sw_short_fill, on_unwind_fill=_on_sw_unwind,
+            )
+            if sres.get("halt_required"):
+                self.dstate["halted"] = True
+                self._notify("CRITICAL", f"Live Swing Alert ({tag})", sres.get("error", ""))
+            if not sres["ok"]:
+                if sw_added[0] and live_sw_rec in self.pf_swing["open_swings"] and not live_sw_rec["legs"]:
+                    self.pf_swing["open_swings"].remove(live_sw_rec)
+                log(f"LIVE SWING ABORTED {tag}: {sres['error']}")
+                self._save_local_state()
+                return
+            # Update short leg with final SL IDs & accounted map (and wing/swing flags)
+            if sres.get("short"):
+                for lg in live_sw_rec["legs"]:
+                    if lg["side"] == "SELL":
+                        lg["qty"] = int(sres["short"]["qty"])
+                        lg["sl_order_ids"] = list(sres["short"].get("sl_order_ids") or [])
+                        if lg["sl_order_ids"]:
+                            lg["sl_order_date"] = self.today
+                        lg["sl_accounted_qty"] = dict(sres["short"].get("sl_accounted_qty") or {})
+                        lg["sl_px"] = sres["short"]["sl_px"]
+                        if sres["short"].get("pending_exit_order_ids"):
+                            lg["pending_exit_order_ids"] = list(sres["short"]["pending_exit_order_ids"])
+                            lg["pending_exit_date"] = self.today
+            if sres.get("force_exit_now"):
+                live_sw_rec["force_exit_now"] = True
+            if sres.get("ambiguous_short_locked"):
+                live_sw_rec["ambiguous_short_locked"] = True
+            log(f"OPENED LIVE SWING {tag}: {chosen_lots}L {symbol} {exp} legs={len(live_sw_rec['legs'])} | Required Margin ₹{chosen_m:,.0f}")
+            self._notify("TRADE", f"OPEN LIVE SWING {tag}", f"{symbol} {exp} legs={len(live_sw_rec['legs'])}")
+            self.dirty = True
+            self._save_local_state()
+            return
+
         bf, sf = live_fill(bi, "BUY", symbol), live_fill(si, "SELL", symbol)
         self._record_order_audit(bi["key"], symbol, "BUY", qty, bi, bf)
         self._record_order_audit(si["key"], symbol, "SELL", qty, si, sf)
@@ -1491,9 +2210,22 @@ class FortressLivePaperDaemon:
             s4_pf = full_state.get("portfolios", {}).get("plan_s4")
             if finalize and s4_pf:
                 self._update_s4_equity_mtm(s4_pf, spot_n)
+            # Sanitize private broker order metadata before publishing to public GitHub Pages!
+            private_keys = {"kite_contract", "order_ids", "sl_order_ids", "sl_accounted_qty", "sl_order_date", "pending_exit_order_ids", "pending_exit_date"}
+            pub_swing = dict(self.pf_swing)
+            pub_swing["open_swings"] = [
+                {
+                    **sw,
+                    "legs": [
+                        {k: v for k, v in l.items() if k not in private_keys}
+                        for l in sw.get("legs", [])
+                    ],
+                }
+                for sw in self.pf_swing.get("open_swings", [])
+            ]
             clean_ports = {
                 "plan_opt4_1m": self.pf,
-                "plan_swing": self.pf_swing,
+                "plan_swing": pub_swing,
             }
             if s4_pf:
                 clean_ports["plan_s4"] = s4_pf
@@ -1508,23 +2240,42 @@ class FortressLivePaperDaemon:
         return False
 
     def _verify_eod_flat_and_reconcile(self):
-        """Safeguard 4: Verifies zero open intraday/ITM legs + reconciles against Upstox live /positions."""
-        recon = self.upstox.get_broker_positions()
-        self.dstate["broker_reconcile"] = recon
+        """Safeguard 4: Verifies zero open intraday/ITM legs + reconciles against live broker /positions."""
         n_local = len(self.dstate.get("open_legs", []))
-        if n_local == 0 and (not recon["available"] or recon["open_count"] == 0):
-            self.dstate["itm_exercise_guard"] = {
-                "verified": True,
-                "checked_at": now_ist().strftime("%H:%M:%S"),
-                "detail": f"0 intraday legs open (no ITM exercise STT risk) · {recon['note']}",
-            }
+        if getattr(self, "live_mode", False) and getattr(self, "kite_exec", None) is not None:
+            recon = self.kite_exec.reconcile_positions(
+                self.dstate.get("open_legs", []), self.pf_swing.get("open_swings", []), today_str=self.today,
+            )
+            self.dstate["broker_reconcile"] = recon
+            if n_local == 0 and recon["ok"]:
+                self.dstate["itm_exercise_guard"] = {
+                    "verified": True,
+                    "checked_at": now_ist().strftime("%H:%M:%S"),
+                    "detail": f"0 intraday legs open (no ITM exercise STT risk) · {recon['note']}",
+                }
+            else:
+                self.dstate["itm_exercise_guard"] = {
+                    "verified": False,
+                    "checked_at": now_ist().strftime("%H:%M:%S"),
+                    "detail": f"ALERT: local_open={n_local}, recon_ok={recon['ok']} ({recon['note']})",
+                }
+                self._notify("CRITICAL", "EOD Live Reconciliation FAILED", self.dstate["itm_exercise_guard"]["detail"])
         else:
-            self.dstate["itm_exercise_guard"] = {
-                "verified": False,
-                "checked_at": now_ist().strftime("%H:%M:%S"),
-                "detail": f"ALERT: local_open={n_local}, broker_open={recon['open_count']} ({recon['note']})",
-            }
-        self.dstate["otr_stats"] = dict(self.upstox.stats)
+            recon = self.upstox.get_broker_positions()
+            self.dstate["broker_reconcile"] = recon
+            if n_local == 0 and (not recon["available"] or recon["open_count"] == 0):
+                self.dstate["itm_exercise_guard"] = {
+                    "verified": True,
+                    "checked_at": now_ist().strftime("%H:%M:%S"),
+                    "detail": f"0 intraday legs open (no ITM exercise STT risk) · {recon['note']}",
+                }
+            else:
+                self.dstate["itm_exercise_guard"] = {
+                    "verified": False,
+                    "checked_at": now_ist().strftime("%H:%M:%S"),
+                    "detail": f"ALERT: local_open={n_local}, broker_open={recon['open_count']} ({recon['note']})",
+                }
+        self._sync_otr_stats()
         self._save_local_state()
         log(f"EOD FLAT & RECONCILE: {self.dstate['itm_exercise_guard']['detail']}")
 
@@ -1568,6 +2319,11 @@ class FortressLivePaperDaemon:
                         log("Finalize GitHub push failed — retrying before exit...")
                         time.sleep(10)
                         continue
+                    if self.dstate.get("open_legs"):
+                        log(f"CRITICAL: {len(self.dstate['open_legs'])} leg(s) STILL OPEN at {hhmm} — NOT marking finalized!")
+                        self._notify("CRITICAL", "EOD Exit Incomplete!", f"{len(self.dstate['open_legs'])} intraday leg(s) still open at {hhmm} IST!")
+                        self._save_local_state()
+                        break
                     self.dstate["finalized"] = True
                     self._save_local_state()
                 log("Market closed & finalized. Daemon exiting cleanly for today.")
@@ -1596,8 +2352,14 @@ class FortressLivePaperDaemon:
                     }
                     self._save_local_state()
                     log(f"VOLATILITY SHOCK GUARD LATCHED: VIX={vix:.2f}, Move={max(nf_mv,sx_mv)*100:.2f}% — pausing all new short-option entries for the rest of today!")
+                    self._notify("WARN", "Volatility Shock Guard Latched", f"VIX={vix:.2f}, Move={max(nf_mv,sx_mv)*100:.2f}% — short entries paused today.")
 
-                allow_new_entries = (not self.dstate.get("halted")) and (int(self.upstox.stats.get("order_rejections", 0)) < MAX_ORDER_REJECTIONS_PER_DAY)
+                merged_otr = self._sync_otr_stats()
+                allow_new_entries = (
+                    (not self.dstate.get("halted"))
+                    and (int(merged_otr.get("order_rejections", 0)) < MAX_ORDER_REJECTIONS_PER_DAY)
+                    and (int(merged_otr.get("auth_errors", 0)) == 0)
+                )
                 allow_short_sell = allow_new_entries and ref_ok and (not self.is_macro_blackout) and (not vol_shock)
                 straddle_win = ("10:30" <= hhmm <= "10:40") if self.is_rbi_mpc else ("09:20" <= hhmm <= "09:30")
 
@@ -1634,7 +2396,36 @@ class FortressLivePaperDaemon:
             time.sleep(POLL_SECS)
 
 
+def build_live_executor_if_enabled(cli_live: bool, env: dict, today_str: str):
+    """
+    Double-guarded Stage B live-mode activation gate:
+      Requires BOTH `--live` CLI flag AND `LIVE_TRADING_ENABLED=true` in `.env`,
+      plus verified same-day Kite token (`NFO` + `BFO` + `NRML`) and loaded Kite instruments master.
+    Raises RuntimeError (fail-closed) if `--live` is requested but ANY prerequisite fails!
+    """
+    if not cli_live:
+        return False, None
+    if str(env.get("LIVE_TRADING_ENABLED", "")).strip().lower() != "true":
+        raise RuntimeError("BLOCKED: `--live` requires `LIVE_TRADING_ENABLED=true` in `.env` (double-guard safety lock).")
+    api_key = (env.get("KITE_API_KEY") or "").strip()
+    access_token = (env.get("KITE_ACCESS_TOKEN") or "").strip()
+    token_date = (env.get("KITE_TOKEN_DATE") or "").strip()
+    kite = KiteLiveClient(api_key, access_token, log_fn=log)
+    chk = kite.verify_live_ready(token_date=token_date, today_str=today_str)
+    if not chk["ok"]:
+        raise RuntimeError(f"BLOCKED LIVE STARTUP: {chk['reason']}")
+    mapper = KiteInstrumentMapper(ROOT_DIR)
+    if not mapper.load_daily(kite, today_str):
+        raise RuntimeError("BLOCKED LIVE STARTUP: Could not load daily Kite NFO/BFO instruments master CSV.")
+    log(f"LIVE PRE-FLIGHT PASSED: {chk['reason']}")
+    return True, KiteLiveExecutor(kite, mapper, log_fn=log)
+
+
 def main():
+    ap = argparse.ArgumentParser(description="FORTRESS-SEBI Intraday & Swing Trading Daemon")
+    ap.add_argument("--live", action="store_true", help="Enable REAL-MONEY Zerodha Kite execution (also requires LIVE_TRADING_ENABLED=true in .env)")
+    args = ap.parse_args()
+
     # Single-instance process lock (prevents accidental double launch via cron + SSH!)
     lock_fd = open(LOCK_FILE, "w")
     try:
@@ -1652,9 +2443,19 @@ def main():
         log("Missing UPSTOX_ACCESS_TOKEN or GH_TOKEN in .env — exiting.")
         sys.exit(1)
 
+    notifier = OpsNotifier(env)
+    today_str = now_ist().strftime("%Y-%m-%d")
+    try:
+        live_mode, kite_exec = build_live_executor_if_enabled(args.live, env, today_str)
+    except RuntimeError as e:
+        log(str(e))
+        notifier.send("CRITICAL", "Live Startup Blocked", str(e))
+        # Exit 78 (EX_CONFIG) matches `RestartPreventExitStatus=78` in deploy/fortress-live.service (no restart loop!)
+        sys.exit(78)
+
     upstox = UpstoxLiveClient(u_tok)
     gh = GitHubNAT64Publisher(gh_tok)
-    daemon = FortressLivePaperDaemon(upstox, gh)
+    daemon = FortressLivePaperDaemon(upstox, gh, live_mode=live_mode, kite_executor=kite_exec, notifier=notifier)
 
     def handle_sig(sig, frame):
         log("Received shutdown signal — exiting cleanly.")
