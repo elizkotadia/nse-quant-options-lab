@@ -153,6 +153,7 @@ def push_token_to_gcp(access_token: str, token_date: str) -> bool:
     """
     cmd = [
         GCLOUD_BIN, "compute", "ssh", GCP_VM,
+        "--tunnel-through-iap",
         f"--project={GCP_PROJECT}", f"--zone={GCP_ZONE}",
         "--command", build_gcp_sync_command(),
     ]
