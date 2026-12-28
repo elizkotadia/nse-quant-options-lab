@@ -1,5 +1,5 @@
 {
-  "last_updated_ist": "2026-12-28 12:38 IST",
+  "last_updated_ist": "2026-12-28 12:53 IST",
   "last_market_date": "2026-12-24",
   "portfolios": {
     "plan_opt4_1m": {
@@ -15,7 +15,7 @@
       "win_trades": 2,
       "open_swing": null,
       "last_processed_date": "2026-12-24",
-      "status_note": "GCP LIVE (12:37 IST \u00b7 NIFTY 25,304.5 \u00b7 SENSEX 82,314.6 \u00b7 VIX 13.09) \u2014 0 hedged leg(s) open (MTM \u20b9+0) | 15m sync + instant trade publish.",
+      "status_note": "GCP LIVE (12:52 IST \u00b7 NIFTY 25,308.8 \u00b7 SENSEX 82,330.9 \u00b7 VIX 13.18) \u2014 0 hedged leg(s) open (MTM \u20b9+0) | 15m sync + instant trade publish.",
       "holdings": {},
       "journal": [
         {
@@ -164,7 +164,7 @@
           "realized_pnl": 2095.0,
           "total_charges": 169.0,
           "return_pct": 1.07,
-          "nifty_pct": -0.11
+          "nifty_pct": -0.09
         }
       ],
       "daily_audit": {
@@ -264,7 +264,7 @@
       "total_trades": 0,
       "win_trades": 0,
       "last_processed_date": "2026-12-24",
-      "status_note": "WAITING (VIX 13.09) \u2014 Scans daily at 15:05 IST for NIFTY VIX-Crush (+8% 3d surge) or BN PutWall (VIX >= 14.5 & >10D High). Idle cash earns 5.5% LiquidBees.",
+      "status_note": "WAITING (VIX 13.18) \u2014 Scans daily at 15:05 IST for NIFTY VIX-Crush (+8% 3d surge) or BN PutWall (VIX >= 14.5 & >10D High). Idle cash earns 5.5% LiquidBees.",
       "holdings": {},
       "open_swings": [],
       "journal": [],
@@ -293,7 +293,7 @@
           "realized_pnl": 0.0,
           "total_charges": 0.0,
           "return_pct": 0.0,
-          "nifty_pct": -0.11
+          "nifty_pct": -0.09
         }
       ],
       "updated_ts": 1798429542.864
