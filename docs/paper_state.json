@@ -1,5 +1,5 @@
 {
-  "last_updated_ist": "2026-12-29 11:28 IST",
+  "last_updated_ist": "2026-12-29 11:33 IST",
   "last_market_date": "2026-12-24",
   "portfolios": {
     "plan_opt4_1m": {
@@ -8,29 +8,15 @@
       "start_date": "2026-12-24",
       "nifty_start": 25332.2,
       "initial_capital": 200000.0,
-      "cash": 200298.73798551585,
-      "realized_pnl": 294.02000000000044,
-      "total_charges": 303.83,
-      "total_trades": 5,
+      "cash": 198696.25798551584,
+      "realized_pnl": -1340.2699999999995,
+      "total_charges": 330.06,
+      "total_trades": 6,
       "win_trades": 2,
       "open_swing": null,
       "last_processed_date": "2026-12-28",
-      "status_note": "GCP LIVE (11:27 IST \u00b7 NIFTY 25,288.2 \u00b7 SENSEX 82,282.7 \u00b7 VIX 12.94) \u2014 3 hedged leg(s) open (MTM \u20b9-1,017) | 15m sync + instant trade publish.",
+      "status_note": "GCP LIVE (11:32 IST \u00b7 NIFTY 25,275.1 \u00b7 SENSEX 82,244.9 \u00b7 VIX 12.99) \u2014 2 hedged leg(s) open (MTM \u20b9-71) | 15m sync + instant trade publish.",
       "holdings": {
-        "NIFTY 2026-12-29 25350PE": {
-          "side": "SELL",
-          "qty": 65,
-          "avg_price": 65.85,
-          "last_price": 80.35,
-          "sl_px": 88.9,
-          "tp_px": null,
-          "exit_hhmm": "15:15",
-          "market_value": 3337.75,
-          "unrealized_pnl": -942.5,
-          "unrealized_pct": -22.02,
-          "sleeve": "FORTRESS NIFTY 09:20",
-          "rank": null
-        },
         "NIFTY 2026-12-29 25750CE": {
           "side": "BUY",
           "qty": 65,
@@ -49,18 +35,33 @@
           "side": "BUY",
           "qty": 65,
           "avg_price": 1.7,
-          "last_price": 0.75,
+          "last_price": 0.8,
           "sl_px": null,
           "tp_px": null,
           "exit_hhmm": "15:15",
-          "market_value": 48.75,
-          "unrealized_pnl": -61.75,
-          "unrealized_pct": -55.88,
+          "market_value": 52.0,
+          "unrealized_pnl": -58.5,
+          "unrealized_pct": -52.94,
           "sleeve": "FORTRESS NIFTY 09:20",
           "rank": null
         }
       },
       "journal": [
+        {
+          "date": "2026-12-29",
+          "plan": "plan_opt4_1m",
+          "action": "CLOSE (BUY)",
+          "ticker": "NIFTY 2026-12-29 25350PE",
+          "sleeve": "FORTRESS NIFTY 09:20",
+          "qty": 65,
+          "fill_price": 90.1,
+          "gross_value": 5856.5,
+          "charges": 26.23,
+          "realized_pnl": -1634.29,
+          "hold_days": 0,
+          "tax_bucket": "F&O Business (30%)",
+          "reason": "[11:31:29] Live SL Hit (LTP \u20b990.10 >= \u20b988.90)"
+        },
         {
           "date": "2026-12-29",
           "plan": "plan_opt4_1m",
@@ -286,16 +287,16 @@
         },
         {
           "date": "2026-12-29",
-          "equity": 199281.0,
-          "cash": 200299.0,
-          "margin_used": 216605.0,
-          "free_margin": 0.0,
-          "invested": 216605.0,
-          "unrealized_pnl": -1017.0,
-          "realized_pnl": 294.0,
-          "total_charges": 304.0,
-          "return_pct": -0.36,
-          "nifty_pct": -0.17
+          "equity": 198625.0,
+          "cash": 198696.0,
+          "margin_used": 0.0,
+          "free_margin": 198625.0,
+          "invested": 120.0,
+          "unrealized_pnl": -71.0,
+          "realized_pnl": -1340.0,
+          "total_charges": 330.0,
+          "return_pct": -0.69,
+          "nifty_pct": -0.23
         }
       ],
       "daily_audit": {
@@ -381,7 +382,7 @@
           }
         ]
       },
-      "updated_ts": 1798523865.567,
+      "updated_ts": 1798524170.125,
       "liquid_yield_total": 39.71
     },
     "plan_swing": {
@@ -396,7 +397,7 @@
       "total_trades": 0,
       "win_trades": 0,
       "last_processed_date": "2026-12-28",
-      "status_note": "WAITING (VIX 12.94) \u2014 Scans daily at 15:05 IST for NIFTY VIX-Crush (+8% 3d surge) or BN PutWall (VIX >= 14.5 & >10D High). Idle cash earns 5.5% LiquidBees.",
+      "status_note": "WAITING (VIX 12.99) \u2014 Scans daily at 15:05 IST for NIFTY VIX-Crush (+8% 3d surge) or BN PutWall (VIX >= 14.5 & >10D High). Idle cash earns 5.5% LiquidBees.",
       "holdings": {},
       "open_swings": [],
       "journal": [],
@@ -438,10 +439,10 @@
           "realized_pnl": 0.0,
           "total_charges": 0.0,
           "return_pct": 0.02,
-          "nifty_pct": -0.17
+          "nifty_pct": -0.23
         }
       ],
-      "updated_ts": 1798523865.567,
+      "updated_ts": 1798524170.125,
       "liquid_yield_total": 39.29
     },
     "plan_s4": {
