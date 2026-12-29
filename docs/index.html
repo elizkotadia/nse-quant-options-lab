@@ -891,11 +891,18 @@
           </thead>
           <tbody>
             <tr>
-              <td class="left"><b>SEBI-FORTRESS-D (All-Weather)</b></td>
-              <td class="left wrap-cell">100% live-SEBI-margin verified: 2L NIFTY 09:20, 1L SENSEX ±400pt Hero-Zero, PM Breakout Buyers, + NIFTY VIX-Crush (96% win) &amp; BN PutWall TP60 (93% win).</td>
-              <td class="num pos"><b>+43.6% to +50.0%</b></td>
-              <td class="num neg">-15.2%</td>
-              <td class="left"><span class="pill pill-info">1.91 Sharpe</span></td>
+              <td class="left"><b>FORTRESS-SEBI v2.2 (Clean Intraday)</b></td>
+              <td class="left wrap-cell">Strict integer-lot 2026 SEBI-margin audit (next-bar open fills, zero forward-fill): 1L SENSEX 13:00 ±400pt Hero-Zero (300% SL) + PM Breakout Buyers. 09:20 ATM straddles retired after failing realistic audit (+7.73% CAGR even at 3x slip; 100% fill rate).</td>
+              <td class="num pos"><b>+9.13%</b></td>
+              <td class="num neg">-4.33%</td>
+              <td class="left"><span class="pill pill-info">1.04 Sh · 2024–26</span></td>
+            </tr>
+            <tr>
+              <td class="left"><b>SENSEX 13:00 Hero-Zero (Standalone)</b></td>
+              <td class="left wrap-cell">Single-strategy Stage C candidate: 1L SENSEX 0-DTE ±400pt hedged short with 1,000pt wings &amp; 300% tail SL (79.8% win, 2.35 PF, +7.38% CAGR at 3x slip; positive in 4/5 half-years).</td>
+              <td class="num pos"><b>+8.38%</b></td>
+              <td class="num neg">-2.29%</td>
+              <td class="left"><span class="pill pill-pos">1.65 Sh · 2024–26</span></td>
             </tr>
             <tr>
               <td class="left"><b>5Y Ultra-Safe Swing Options</b></td>
@@ -1262,7 +1269,7 @@ function updateTicker() {
 /* ── View 1: Paper Tracker (3 Clean Sleeves) ── */
 const PRIMARY_PAPER_TABS = ['plan_opt4_1m', 'plan_swing', 'plan_s4'];
 const PAPER_DESCS = {
-  plan_opt4_1m: 'FORTRESS-SEBI Pure Index Options on GCP (09:20 NIFTY/SENSEX Straddles, 13:00 SENSEX ±400pt Hero-Zero, PM Breakout Buyer). 100% wing-hedged, 15:15 exit, Budget/RBI/VIX-shock guarded.',
+  plan_opt4_1m: 'FORTRESS-SEBI v2.2 Pure Index Options on GCP (13:00 SENSEX ±400pt Hero-Zero + PM Breakout Buyers; 09:20 ATM straddles retired after realistic 1m audit). 100% wing-hedged, 15:15 exit.',
   plan_swing:   'Ultra-Safe Swing Options (NIFTY VIX-Crush + BANKNIFTY PutWall TP60). 1–2 hedged spreads/month, 60% early profit-take, idle cash earns 5.5% LiquidBees.',
   plan_s4:      'Core Equity Sleeve: 65% NSE Momentum stocks (rebalancing from Dec Top-10 to Top-8 on Jan 1, Exit > Rank 16, ₹35.40 pledge-fee modeled), 20% Gold ETF, and 15% Cash reserve.',
 };
@@ -1570,39 +1577,33 @@ function renderToday() {
         </thead>
         <tbody>
           <tr>
-            <td class="left"><b>1. NIFTY 0-DTE Straddle</b></td>
-            <td class="left num">NIFTY Expiry · 09:20–15:15</td>
-            <td class="left wrap-cell">Buy 400pt CE &amp; PE wings first (~₹78k NRML margin/lot), then sell ATM straddle with 35% per-leg SL (delayed to 10:30 on RBI MPC; skipped on Budget/VIX≥22).</td>
-            <td class="num">${fmtLot(lotsN, 92000)}</td>
+            <td class="left"><b>1. NIFTY &amp; SENSEX 09:20 Straddles</b></td>
+            <td class="left num"><span class="pill pill-warn">Retired v2.2</span></td>
+            <td class="left wrap-cell">Disabled after realistic integer-lot 1m audit showed negative trading edge after brokerage/slippage and blocked 69% of SENSEX 13:00 margin slots.</td>
+            <td class="num muted">0 lots</td>
           </tr>
           <tr>
-            <td class="left"><b>2. SENSEX 0-DTE Straddle</b></td>
-            <td class="left num">SENSEX Expiry · 09:20–15:15</td>
-            <td class="left wrap-cell">Buy 1,000pt wings first (~₹1.55L NRML margin/lot), then sell ATM straddle with 35% SL.</td>
-            <td class="num">${fmtLot(lotsS, 183000)}</td>
-          </tr>
-          <tr>
-            <td class="left"><b>3. SENSEX Hero-Zero (±400pt)</b></td>
+            <td class="left"><b>2. SENSEX Hero-Zero (±400pt)</b></td>
             <td class="left num">SENSEX Expiry · 13:00–15:15</td>
-            <td class="left wrap-cell">Buy 1,000pt wings first (1L = ~₹1.55L real SEBI margin), then sell ATM ±400 CE &amp; PE with 300% SL (-3.3% DD, 1.03 OOS Sh). Exits 15:15 IST.</td>
-            <td class="num">${fmtLot(lotsS, 183000)}</td>
+            <td class="left wrap-cell">Buy 1,000pt wings first (1L = ~₹1.55L real SEBI margin), then sell ATM ±400 CE &amp; PE with 300% SL (realistic audit: +8.38% CAGR, 1.65 Sh, -2.29% DD). Exits 15:15 IST.</td>
+            <td class="num">${fmtLot(lotsS, 155000)}</td>
           </tr>
           <tr>
-            <td class="left"><b>4. PM Breakout Buyer</b></td>
+            <td class="left"><b>3. PM Breakout Buyer</b></td>
             <td class="left num">Both Expiries · 12:45–15:15</td>
             <td class="left wrap-cell">Positive-skew crash hedge: buy 1 lot ATM CE/PE if spot breaks morning high/low by 0.12% (35% SL / 180% TP).</td>
             <td class="num"><b>1 lot</b></td>
           </tr>
           <tr>
-            <td class="left"><b>5. NIFTY VIX-Spike Vol-Crush</b></td>
+            <td class="left"><b>4. NIFTY VIX-Spike Vol-Crush</b></td>
             <td class="left num">Swing · 15:05 IST Check</td>
-            <td class="left wrap-cell">When 3-day VIX spikes ≥ +8% &amp; EMA10 &gt; EMA50, sell 1.0σ OTM Bull Put Spread (400pt wing, 60% early TP — 96.3% win, 1.92 OOS Sh).</td>
+            <td class="left wrap-cell">When 3-day VIX spikes ≥ +8% &amp; EMA10 &gt; EMA50, sell 1.0σ OTM Bull Put Spread (400pt wing, 60% early TP).</td>
             <td class="num"><b>1–2 lots</b></td>
           </tr>
           <tr>
-            <td class="left"><b>6. BANKNIFTY Put-OI Wall</b></td>
+            <td class="left"><b>5. BANKNIFTY Put-OI Wall</b></td>
             <td class="left num">Swing · 15:05 IST Check</td>
-            <td class="left wrap-cell">When BANKNIFTY &gt; 10-Day High &amp; VIX ≥ 14.5, sell Max Put-OI Support Wall (800pt wing, 60% early TP — 92.5% win, -6.7% 5Y DD).</td>
+            <td class="left wrap-cell">When BANKNIFTY &gt; 10-Day High &amp; VIX ≥ 14.5, sell Max Put-OI Support Wall (800pt wing, 60% early TP).</td>
             <td class="num"><b>1–2 lots</b></td>
           </tr>
         </tbody>

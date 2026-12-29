@@ -77,9 +77,10 @@ NSE_EQ_KEYS_FILE = os.path.join(ROOT_DIR, "nse_eq_keys.json")
 
 # SEBI Apr 2026 Retail Algo & OTR Safeguards
 ALGO_NAME = "FORTRESS_SEBI_RETAIL"
-STRATEGY_VERSION = "FORTRESS-SEBI-v2.1"
-# Explicit versioned strategy parameters (reconciled single source of truth; SENSEX 13:00 tightened to 300% from 350% research)
+STRATEGY_VERSION = "FORTRESS-SEBI-v2.2"
+# Explicit versioned strategy parameters (v2.2 retires 09:20 ATM straddles after realistic 1m integer-lot audit)
 STRATEGY_PARAMS = {
+    "enable_0920_straddles": False,
     "nifty_0920_sl_pct": 0.35,
     "sensex_0920_sl_pct": 0.35,
     "sensex_1300_sl_pct": 3.00,
@@ -2520,8 +2521,8 @@ class FortressLivePaperDaemon:
                 allow_short_sell = allow_new_entries and ref_ok and (not self.is_macro_blackout) and (not vol_shock)
                 straddle_win = ("10:30" <= hhmm <= "10:40") if self.is_rbi_mpc else ("09:20" <= hhmm <= "09:30")
 
-                # 1. Entry Window: 09:20-09:30 Straddles on 0-DTE (delayed to 10:30 on RBI MPC; skipped on Budget/Shock/Halt!)
-                if allow_short_sell and straddle_win:
+                # 1. Entry Window: 09:20-09:30 Straddles (RETIRED in v2.2 after realistic 1m integer-lot audit showed negative trading edge & 69% margin block on SENSEX 13:00)
+                if STRATEGY_PARAMS["enable_0920_straddles"] and allow_short_sell and straddle_win:
                     if self.nse_open and self.n_is_0dte and not self.dstate["entered"].get("NIFTY_0920"):
                         self._enter_hedged_straddle_or_herozero("NIFTY_0920", "NIFTY", self.n_near, 0, STRATEGY_PARAMS["nifty_0920_sl_pct"], 95_000.0, 65, "15:15", "FORTRESS NIFTY 09:20")
                     if self.bse_open and self.s_is_0dte and not self.dstate["entered"].get("SENSEX_0920"):
