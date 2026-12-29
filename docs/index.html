@@ -688,9 +688,9 @@
 
     <div class="selector-bar">
       <div class="seg-group" role="tablist" aria-label="Core paper portfolios">
-        <button class="seg-btn active" id="pp-plan_opt4_1m" onclick="setPaperPlan('plan_opt4_1m')">Intraday Options (FORTRESS)</button>
-        <button class="seg-btn" id="pp-plan_swing" onclick="setPaperPlan('plan_swing')">Swing Options (1–2/mo)</button>
-        <button class="seg-btn" id="pp-plan_s4" onclick="setPaperPlan('plan_s4')">Core Equity (Sector-Leader Top-8)</button>
+        <button class="seg-btn active" id="pp-plan_s4" onclick="setPaperPlan('plan_s4')">Core Equity (T2 Sector-Leader)</button>
+        <button class="seg-btn" id="pp-plan_opt4_1m" onclick="setPaperPlan('plan_opt4_1m')">Intraday Options (Paper Lab)</button>
+        <button class="seg-btn" id="pp-plan_swing" onclick="setPaperPlan('plan_swing')">Swing Options (Archive)</button>
       </div>
 
       <div class="controls-inline">
@@ -782,14 +782,14 @@
 
     <div class="selector-bar">
       <div class="seg-group" role="tablist" aria-label="Execution strategy">
-        <button class="seg-btn active" id="ord-opt" onclick="selectPlan('opt')">FORTRESS-5 (Pure Intraday)</button>
-        <button class="seg-btn" id="ord-top8" onclick="selectPlan('top8')">Plan A: Monthly Stocks</button>
+        <button class="seg-btn active" id="ord-top8" onclick="selectPlan('top8')">T2 Sector-Leader Top-8 (Monthly)</button>
+        <button class="seg-btn" id="ord-opt" onclick="selectPlan('opt')">Intraday Options (Paper Lab)</button>
         <button class="seg-btn" id="ord-fip5" onclick="selectPlan('fip5')">Plan B: Quiet-Accum (Top 5)</button>
       </div>
 
       <div class="field-inline">
         <label for="cap-input">Capital (₹)</label>
-        <input type="number" class="quiet-input" id="cap-input" value="200000" step="25000" min="50000" oninput="this.dataset.user=1; renderToday()" />
+        <input type="number" class="quiet-input" id="cap-input" value="300000" step="25000" min="50000" oninput="this.dataset.user=1; renderToday()" />
       </div>
     </div>
 
@@ -995,8 +995,8 @@
 let DATA = window.__PRELOADED_DATA__ || null;
 let PAPER = window.__PAPER_STATE__ || null;
 let currentView = 'paper';
-let currentPlan = 'opt';
-let currentPaperPlan = 'plan_opt4_1m';
+let currentPlan = 'top8';
+let currentPaperPlan = 'plan_s4';
 let growthMeta = null;
 let paperMeta = null;
 
