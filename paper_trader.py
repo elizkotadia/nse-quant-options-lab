@@ -19,6 +19,7 @@ import numpy as np
 import pandas as pd
 from datetime import datetime, timezone, timedelta
 from alpha_research import load_250
+import sector_leader_signal as sls
 from options_lab import load_indices, skew_iv, bs_price_delta, nse_opt_leg_cost
 
 ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -382,6 +383,68 @@ def rebalance_s4_plan(pf: dict, elig_s4: list, sig: dict, dt_str: str):
                     if pf["journal"] and pf["journal"][0].get("ticker") == sym:
                         pf["journal"][0]["charges"] = round(pf["journal"][0]["charges"] + ZERODHA_PLEDGE_FEE, 2)
                     open_slots -= 1
+
+
+SL_SLEEVE = "Sector-Leader (12.5%)"
+SL_PF_NAME = "Core Equity: T2 Sector-Leader Top-8 (Zero Gold)"
+
+
+def rebalance_sector_leader_plan(pf: dict, sl: dict, dt_str: str):
+    """
+    T2 Sector-Leader Top-8 Monthly (Zero Gold). `sl` = sector_leader_signal.compute_signal()
+    at the previous month-end, with `prices` set to the fill-day closes.
+      - Nifty <= 200-DMA: sell everything into LIQUIDBEES.
+      - Else keep holdings ranked <= 16 (max 3/sector, max 8), buy up to 8 at 12.5% of equity.
+    """
+    prices = sl["prices"]
+    pf["name"] = SL_PF_NAME
+
+    def sell_all(ticker, reason):
+        h = pf["holdings"][ticker]
+        exec_sell(pf, ticker, h["qty"], prices.get(ticker, h.get("last_price", h["avg_price"])), dt_str, reason)
+
+    def buy(ticker, amount, rank, reason):
+        before = pf["holdings"].get(ticker, {}).get("qty", 0)
+        exec_buy(pf, ticker, amount, prices[ticker], dt_str, SL_SLEEVE, rank, reason)
+        if pf["holdings"].get(ticker, {}).get("qty", 0) > before:
+            pf["holdings"][ticker]["sleeve"] = SL_SLEEVE
+            pf["cash"] -= ZERODHA_PLEDGE_FEE
+            pf["total_charges"] += ZERODHA_PLEDGE_FEE
+            pf["journal"][0]["charges"] = round(pf["journal"][0]["charges"] + ZERODHA_PLEDGE_FEE, 2)
+
+    if not sl["regime"]["bull"]:
+        for t in list(pf["holdings"]):
+            if t != sls.LIQUID_SYM:
+                sell_all(t, "Nifty < 200-DMA (LiquidBees Shield)")
+        buy(sls.LIQUID_SYM, pf["cash"], 0, "Bear Shield: 100% LiquidBees")
+        return
+
+    for t in (sls.LIQUID_SYM, "GOLDBEES"):
+        if t in pf["holdings"]:
+            sell_all(t, "Zero-Gold rebalance" if t == "GOLDBEES" else "Bull Regime Resumed")
+
+    rank_map = {r["ticker"]: r["rank"] for r in sl["ranked"]}
+    kept, per_sector = [], {}
+    for t in sorted(pf["holdings"], key=lambda x: rank_map.get(x, 999)):
+        r = rank_map.get(t, 999)
+        sec = sls.SECTOR_OF.get(f"{t}.NS")
+        if r > sls.EXIT_RANK or per_sector.get(sec, 0) >= sls.SECTOR_CAP or len(kept) >= sls.TOP_N:
+            sell_all(t, f"Sector-Leader Exit (Rank #{r}, {sec})")
+            continue
+        per_sector[sec] = per_sector.get(sec, 0) + 1
+        pf["holdings"][t]["rank"] = r
+        kept.append(t)
+
+    slot_val = portfolio_equity(pf, prices) / sls.TOP_N
+    # One-time migration: lift names carried over from S4 to the 12.5% slot. Later, winners run.
+    for t in kept:
+        if pf["holdings"][t]["sleeve"] != SL_SLEEVE:
+            gap = slot_val - pf["holdings"][t]["qty"] * prices[t]
+            buy(t, gap, rank_map[t], "Migration top-up to 12.5% slot")
+            pf["holdings"][t]["sleeve"] = SL_SLEEVE
+
+    for p in sls.select_entries(sl["ranked"], kept):
+        buy(p["ticker"], slot_val, p["rank"], f"Sector-Leader Entry (Rank #{p['rank']}, {p['sector']})")
 
 
 def record_mtm_snapshot(pf: dict, sig: dict, dt_str: str):
@@ -778,11 +841,20 @@ def step_single_day(state: dict, c, h, l, v, equities, df_idx, dt: pd.Timestamp)
         return
     sig = compute_rankings(c, h, l, v, equities, dt)
 
-    # Core Equity Sleeve: Plan S4 (65% Top-8 M0 Exit>16 + 20% Gold + 15% Cash)
+    # Core Equity Sleeve (plan_s4): T2 Sector-Leader Top-8 Monthly, Zero Gold
     # T+1 Pledge Safety: rebalance on 1st Friday of the month (weekday==4) so T+1 settlement lands Monday
     # (never collides with Tuesday NIFTY or Thursday SENSEX expiry!), with fallback at day >= 7 if 1st Friday was a holiday.
     if pfs4["last_rebal_month"] != ym and (dt.weekday() == 4 or dt.day >= 7):
-        rebalance_s4_plan(pfs4, sig["elig_s4"], sig=sig, dt_str=dt_str)
+        sl_close, sl_volume = sls.load_pickle_frames()
+        month_start = dt.replace(day=1)
+        month_end = sl_close.index[sl_close.index < month_start][-1]
+        if (month_start - month_end).days > 7:
+            raise RuntimeError(f"Sector-Leader data stale: last prior-month close is {month_end.date()}")
+        sl = sls.compute_signal(sl_close, sl_volume, as_of=month_end)
+        fills = sl_close.loc[:dt].ffill().iloc[-1].dropna()
+        sl["prices"] = {**sig["prices"], **{t.replace(".NS", ""): float(x) for t, x in fills.items() if t != "^NSEI"}}
+        rebalance_sector_leader_plan(pfs4, sl, dt_str=dt_str)
+        sig["prices"] = sl["prices"]
         pfs4["last_rebal_month"] = ym
         pfs4["last_rebal_date"] = dt_str
     record_mtm_snapshot(pfs4, sig, dt_str)
@@ -810,7 +882,7 @@ def main():
             "last_updated_ist": None,
             "last_market_date": None,
             "portfolios": {
-                "plan_s4": new_portfolio("plan_s4", "Core Equity: S4 (65% Mom + 20% Gold + 15% Cash)", first_str, nifty_0),
+                "plan_s4": new_portfolio("plan_s4", SL_PF_NAME, first_str, nifty_0),
             },
         }
         print(f"Replaying {len(replay_dates)} trading days from {first_str} to {replay_dates[-1].date()}...")
@@ -830,7 +902,7 @@ def main():
                 "portfolios": {},
             }
         if "plan_s4" not in state["portfolios"]:
-            state["portfolios"]["plan_s4"] = new_portfolio("plan_s4", "Core Equity: S4 (65% Mom + 20% Gold + 15% Cash)", dt_str, nifty_now)
+            state["portfolios"]["plan_s4"] = new_portfolio("plan_s4", SL_PF_NAME, dt_str, nifty_now)
         # Preserve ONLY our 3 lean sleeves (never touch GCP's plan_opt4_1m or plan_swing!)
         state["portfolios"] = {k: v for k, v in state["portfolios"].items() if k in ("plan_opt4_1m", "plan_swing", "plan_s4")}
         step_single_day(state, c, h, l, v, equities, df_idx, dt)
