@@ -1,5 +1,5 @@
 {
-  "last_updated_ist": "2026-12-29 12:57 IST",
+  "last_updated_ist": "2026-12-29 13:12 IST",
   "last_market_date": "2026-12-24",
   "portfolios": {
     "plan_opt4_1m": {
@@ -15,19 +15,19 @@
       "win_trades": 2,
       "open_swing": null,
       "last_processed_date": "2026-12-28",
-      "status_note": "GCP LIVE (12:57 IST \u00b7 NIFTY 25,211.3 \u00b7 SENSEX 82,013.9 \u00b7 VIX 13.12) \u2014 2 hedged leg(s) open (MTM \u20b9-20) | 15m sync + instant trade publish.",
+      "status_note": "GCP LIVE (13:12 IST \u00b7 NIFTY 25,195.2 \u00b7 SENSEX 81,964.8 \u00b7 VIX 13.19) \u2014 2 hedged leg(s) open (MTM \u20b9-46) | 15m sync + instant trade publish.",
       "holdings": {
         "NIFTY 2026-12-29 25750CE": {
           "side": "BUY",
           "qty": 65,
           "avg_price": 1.25,
-          "last_price": 1.8,
+          "last_price": 1.45,
           "sl_px": null,
           "tp_px": null,
           "exit_hhmm": "15:15",
-          "market_value": 117.0,
-          "unrealized_pnl": 35.75,
-          "unrealized_pct": 44.0,
+          "market_value": 94.25,
+          "unrealized_pnl": 13.0,
+          "unrealized_pct": 16.0,
           "sleeve": "FORTRESS NIFTY 09:20",
           "rank": null
         },
@@ -35,13 +35,13 @@
           "side": "BUY",
           "qty": 65,
           "avg_price": 1.7,
-          "last_price": 0.85,
+          "last_price": 0.8,
           "sl_px": null,
           "tp_px": null,
           "exit_hhmm": "15:15",
-          "market_value": 55.25,
-          "unrealized_pnl": -55.25,
-          "unrealized_pct": -50.0,
+          "market_value": 52.0,
+          "unrealized_pnl": -58.5,
+          "unrealized_pct": -52.94,
           "sleeve": "FORTRESS NIFTY 09:20",
           "rank": null
         }
@@ -287,16 +287,16 @@
         },
         {
           "date": "2026-12-29",
-          "equity": 198677.0,
+          "equity": 198651.0,
           "cash": 198696.0,
           "margin_used": 0.0,
-          "free_margin": 198677.0,
-          "invested": 172.0,
-          "unrealized_pnl": -20.0,
+          "free_margin": 198651.0,
+          "invested": 146.0,
+          "unrealized_pnl": -46.0,
           "realized_pnl": -1340.0,
           "total_charges": 330.0,
-          "return_pct": -0.66,
-          "nifty_pct": -0.48
+          "return_pct": -0.67,
+          "nifty_pct": -0.54
         }
       ],
       "daily_audit": {
@@ -382,7 +382,7 @@
           }
         ]
       },
-      "updated_ts": 1798529232.611,
+      "updated_ts": 1798530137.867,
       "liquid_yield_total": 39.71
     },
     "plan_swing": {
@@ -397,7 +397,7 @@
       "total_trades": 0,
       "win_trades": 0,
       "last_processed_date": "2026-12-28",
-      "status_note": "WAITING (VIX 13.12) \u2014 Scans daily at 15:05 IST for NIFTY VIX-Crush (+8% 3d surge) or BN PutWall (VIX >= 14.5 & >10D High). Idle cash earns 5.5% LiquidBees.",
+      "status_note": "WAITING (VIX 13.19) \u2014 Scans daily at 15:05 IST for NIFTY VIX-Crush (+8% 3d surge) or BN PutWall (VIX >= 14.5 & >10D High). Idle cash earns 5.5% LiquidBees.",
       "holdings": {},
       "open_swings": [],
       "journal": [],
@@ -439,10 +439,10 @@
           "realized_pnl": 0.0,
           "total_charges": 0.0,
           "return_pct": 0.02,
-          "nifty_pct": -0.48
+          "nifty_pct": -0.54
         }
       ],
-      "updated_ts": 1798529232.611,
+      "updated_ts": 1798530137.867,
       "liquid_yield_total": 39.29
     },
     "plan_s4": {
@@ -467,10 +467,10 @@
           "buy_date": "2026-12-01",
           "sleeve": "Gold (20%)",
           "rank": 0,
-          "last_price": 102.74,
-          "market_value": 39965.86,
-          "unrealized_pnl": -58.35,
-          "unrealized_pct": -0.15
+          "last_price": 102.67,
+          "market_value": 39938.63,
+          "unrealized_pnl": -85.58,
+          "unrealized_pct": -0.21
         },
         "LAURUSLABS": {
           "qty": 5,
@@ -478,10 +478,10 @@
           "buy_date": "2026-12-01",
           "sleeve": "Momentum (65%)",
           "rank": 1,
-          "last_price": 2872.0,
-          "market_value": 14360.0,
-          "unrealized_pnl": 1729.65,
-          "unrealized_pct": 13.69
+          "last_price": 2869.3,
+          "market_value": 14346.5,
+          "unrealized_pnl": 1716.15,
+          "unrealized_pct": 13.59
         },
         "HFCL": {
           "qty": 72,
@@ -489,10 +489,10 @@
           "buy_date": "2026-12-01",
           "sleeve": "Momentum (65%)",
           "rank": 2,
-          "last_price": 175.67,
-          "market_value": 12648.24,
-          "unrealized_pnl": -210.24,
-          "unrealized_pct": -1.64
+          "last_price": 175.49,
+          "market_value": 12635.28,
+          "unrealized_pnl": -223.2,
+          "unrealized_pct": -1.74
         },
         "MCX": {
           "qty": 3,
@@ -500,10 +500,10 @@
           "buy_date": "2026-12-01",
           "sleeve": "Momentum (65%)",
           "rank": 3,
-          "last_price": 3815.6,
-          "market_value": 11446.8,
-          "unrealized_pnl": -555.39,
-          "unrealized_pct": -4.63
+          "last_price": 3824.3,
+          "market_value": 11472.9,
+          "unrealized_pnl": -529.29,
+          "unrealized_pct": -4.41
         },
         "DIVISLAB": {
           "qty": 1,
@@ -511,10 +511,10 @@
           "buy_date": "2026-12-01",
           "sleeve": "Momentum (65%)",
           "rank": 4,
-          "last_price": 13220.0,
-          "market_value": 13220.0,
-          "unrealized_pnl": 1053.38,
-          "unrealized_pct": 8.66
+          "last_price": 13233.0,
+          "market_value": 13233.0,
+          "unrealized_pnl": 1066.38,
+          "unrealized_pct": 8.76
         },
         "SONACOMS": {
           "qty": 13,
@@ -522,10 +522,10 @@
           "buy_date": "2026-12-01",
           "sleeve": "Momentum (65%)",
           "rank": 5,
-          "last_price": 1004.5,
-          "market_value": 13058.5,
-          "unrealized_pnl": 773.11,
-          "unrealized_pct": 6.29
+          "last_price": 1006.7,
+          "market_value": 13087.1,
+          "unrealized_pnl": 801.71,
+          "unrealized_pct": 6.53
         },
         "CRAFTSMAN": {
           "qty": 1,
@@ -533,10 +533,10 @@
           "buy_date": "2026-12-01",
           "sleeve": "Momentum (65%)",
           "rank": 6,
-          "last_price": 13579.0,
-          "market_value": 13579.0,
-          "unrealized_pnl": 1336.18,
-          "unrealized_pct": 10.91
+          "last_price": 13591.0,
+          "market_value": 13591.0,
+          "unrealized_pnl": 1348.18,
+          "unrealized_pct": 11.01
         },
         "NAVINFLUOR": {
           "qty": 1,
@@ -544,10 +544,10 @@
           "buy_date": "2026-12-01",
           "sleeve": "Momentum (65%)",
           "rank": 7,
-          "last_price": 11796.0,
-          "market_value": 11796.0,
-          "unrealized_pnl": 1158.48,
-          "unrealized_pct": 10.89
+          "last_price": 11784.0,
+          "market_value": 11784.0,
+          "unrealized_pnl": 1146.48,
+          "unrealized_pct": 10.78
         },
         "ENGINERSIN": {
           "qty": 42,
@@ -555,10 +555,10 @@
           "buy_date": "2026-12-01",
           "sleeve": "Momentum (65%)",
           "rank": 8,
-          "last_price": 343.5,
-          "market_value": 14427.0,
-          "unrealized_pnl": 1435.14,
-          "unrealized_pct": 11.05
+          "last_price": 343.45,
+          "market_value": 14424.9,
+          "unrealized_pnl": 1433.04,
+          "unrealized_pct": 11.03
         },
         "BHEL": {
           "qty": 29,
@@ -566,10 +566,10 @@
           "buy_date": "2026-12-01",
           "sleeve": "Momentum (65%)",
           "rank": 10,
-          "last_price": 454.1,
-          "market_value": 13168.9,
-          "unrealized_pnl": 189.95,
-          "unrealized_pct": 1.46
+          "last_price": 452.7,
+          "market_value": 13128.3,
+          "unrealized_pnl": 149.35,
+          "unrealized_pct": 1.15
         }
       },
       "journal": [
@@ -925,24 +925,24 @@
         },
         {
           "date": "2026-12-29",
-          "equity": 206854.0,
+          "equity": 206825.0,
           "cash": 49183.0,
-          "invested": 157670.0,
-          "unrealized_pnl": 6852.0,
+          "invested": 157642.0,
+          "unrealized_pnl": 6823.0,
           "realized_pnl": 0.0,
           "total_charges": 179.0,
-          "return_pct": 3.43,
-          "nifty_pct": -2.63
+          "return_pct": 3.41,
+          "nifty_pct": -2.7
         }
       ],
       "last_processed_date": "2026-12-29"
     }
   },
   "live_market": {
-    "nifty": 25211.3,
-    "sensex": 82013.9,
-    "vix": 13.12,
-    "updated_ist": "2026-12-29 12:57 IST"
+    "nifty": 25195.2,
+    "sensex": 81964.8,
+    "vix": 13.19,
+    "updated_ist": "2026-12-29 13:12 IST"
   },
   "strategy_version": "FORTRESS-SEBI-v2.1",
   "git_commit": "unknown"
