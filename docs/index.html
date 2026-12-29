@@ -460,14 +460,14 @@
   }
 
   /* ── Tables (Editorial Hairline Style) ── */
-  .table-wrap { overflow-x: auto; }
+  .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
   table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 0.84rem;
+    font-size: 0.82rem;
   }
   th, td {
-    padding: 11px 10px;
+    padding: 9px 8px;
     text-align: right;
     border-bottom: 1px solid var(--border);
     white-space: nowrap;
@@ -475,14 +475,15 @@
   th:first-child, td:first-child { padding-left: 0; }
   th:last-child, td:last-child { padding-right: 0; }
   th.left, td.left { text-align: left; }
-  td.wrap-cell { white-space: normal; min-width: 220px; color: var(--secondary); font-size: 0.8rem; }
+  td.wrap-cell { white-space: normal; min-width: 150px; max-width: 320px; color: var(--secondary); font-size: 0.79rem; line-height: 1.45; }
   th {
-    font-size: 0.72rem;
+    font-size: 0.71rem;
     text-transform: uppercase;
     letter-spacing: 0.04em;
     color: var(--muted);
     font-weight: 600;
     border-bottom: 1px solid var(--border-strong);
+    white-space: normal;
   }
   tbody tr:last-child td { border-bottom: none; }
   tbody tr:hover td { background: var(--surface-subtle); }
@@ -654,6 +655,7 @@
 
     <div class="top-right">
       <div class="market-strip">
+        <span class="pill pill-info" title="Paper simulation only — zero real broker orders">PAPER</span>
         <span class="market-item"><span class="live-dot" id="live-dot"></span><span id="mkt-badge">NSE</span></span>
         <span class="market-item"><span>NIFTY</span><b id="tk-nifty">—</b></span>
         <span class="market-item"><span>VIX</span><b id="tk-vix">—</b></span>
@@ -864,13 +866,17 @@
         <h1 class="page-title">Strategies &amp; Proof</h1>
         <p class="page-sub">Post-tax, post-brokerage results after testing 25 strategies, 51,072 option grids, and 276 real 1-minute NIFTY/SENSEX option-chain files.</p>
       </div>
-      <div class="meta-stamp" id="proof-stamp">2016–2026 Verified</div>
+      <div class="meta-stamp" id="proof-stamp">Equities: 2016–2026 · Options 1m: Jan 2024–Jul 2026</div>
+    </div>
+
+    <div class="notice warn" style="margin-bottom:20px">
+      <b>Research &amp; Paper-Validation Phase:</b> Intraday 1-minute options backtests span <b>Jan 2024–Jul 2026</b> (2.5 yrs, OHLC + modeled slippage); equities span 2016–2026. Backtest metrics below are pre-live research benchmarks, not live guarantees — live paper burn-in is currently validating real quotes, fills, and ₹2L shared-capital constraints.
     </div>
 
     <div class="panel">
       <div class="subhead" style="margin-top:0">
         <h2>Core Strategies Compared (₹2,00,000 Capital)</h2>
-        <span>Net of Indian taxes, STT, brokerage &amp; slippage</span>
+        <span>Backtest benchmarks net of modeled STT, brokerage &amp; slippage</span>
       </div>
       <div class="table-wrap">
         <table>
@@ -878,9 +884,9 @@
             <tr>
               <th class="left">Strategy</th>
               <th class="left">How It Works</th>
-              <th>Est. Live CAGR</th>
+              <th>Backtest CAGR (Pre-Live)</th>
               <th>Worst Drop</th>
-              <th class="left">Risk &amp; Effort</th>
+              <th class="left">Window &amp; Metric</th>
             </tr>
           </thead>
           <tbody>
@@ -1064,6 +1070,7 @@ async function bootstrap() {
       const r2 = await fetch('paper_state.json?t=' + Date.now(), { cache: 'no-store' });
       if (r2.ok) {
         PAPER = await r2.json();
+        updateTicker();
         renderPaperTracker();
       }
     } catch (_) {}
@@ -1226,10 +1233,30 @@ async function fetchLiveQuotes() {
   }
 }
 
+function getLiveMarketSnapshot() {
+  const o = DATA?.live?.options || {};
+  let nifty = Number(o.nifty || 0);
+  let vix = Number(o.vix || 0);
+  let asOf = o.as_of || '';
+  if (PAPER?.live_market?.nifty > 0) {
+    nifty = Number(PAPER.live_market.nifty);
+    if (PAPER.live_market.vix > 0) vix = Number(PAPER.live_market.vix);
+    if (PAPER.live_market.updated_ist) asOf = PAPER.live_market.updated_ist;
+  } else {
+    const note = PAPER?.portfolios?.plan_opt4_1m?.status_note || '';
+    const mN = note.match(/NIFTY\s+([\d,]+(?:\.\d+)?)/);
+    const mV = note.match(/VIX\s+([\d.]+)/);
+    if (mN) nifty = Number(mN[1].replace(/,/g, ''));
+    if (mV) vix = Number(mV[1]);
+    if (PAPER?.last_updated_ist) asOf = PAPER.last_updated_ist;
+  }
+  return { nifty, vix, asOf };
+}
+
 function updateTicker() {
-  const o = DATA.live.options;
-  document.getElementById('tk-nifty').textContent = Math.round(o.nifty).toLocaleString('en-IN');
-  document.getElementById('tk-vix').textContent = o.vix.toFixed(2);
+  const m = getLiveMarketSnapshot();
+  document.getElementById('tk-nifty').textContent = m.nifty ? Math.round(m.nifty).toLocaleString('en-IN') : '—';
+  document.getElementById('tk-vix').textContent = m.vix ? m.vix.toFixed(2) : '—';
 }
 
 /* ── View 1: Paper Tracker (3 Clean Sleeves) ── */
@@ -1237,7 +1264,7 @@ const PRIMARY_PAPER_TABS = ['plan_opt4_1m', 'plan_swing', 'plan_s4'];
 const PAPER_DESCS = {
   plan_opt4_1m: 'FORTRESS-SEBI Pure Index Options on GCP (09:20 NIFTY/SENSEX Straddles, 13:00 SENSEX ±400pt Hero-Zero, PM Breakout Buyer). 100% wing-hedged, 15:15 exit, Budget/RBI/VIX-shock guarded.',
   plan_swing:   'Ultra-Safe Swing Options (NIFTY VIX-Crush + BANKNIFTY PutWall TP60). 1–2 hedged spreads/month, 60% early profit-take, idle cash earns 5.5% LiquidBees.',
-  plan_s4:      'Core Equity Sleeve: 65% Top-8 NSE Momentum stocks (Exit > Rank 16, non-expiry rebalance, ₹35.40 pledge-fee modeled), 20% Gold ETF, and 15% Cash reserve.',
+  plan_s4:      'Core Equity Sleeve: 65% NSE Momentum stocks (rebalancing from Dec Top-10 to Top-8 on Jan 1, Exit > Rank 16, ₹35.40 pledge-fee modeled), 20% Gold ETF, and 15% Cash reserve.',
 };
 
 function setPaperPlan(pid) {
@@ -1279,7 +1306,13 @@ function renderPaperTracker() {
   const openMtm = snap.unrealized_pnl || 0;
   const realPnl = snap.realized_pnl || 0;
   const mUsed = snap.margin_used || 0;
+  const openCount = Object.keys(pf.holdings || {}).length;
   const fMargin = snap.free_margin !== undefined ? snap.free_margin : Math.max(0, snap.cash - mUsed);
+  const cashSub = mUsed > 0
+    ? ('Blocked ₹' + Math.round(mUsed).toLocaleString('en-IN'))
+    : (currentPaperPlan === 'plan_opt4_1m' && openCount > 0
+        ? `${openCount} wing leg(s) open`
+        : Math.round((snap.cash / Math.max(1, snap.equity)) * 100) + '% uninvested');
   document.getElementById('paper-kpis').innerHTML = `
     <div>
       <div class="metric-lbl">Portfolio Value</div>
@@ -1289,7 +1322,7 @@ function renderPaperTracker() {
     <div>
       <div class="metric-lbl">Open MTM</div>
       <div class="metric-val ${openMtm > 0 ? 'pos' : (openMtm < 0 ? 'neg' : '')}">${openMtm >= 0 ? '+' : ''}₹${Math.round(openMtm).toLocaleString('en-IN')}</div>
-      <div class="metric-sub">${Object.keys(pf.holdings || {}).length} active leg(s)</div>
+      <div class="metric-sub">${openCount} active leg(s)</div>
     </div>
     <div>
       <div class="metric-lbl">Realized P&amp;L</div>
@@ -1304,7 +1337,7 @@ function renderPaperTracker() {
     <div>
       <div class="metric-lbl">${mUsed > 0 ? 'Free Margin' : 'Free Cash'}</div>
       <div class="metric-val">₹${Math.round(mUsed > 0 ? fMargin : snap.cash).toLocaleString('en-IN')}</div>
-      <div class="metric-sub">${mUsed > 0 ? 'Blocked ₹' + Math.round(mUsed).toLocaleString('en-IN') : Math.round((snap.cash / Math.max(1, snap.equity)) * 100) + '% uninvested'}</div>
+      <div class="metric-sub">${cashSub}</div>
     </div>`;
 
   const fmtPx = v => Number(v || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -1354,10 +1387,10 @@ function renderPaperTracker() {
     auditWrap.style.display = 'block';
     const badgeCls = aud.overall === 'PASS' ? 'pill-pos' : (aud.overall === 'WARN' ? 'pill-warn' : 'pill-neg');
     document.getElementById('paper-audit-summary').innerHTML = `
-      <span style="display:inline-flex;align-items:center;gap:10px">
-        <span>Daily Live-Readiness Audit</span>
+      <span style="display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <span>Last EOD Live-Readiness Audit</span>
         <span class="pill ${badgeCls}">${aud.overall} · ${aud.passed}/${aud.total}</span>
-        <span class="muted num" style="font-weight:400;font-size:0.76rem">${aud.ran_at_ist}</span>
+        <span class="muted num" style="font-weight:400;font-size:0.76rem">${aud.ran_at_ist} (next run 15:26 IST)</span>
       </span>`;
     document.getElementById('paper-audit-acc').open = (aud.overall === 'FAIL');
     document.getElementById('paper-audit-body').innerHTML = aud.checks.map(c => {
@@ -1516,10 +1549,10 @@ function renderToday() {
   const body = document.getElementById('today-content');
 
   if (currentPlan === 'opt') {
-    const o = DATA.live.options;
-    document.getElementById('today-date').textContent = `Signal date: ${o.as_of}`;
+    const m = getLiveMarketSnapshot();
+    document.getElementById('today-date').textContent = `Live feed: ${m.asOf || DATA.live.options.as_of}`;
     vBox.className = 'notice info';
-    vBox.innerHTML = `<b>FORTRESS-5 Pure Intraday (VIX ${o.vix.toFixed(2)}):</b> 100% wing-hedged, zero overnight gap risk, flat in LiquidBees every night. Combines short-theta straddles with negatively correlated positive-skew afternoon breakout buyers (+46.2% to +54.3% real-price backtest, 2.03 Sharpe, -14.6% DD).`;
+    vBox.innerHTML = `<b>FORTRESS-SEBI Paper Rules (VIX ${m.vix.toFixed(2)}):</b> 100% wing-hedged, zero overnight gap risk, flat in LiquidBees every night. Combines short-theta straddles with negatively correlated positive-skew afternoon breakout buyers (Jan 2024–Jul 2026 1m OHLC research benchmark; currently in live paper validation).`;
 
     const lotsN = Math.floor((cap * 0.85) / 78000);
     const lotsS = Math.floor((cap * 0.85) / 155000);
@@ -1529,10 +1562,10 @@ function renderToday() {
       <div class="table-wrap"><table>
         <thead>
           <tr>
-            <th class="left">FORTRESS-SEBI Engine (Paper Simulation Rules)</th>
+            <th class="left">FORTRESS-SEBI Engine</th>
             <th class="left">Schedule (IST)</th>
             <th class="left">Execution Rule (100% Hedged — Zero Naked)</th>
-            <th>Est. Size (Live Margin Checked)</th>
+            <th>Est. Size</th>
           </tr>
         </thead>
         <tbody>

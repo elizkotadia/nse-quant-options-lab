@@ -77,6 +77,30 @@ NSE_EQ_KEYS_FILE = os.path.join(ROOT_DIR, "nse_eq_keys.json")
 
 # SEBI Apr 2026 Retail Algo & OTR Safeguards
 ALGO_NAME = "FORTRESS_SEBI_RETAIL"
+STRATEGY_VERSION = "FORTRESS-SEBI-v2.1"
+# Explicit versioned strategy parameters (reconciled single source of truth; SENSEX 13:00 tightened to 300% from 350% research)
+STRATEGY_PARAMS = {
+    "nifty_0920_sl_pct": 0.35,
+    "sensex_0920_sl_pct": 0.35,
+    "sensex_1300_sl_pct": 3.00,
+    "daily_loss_limit_pct": MAX_DAILY_LOSS_PCT,
+    "sebi_margin_cap_pct": SEBI_MARGIN_CAP_PCT,
+}
+
+
+def _resolve_git_commit() -> str:
+    try:
+        import subprocess
+        out = subprocess.check_output(
+            ["git", "rev-parse", "--short", "HEAD"],
+            cwd=ROOT_DIR, stderr=subprocess.DEVNULL, timeout=2,
+        )
+        return out.decode("utf-8", errors="ignore").strip() or "unknown"
+    except Exception:
+        return "unknown"
+
+
+GIT_COMMIT = _resolve_git_commit()
 MAX_API_RETRIES = 2                # Strict cap on transient 429/502/503/504 retries (protects OTR!)
 MAX_ORDER_REJECTIONS_PER_DAY = 3   # Circuit-breaker: halt NEW entries if broker rejects >=3 orders
 MARKET_PROTECTION_PCT = 0.02       # 2% Marketable Limit collar (blocks freak trades, inside SEBI +/-40% OTR band)
@@ -927,15 +951,19 @@ class FortressLivePaperDaemon:
         pf_sw.setdefault("open_swings", [])
         return pf, pf_sw
 
-    def _add_journal(self, action, ticker, sleeve, qty, fill_px, charges, pnl, reason, target_pf=None, plan_id="plan_opt4_1m"):
+    def _add_journal(self, action, ticker, sleeve, qty, fill_px, charges, pnl, reason, target_pf=None, plan_id="plan_opt4_1m", meta=None):
         dst = target_pf if target_pf is not None else self.pf
-        dst["journal"].insert(0, {
+        entry = {
             "date": self.today, "plan": plan_id, "action": action, "ticker": ticker,
             "sleeve": sleeve, "qty": int(qty), "fill_price": round(float(fill_px), 2),
             "gross_value": round(float(qty * fill_px), 2), "charges": round(float(charges), 2),
             "realized_pnl": round(float(pnl), 2) if pnl is not None else None,
             "hold_days": 0, "tax_bucket": "F&O Business (30%)", "reason": reason,
-        })
+            "strategy_version": STRATEGY_VERSION, "git_commit": GIT_COMMIT,
+        }
+        if meta:
+            entry["meta"] = meta
+        dst["journal"].insert(0, entry)
 
     def _record_order_audit(self, instrument_key: str, symbol: str, side: str, qty: int, quote: dict, fill_px: float):
         """Validates & logs Marketable Limit collar, SEBI OTR-exempt status, X-Algo-Name, and freeze slices."""
@@ -2210,8 +2238,10 @@ class FortressLivePaperDaemon:
         try:
             full_state = self.gh.fetch_paper_state()
             s4_pf = full_state.get("portfolios", {}).get("plan_s4")
-            if finalize and s4_pf:
+            last_s4_ts = getattr(self, "_last_s4_mtm_ts", 0.0)
+            if s4_pf and (finalize or (now_ts - last_s4_ts) >= PUSH_INTERVAL_SECS):
                 self._update_s4_equity_mtm(s4_pf, spot_n)
+                self._last_s4_mtm_ts = now_ts
             # Sanitize private broker order metadata before publishing to public GitHub Pages!
             private_keys = {"kite_contract", "order_ids", "sl_order_ids", "sl_accounted_qty", "sl_order_date", "pending_exit_order_ids", "pending_exit_date"}
             pub_swing = dict(self.pf_swing)
@@ -2232,7 +2262,16 @@ class FortressLivePaperDaemon:
             if s4_pf:
                 clean_ports["plan_s4"] = s4_pf
             full_state["portfolios"] = clean_ports
-            full_state["last_updated_ist"] = now_ist().strftime("%Y-%m-%d %H:%M IST")
+            now_ist_str = now_ist().strftime("%Y-%m-%d %H:%M IST")
+            full_state["last_updated_ist"] = now_ist_str
+            full_state["live_market"] = {
+                "nifty": round(float(spot_n), 1) if spot_n else 0.0,
+                "sensex": round(float(spot_s), 1) if spot_s else 0.0,
+                "vix": round(float(vix), 2) if vix else 0.0,
+                "updated_ist": now_ist_str,
+            }
+            full_state["strategy_version"] = STRATEGY_VERSION
+            full_state["git_commit"] = GIT_COMMIT
             if self.gh.push_paper_state(full_state, msg):
                 self.last_push_ts = now_ts
                 self.dirty = False
@@ -2484,13 +2523,13 @@ class FortressLivePaperDaemon:
                 # 1. Entry Window: 09:20-09:30 Straddles on 0-DTE (delayed to 10:30 on RBI MPC; skipped on Budget/Shock/Halt!)
                 if allow_short_sell and straddle_win:
                     if self.nse_open and self.n_is_0dte and not self.dstate["entered"].get("NIFTY_0920"):
-                        self._enter_hedged_straddle_or_herozero("NIFTY_0920", "NIFTY", self.n_near, 0, 0.35, 95_000.0, 65, "15:15", "FORTRESS NIFTY 09:20")
+                        self._enter_hedged_straddle_or_herozero("NIFTY_0920", "NIFTY", self.n_near, 0, STRATEGY_PARAMS["nifty_0920_sl_pct"], 95_000.0, 65, "15:15", "FORTRESS NIFTY 09:20")
                     if self.bse_open and self.s_is_0dte and not self.dstate["entered"].get("SENSEX_0920"):
-                        self._enter_hedged_straddle_or_herozero("SENSEX_0920", "SENSEX", self.s_near, 0, 0.35, 155_000.0, 20, "15:15", "FORTRESS SENSEX 09:20")
+                        self._enter_hedged_straddle_or_herozero("SENSEX_0920", "SENSEX", self.s_near, 0, STRATEGY_PARAMS["sensex_0920_sl_pct"], 155_000.0, 20, "15:15", "FORTRESS SENSEX 09:20")
 
                 # 2. Entry Window: 13:00-13:10 SENSEX 0-DTE +/-400pt Hero-Zero (exits 15:15 IST — skipped on Budget/Shock/Halt!)
                 if allow_short_sell and "13:00" <= hhmm <= "13:10" and self.bse_open and self.s_is_0dte and not self.dstate["entered"].get("SENSEX_1300"):
-                    self._enter_hedged_straddle_or_herozero("SENSEX_1300", "SENSEX", self.s_near, 400, 3.00, 155_000.0, 20, "15:15", "FORTRESS SENSEX 13:00 (±400)")
+                    self._enter_hedged_straddle_or_herozero("SENSEX_1300", "SENSEX", self.s_near, 400, STRATEGY_PARAMS["sensex_1300_sl_pct"], 155_000.0, 20, "15:15", "FORTRESS SENSEX 13:00 (±400)")
 
                 # 3. Entry Window: 12:45-14:30 Positive-Skew PM Breakout Option Buyer (defined-risk LONG option)
                 if allow_new_entries and "12:45" <= hhmm <= "14:30":
