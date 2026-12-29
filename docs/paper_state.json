@@ -1,5 +1,5 @@
 {
-  "last_updated_ist": "2026-12-29 10:02 IST",
+  "last_updated_ist": "2026-12-29 10:17 IST",
   "last_market_date": "2026-12-24",
   "portfolios": {
     "plan_opt4_1m": {
@@ -15,19 +15,19 @@
       "win_trades": 2,
       "open_swing": null,
       "last_processed_date": "2026-12-28",
-      "status_note": "GCP LIVE (10:02 IST \u00b7 NIFTY 25,384.2 \u00b7 SENSEX 82,632.6 \u00b7 VIX 12.89) \u2014 3 hedged leg(s) open (MTM \u20b9+2,229) | 15m sync + instant trade publish.",
+      "status_note": "GCP LIVE (10:17 IST \u00b7 NIFTY 25,342.7 \u00b7 SENSEX 82,469.2 \u00b7 VIX 12.95) \u2014 3 hedged leg(s) open (MTM \u20b9+1,196) | 15m sync + instant trade publish.",
       "holdings": {
         "NIFTY 2026-12-29 25350PE": {
           "side": "SELL",
           "qty": 65,
           "avg_price": 65.85,
-          "last_price": 30.9,
+          "last_price": 46.25,
           "sl_px": 88.9,
           "tp_px": null,
           "exit_hhmm": "15:15",
-          "market_value": 6552.0,
-          "unrealized_pnl": 2271.75,
-          "unrealized_pct": 53.08,
+          "market_value": 5554.25,
+          "unrealized_pnl": 1274.0,
+          "unrealized_pct": 29.76,
           "sleeve": "FORTRESS NIFTY 09:20",
           "rank": null
         },
@@ -35,13 +35,13 @@
           "side": "BUY",
           "qty": 65,
           "avg_price": 1.25,
-          "last_price": 1.0,
+          "last_price": 0.9,
           "sl_px": null,
           "tp_px": null,
           "exit_hhmm": "15:15",
-          "market_value": 65.0,
-          "unrealized_pnl": -16.25,
-          "unrealized_pct": -20.0,
+          "market_value": 58.5,
+          "unrealized_pnl": -22.75,
+          "unrealized_pct": -28.0,
           "sleeve": "FORTRESS NIFTY 09:20",
           "rank": null
         },
@@ -49,13 +49,13 @@
           "side": "BUY",
           "qty": 65,
           "avg_price": 1.7,
-          "last_price": 1.3,
+          "last_price": 0.85,
           "sl_px": null,
           "tp_px": null,
           "exit_hhmm": "15:15",
-          "market_value": 84.5,
-          "unrealized_pnl": -26.0,
-          "unrealized_pct": -23.53,
+          "market_value": 55.25,
+          "unrealized_pnl": -55.25,
+          "unrealized_pct": -50.0,
           "sleeve": "FORTRESS NIFTY 09:20",
           "rank": null
         }
@@ -286,16 +286,16 @@
         },
         {
           "date": "2026-12-29",
-          "equity": 202528.0,
+          "equity": 201495.0,
           "cash": 200299.0,
-          "margin_used": 216767.0,
+          "margin_used": 216669.0,
           "free_margin": 0.0,
-          "invested": 216767.0,
-          "unrealized_pnl": 2229.0,
+          "invested": 216669.0,
+          "unrealized_pnl": 1196.0,
           "realized_pnl": 294.0,
           "total_charges": 304.0,
-          "return_pct": 1.26,
-          "nifty_pct": 0.21
+          "return_pct": 0.75,
+          "nifty_pct": 0.04
         }
       ],
       "daily_audit": {
@@ -381,7 +381,7 @@
           }
         ]
       },
-      "updated_ts": 1798518733.379,
+      "updated_ts": 1798519637.714,
       "liquid_yield_total": 39.71
     },
     "plan_swing": {
@@ -396,7 +396,7 @@
       "total_trades": 0,
       "win_trades": 0,
       "last_processed_date": "2026-12-28",
-      "status_note": "WAITING (VIX 12.89) \u2014 Scans daily at 15:05 IST for NIFTY VIX-Crush (+8% 3d surge) or BN PutWall (VIX >= 14.5 & >10D High). Idle cash earns 5.5% LiquidBees.",
+      "status_note": "WAITING (VIX 12.95) \u2014 Scans daily at 15:05 IST for NIFTY VIX-Crush (+8% 3d surge) or BN PutWall (VIX >= 14.5 & >10D High). Idle cash earns 5.5% LiquidBees.",
       "holdings": {},
       "open_swings": [],
       "journal": [],
@@ -438,10 +438,10 @@
           "realized_pnl": 0.0,
           "total_charges": 0.0,
           "return_pct": 0.02,
-          "nifty_pct": 0.21
+          "nifty_pct": 0.04
         }
       ],
-      "updated_ts": 1798518733.379,
+      "updated_ts": 1798519637.714,
       "liquid_yield_total": 39.29
     },
     "plan_s4": {
