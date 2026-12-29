@@ -1,5 +1,5 @@
 {
-  "last_updated_ist": "2026-12-29 15:12 IST",
+  "last_updated_ist": "2026-12-29 15:15 IST",
   "last_market_date": "2026-12-24",
   "portfolios": {
     "plan_opt4_1m": {
@@ -8,45 +8,50 @@
       "start_date": "2026-12-24",
       "nifty_start": 25332.2,
       "initial_capital": 200000.0,
-      "cash": 198696.25798551584,
-      "realized_pnl": -1340.2699999999995,
+      "cash": 198504.50798551584,
+      "realized_pnl": -1579.3099999999997,
       "total_charges": 330.06,
-      "total_trades": 6,
+      "total_trades": 8,
       "win_trades": 2,
       "open_swing": null,
       "last_processed_date": "2026-12-28",
-      "status_note": "GCP LIVE (15:12 IST \u00b7 NIFTY 25,182.0 \u00b7 SENSEX 81,926.2 \u00b7 VIX 13.16) \u2014 2 hedged leg(s) open (MTM \u20b9-182) | 15m sync + instant trade publish.",
-      "holdings": {
-        "NIFTY 2026-12-29 25750CE": {
-          "side": "BUY",
-          "qty": 65,
-          "avg_price": 1.25,
-          "last_price": 0.1,
-          "sl_px": null,
-          "tp_px": null,
-          "exit_hhmm": "15:15",
-          "market_value": 6.5,
-          "unrealized_pnl": -74.75,
-          "unrealized_pct": -92.0,
-          "sleeve": "FORTRESS NIFTY 09:20",
-          "rank": null
-        },
-        "NIFTY 2026-12-29 24950PE": {
-          "side": "BUY",
-          "qty": 65,
-          "avg_price": 1.7,
-          "last_price": 0.05,
-          "sl_px": null,
-          "tp_px": null,
-          "exit_hhmm": "15:15",
-          "market_value": 3.25,
-          "unrealized_pnl": -107.25,
-          "unrealized_pct": -97.06,
-          "sleeve": "FORTRESS NIFTY 09:20",
-          "rank": null
-        }
-      },
+      "status_note": "GCP LIVE (15:15 IST \u00b7 NIFTY 25,175.8 \u00b7 SENSEX 81,908.9 \u00b7 VIX 13.19) \u2014 0 hedged leg(s) open (MTM \u20b9+0) | 15m sync + instant trade publish.",
+      "holdings": {},
       "journal": [
+        {
+          "date": "2026-12-29",
+          "plan": "plan_opt4_1m",
+          "action": "CLOSE (SELL)",
+          "ticker": "NIFTY 2026-12-29 24950PE",
+          "sleeve": "FORTRESS NIFTY 09:20",
+          "qty": 65,
+          "fill_price": 0.0,
+          "gross_value": 0.0,
+          "charges": 0.0,
+          "realized_pnl": -134.15,
+          "hold_days": 0,
+          "tax_bucket": "F&O Business (30%)",
+          "reason": "[15:15:01] Expired Worthless OTM Wing @ \u20b90.00 (\u20b90 Brokerage)",
+          "strategy_version": "FORTRESS-SEBI-v2.2",
+          "git_commit": "unknown"
+        },
+        {
+          "date": "2026-12-29",
+          "plan": "plan_opt4_1m",
+          "action": "CLOSE (SELL)",
+          "ticker": "NIFTY 2026-12-29 25750CE",
+          "sleeve": "FORTRESS NIFTY 09:20",
+          "qty": 65,
+          "fill_price": 0.0,
+          "gross_value": 0.0,
+          "charges": 0.0,
+          "realized_pnl": -104.89,
+          "hold_days": 0,
+          "tax_bucket": "F&O Business (30%)",
+          "reason": "[15:15:01] Expired Worthless OTM Wing @ \u20b90.00 (\u20b90 Brokerage)",
+          "strategy_version": "FORTRESS-SEBI-v2.2",
+          "git_commit": "unknown"
+        },
         {
           "date": "2026-12-29",
           "plan": "plan_opt4_1m",
@@ -287,16 +292,16 @@
         },
         {
           "date": "2026-12-29",
-          "equity": 198514.0,
-          "cash": 198696.0,
+          "equity": 198505.0,
+          "cash": 198505.0,
           "margin_used": 0.0,
-          "free_margin": 198514.0,
-          "invested": 10.0,
-          "unrealized_pnl": -182.0,
-          "realized_pnl": -1340.0,
+          "free_margin": 198505.0,
+          "invested": 0,
+          "unrealized_pnl": 0.0,
+          "realized_pnl": -1579.0,
           "total_charges": 330.0,
-          "return_pct": -0.74,
-          "nifty_pct": -0.59
+          "return_pct": -0.75,
+          "nifty_pct": -0.62
         }
       ],
       "daily_audit": {
@@ -382,7 +387,7 @@
           }
         ]
       },
-      "updated_ts": 1798537335.611,
+      "updated_ts": 1798537501.651,
       "liquid_yield_total": 39.71
     },
     "plan_swing": {
@@ -397,7 +402,7 @@
       "total_trades": 0,
       "win_trades": 0,
       "last_processed_date": "2026-12-28",
-      "status_note": "WAITING (VIX 13.16) \u2014 Scans daily at 15:05 IST for NIFTY VIX-Crush (+8% 3d surge) or BN PutWall (VIX >= 14.5 & >10D High). Idle cash earns 5.5% LiquidBees.",
+      "status_note": "WAITING (VIX 13.19) \u2014 Scans daily at 15:05 IST for NIFTY VIX-Crush (+8% 3d surge) or BN PutWall (VIX >= 14.5 & >10D High). Idle cash earns 5.5% LiquidBees.",
       "holdings": {},
       "open_swings": [],
       "journal": [],
@@ -439,10 +444,10 @@
           "realized_pnl": 0.0,
           "total_charges": 0.0,
           "return_pct": 0.02,
-          "nifty_pct": -0.59
+          "nifty_pct": -0.62
         }
       ],
-      "updated_ts": 1798537335.611,
+      "updated_ts": 1798537501.651,
       "liquid_yield_total": 39.29
     },
     "plan_s4": {
@@ -939,10 +944,10 @@
     }
   },
   "live_market": {
-    "nifty": 25182.0,
-    "sensex": 81926.2,
-    "vix": 13.16,
-    "updated_ist": "2026-12-29 15:12 IST"
+    "nifty": 25175.8,
+    "sensex": 81908.9,
+    "vix": 13.19,
+    "updated_ist": "2026-12-29 15:15 IST"
   },
   "strategy_version": "FORTRESS-SEBI-v2.2",
   "git_commit": "unknown"
