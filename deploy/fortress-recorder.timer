@@ -1,0 +1,11 @@
+[Unit]
+Description=Start FORTRESS microstructure recorder every weekday at 09:14 IST
+
+[Timer]
+OnCalendar=Mon..Fri 09:14:00 Asia/Kolkata
+AccuracySec=1s
+Persistent=false
+Unit=fortress-recorder.service
+
+[Install]
+WantedBy=timers.target

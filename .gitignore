@@ -20,3 +20,4 @@ output/*.png
 dashboard.html
 .DS_Store
 control_command.json
+tick_data/
