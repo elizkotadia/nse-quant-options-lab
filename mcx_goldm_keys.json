@@ -1,0 +1,32 @@
+[
+  {
+    "expiry": "2027-01-05",
+    "instrument_key": "MCX_FO|578779",
+    "trading_symbol": "GOLDM FUT 05 JAN 27"
+  },
+  {
+    "expiry": "2027-02-05",
+    "instrument_key": "MCX_FO|581880",
+    "trading_symbol": "GOLDM FUT 05 FEB 27"
+  },
+  {
+    "expiry": "2027-03-05",
+    "instrument_key": "MCX_FO|584500",
+    "trading_symbol": "GOLDM FUT 05 MAR 27"
+  },
+  {
+    "expiry": "2027-04-05",
+    "instrument_key": "MCX_FO|587325",
+    "trading_symbol": "GOLDM FUT 05 APR 27"
+  },
+  {
+    "expiry": "2027-05-05",
+    "instrument_key": "MCX_FO|591742",
+    "trading_symbol": "GOLDM FUT 05 MAY 27"
+  },
+  {
+    "expiry": "2027-06-04",
+    "instrument_key": "MCX_FO|596496",
+    "trading_symbol": "GOLDM FUT 04 JUN 27"
+  }
+]

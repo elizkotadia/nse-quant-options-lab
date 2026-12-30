@@ -282,6 +282,15 @@ class UpstoxReader:
 
     def mcx_goldm_future(self, today: str):
         """Returns (expiry_str, instrument_key) for nearest active MCX GOLDM future, or None."""
+        local_p = os.path.join(ROOT_DIR, "mcx_goldm_keys.json")
+        if os.path.exists(local_p):
+            try:
+                cands = [(x["expiry"], x["instrument_key"]) for x in json.load(open(local_p)) if x.get("expiry", "") >= today]
+                if cands:
+                    cands.sort()
+                    return cands[0]
+            except Exception:
+                pass
         try:
             r = self.s.get("https://assets.upstox.com/market-quote/instruments/exchange/MCX.json.gz", timeout=15)
             if r.status_code != 200:
