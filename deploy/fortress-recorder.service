@@ -5,8 +5,9 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-WorkingDirectory=%h/quant-bot
-ExecStart=%h/quant-bot/.venv/bin/python %h/quant-bot/live_microstructure_recorder.py
+User=eliz.kotadia
+WorkingDirectory=/home/eliz.kotadia/quant-bot
+ExecStart=/home/eliz.kotadia/quant-bot/.venv/bin/python /home/eliz.kotadia/quant-bot/live_microstructure_recorder.py
 Restart=on-failure
 RestartSec=30
 # 78 = missing or rejected Upstox token: do not restart-loop
