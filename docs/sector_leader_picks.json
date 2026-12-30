@@ -1,30 +1,30 @@
 {
   "strategy": "T2 Sector-Leader Top-8 Monthly (Zero Gold)",
-  "generated_at_ist": "2026-12-29 15:31 IST",
-  "as_of": "2026-12-28",
-  "price_date": "2026-12-28",
+  "generated_at_ist": "2026-12-31 02:41 IST",
+  "as_of": "2026-12-29",
+  "price_date": "2026-12-29",
   "data_source": "yfinance",
   "rebalance_signal": false,
   "default_capital": 300000,
   "top_n": 8,
   "exit_rank": 16,
   "regime": {
-    "nifty": 25390.7,
-    "nifty_200": 24021.3,
+    "nifty": 25274.8,
+    "nifty_200": 24023.8,
     "bull": true
   },
   "leaders": [
     {
       "sector": "Pharma/Healthcare",
-      "score_pct": 13.4
+      "score_pct": 14.1
     },
     {
       "sector": "Auto",
-      "score_pct": 9.4
+      "score_pct": 9.7
     },
     {
       "sector": "IT",
-      "score_pct": 6.8
+      "score_pct": 7.5
     }
   ],
   "picks": [
@@ -32,163 +32,163 @@
       "rank": 1,
       "ticker": "LAURUSLABS",
       "sector": "Pharma/Healthcare",
-      "ret6m": 98.6,
-      "mom_score": 3.674,
-      "price": 2840.0,
+      "ret6m": 96.7,
+      "mom_score": 3.589,
+      "price": 2871.7,
       "weight": 0.125,
       "qty_300k": 13,
-      "amt_300k": 36920.0,
+      "amt_300k": 37332.1,
       "qty_200k": 8,
-      "amt_200k": 22720.0
+      "amt_200k": 22973.6
     },
     {
       "rank": 2,
       "ticker": "DIVISLAB",
       "sector": "Pharma/Healthcare",
-      "ret6m": 90.7,
-      "mom_score": 3.028,
-      "price": 12954.0,
+      "ret6m": 87.0,
+      "mom_score": 2.907,
+      "price": 13253.0,
       "weight": 0.125,
       "qty_300k": 2,
-      "amt_300k": 25908.0,
+      "amt_300k": 26506.0,
       "qty_200k": 1,
-      "amt_200k": 12954.0
+      "amt_200k": 13253.0
     },
     {
       "rank": 3,
       "ticker": "SONACOMS",
       "sector": "Auto",
-      "ret6m": 64.2,
-      "mom_score": 2.617,
-      "price": 1005.0,
+      "ret6m": 63.3,
+      "mom_score": 2.628,
+      "price": 1010.0,
       "weight": 0.125,
       "qty_300k": 37,
-      "amt_300k": 37185.0,
+      "amt_300k": 37370.0,
       "qty_200k": 24,
-      "amt_200k": 24120.0
+      "amt_200k": 24240.0
     },
     {
       "rank": 4,
       "ticker": "GLENMARK",
       "sector": "Pharma/Healthcare",
-      "ret6m": 52.1,
-      "mom_score": 2.015,
-      "price": 3271.3,
+      "ret6m": 52.9,
+      "mom_score": 2.057,
+      "price": 3312.9,
       "weight": 0.125,
       "qty_300k": 11,
-      "amt_300k": 35984.3,
+      "amt_300k": 36441.9,
       "qty_200k": 7,
-      "amt_200k": 22899.1
+      "amt_200k": 23190.3
     },
     {
-      "rank": 5,
+      "rank": 6,
       "ticker": "CRAFTSMAN",
       "sector": "Auto",
-      "ret6m": 40.7,
-      "mom_score": 2.003,
-      "price": 13375.0,
+      "ret6m": 37.3,
+      "mom_score": 1.858,
+      "price": 13641.0,
       "weight": 0.125,
       "qty_300k": 2,
-      "amt_300k": 26750.0,
+      "amt_300k": 27282.0,
       "qty_200k": 1,
-      "amt_200k": 13375.0
+      "amt_200k": 13641.0
     },
     {
-      "rank": 7,
-      "ticker": "BOSCHLTD",
-      "sector": "Auto",
-      "ret6m": 51.6,
-      "mom_score": 1.348,
-      "price": 2765.0,
+      "rank": 9,
+      "ticker": "CYIENT",
+      "sector": "IT",
+      "ret6m": 69.4,
+      "mom_score": 1.24,
+      "price": 1392.4,
       "weight": 0.125,
-      "qty_300k": 13,
-      "amt_300k": 35945.0,
-      "qty_200k": 9,
-      "amt_200k": 24885.0
+      "qty_300k": 26,
+      "amt_300k": 36202.4,
+      "qty_200k": 17,
+      "amt_200k": 23670.8
     },
     {
       "rank": 10,
-      "ticker": "CYIENT",
-      "sector": "IT",
-      "ret6m": 69.6,
-      "mom_score": 1.253,
-      "price": 1400.1,
+      "ticker": "BOSCHLTD",
+      "sector": "Auto",
+      "ret6m": 42.3,
+      "mom_score": 1.172,
+      "price": 2800.0,
       "weight": 0.125,
-      "qty_300k": 26,
-      "amt_300k": 36402.6,
-      "qty_200k": 17,
-      "amt_200k": 23801.7
+      "qty_300k": 13,
+      "amt_300k": 36400.0,
+      "qty_200k": 8,
+      "amt_200k": 22400.0
     },
     {
       "rank": 13,
       "ticker": "COFORGE",
       "sector": "IT",
-      "ret6m": 59.3,
-      "mom_score": 1.168,
-      "price": 2222.0,
+      "ret6m": 56.1,
+      "mom_score": 1.099,
+      "price": 2248.0,
       "weight": 0.125,
       "qty_300k": 16,
-      "amt_300k": 35552.0,
+      "amt_300k": 35968.0,
       "qty_200k": 11,
-      "amt_200k": 24442.0
+      "amt_200k": 24728.0
     }
   ],
   "buffer": [
     {
-      "rank": 6,
+      "rank": 5,
       "ticker": "AUROPHARMA",
       "sector": "Pharma/Healthcare",
-      "ret6m": 36.2,
-      "mom_score": 1.966
+      "ret6m": 34.8,
+      "mom_score": 1.917
+    },
+    {
+      "rank": 7,
+      "ticker": "APLLTD",
+      "sector": "Pharma/Healthcare",
+      "ret6m": 59.6,
+      "mom_score": 1.43
     },
     {
       "rank": 8,
       "ticker": "LALPATHLAB",
       "sector": "Pharma/Healthcare",
-      "ret6m": 21.1,
-      "mom_score": 1.336
-    },
-    {
-      "rank": 9,
-      "ticker": "TORNTPHARM",
-      "sector": "Pharma/Healthcare",
       "ret6m": 18.5,
-      "mom_score": 1.281
+      "mom_score": 1.267
     },
     {
       "rank": 11,
-      "ticker": "APLLTD",
+      "ticker": "TORNTPHARM",
       "sector": "Pharma/Healthcare",
-      "ret6m": 52.5,
-      "mom_score": 1.232
+      "ret6m": 15.3,
+      "mom_score": 1.139
     },
     {
       "rank": 12,
-      "ticker": "GRANULES",
+      "ticker": "APOLLOHOSP",
       "sector": "Pharma/Healthcare",
-      "ret6m": 17.9,
-      "mom_score": 1.214
+      "ret6m": 14.2,
+      "mom_score": 1.106
     },
     {
       "rank": 14,
-      "ticker": "APOLLOHOSP",
+      "ticker": "SUNPHARMA",
       "sector": "Pharma/Healthcare",
-      "ret6m": 14.4,
-      "mom_score": 1.118
+      "ret6m": 18.7,
+      "mom_score": 1.079
     },
     {
       "rank": 15,
-      "ticker": "SUNPHARMA",
+      "ticker": "METROPOLIS",
       "sector": "Pharma/Healthcare",
-      "ret6m": 19.6,
-      "mom_score": 1.035
+      "ret6m": 22.4,
+      "mom_score": 1.077
     },
     {
       "rank": 16,
-      "ticker": "TECHM",
-      "sector": "IT",
-      "ret6m": 35.9,
-      "mom_score": 1.011
+      "ticker": "GRANULES",
+      "sector": "Pharma/Healthcare",
+      "ret6m": 10.5,
+      "mom_score": 1.045
     }
   ]
 }
