@@ -22,6 +22,7 @@ import csv
 import fcntl
 import gzip
 import io
+import json
 import math
 import os
 import re
@@ -279,6 +280,26 @@ class UpstoxReader:
         }
         return expiry, chain
 
+    def mcx_goldm_future(self, today: str):
+        """Returns (expiry_str, instrument_key) for nearest active MCX GOLDM future, or None."""
+        try:
+            r = self.s.get("https://assets.upstox.com/market-quote/instruments/exchange/MCX.json.gz", timeout=15)
+            if r.status_code != 200:
+                return None
+            arr = json.loads(gzip.decompress(r.content))
+            cands = []
+            for x in arr:
+                if x.get("instrument_type") == "FUT" and x.get("asset_symbol") == "GOLDM" and x.get("expiry"):
+                    exp_s = datetime.fromtimestamp(x["expiry"] / 1000.0, timezone.utc).strftime("%Y-%m-%d")
+                    if exp_s >= today:
+                        cands.append((exp_s, x["instrument_key"]))
+            if cands:
+                cands.sort()
+                return cands[0]
+        except Exception as e:
+            log(f"MCX GOLDM lookup skipped: {type(e).__name__}")
+        return None
+
     def open_exchanges(self, date_str: str) -> tuple:
         """(nse_open, bse_open). Same rules as the daemon: holiday API first, then fail-closed calendar."""
         data = self._get(f"/market/holidays/{date_str}")
@@ -362,6 +383,8 @@ class Recorder:
         self.underlyings = underlyings
         self.chains = {}   # name -> (expiry, {(strike, opt_type): key})
         self.centers = {}  # name -> ATM strike the window is built around
+        self.extra_futures = {}  # key -> (name, expiry, None, 'FUT')
+        self._mcx_checked = False
         self.buffer = []
         self.ws_buffer = []
         self._checked_files = set()
@@ -376,6 +399,13 @@ class Recorder:
                 if found:
                     self.chains[name] = found
                     log(f"{name}: nearest expiry {found[0]}")
+        if not self._mcx_checked and hasattr(self.client, "mcx_goldm_future"):
+            self._mcx_checked = True
+            gm = self.client.mcx_goldm_future(today)
+            if gm:
+                exp_s, key = gm
+                self.extra_futures[key] = ("GOLDM", exp_s, None, "FUT")
+                log(f"GOLDM: nearest MCX future {exp_s} ({key})")
 
     def _option_keys(self) -> dict:
         out = {}
@@ -406,7 +436,7 @@ class Recorder:
         if any(n not in self.centers for n in self.underlyings):
             self._recenter(self.client.quotes(list(INDEX_KEYS)))
         options = self._option_keys()
-        quotes = self.client.quotes(list(INDEX_KEYS) + list(options))
+        quotes = self.client.quotes(list(INDEX_KEYS) + list(options) + list(self.extra_futures))
 
         spots = {name: (quotes.get(k) or {}).get("last_price") for k, name in INDEX_KEYS.items()}
         ts = now.isoformat(timespec="seconds")
@@ -415,6 +445,13 @@ class Recorder:
             if key in quotes:
                 rows.append({"ts_ist": ts, "symbol": name, "spot": spots[name], "vix": spots["INDIAVIX"],
                              **parse_quote(quotes[key])})
+        for key, (name, expiry, _, opt_type) in self.extra_futures.items():
+            if key in quotes:
+                row = parse_quote(quotes[key])
+                row.update(ts_ist=ts, symbol=name, expiry=expiry, opt_type=opt_type,
+                           dte=(date.fromisoformat(expiry) - now.date()).days,
+                           spot=row["ltp"], vix=spots["INDIAVIX"])
+                rows.append(row)
         for key, (name, expiry, strike, opt_type) in options.items():
             if key not in quotes:
                 continue
@@ -438,7 +475,7 @@ class Recorder:
             self._next_chain_try = time.monotonic() + CHAIN_RETRY_SECS
             self._load_chains(now_ist().date().isoformat())
         self._recenter({k: {"last_price": v.get("ltp")} for k, v in state.items()})
-        return {**INDEX_KEYS, **self._option_keys()}
+        return {**INDEX_KEYS, **self._option_keys(), **self.extra_futures}
 
     def sample(self, state: dict, now: datetime) -> list:
         """At most one row per instrument per wall-clock second, and only if it changed."""
@@ -450,6 +487,7 @@ class Recorder:
         spots = {name: (state.get(k) or {}).get("ltp") for k, name in INDEX_KEYS.items()}
         meta = {k: (name, None, None, None) for k, name in INDEX_KEYS.items()}
         meta.update(self._option_keys())
+        meta.update(self.extra_futures)
         ts = now.isoformat(timespec="seconds")
         rows = []
         for key, (name, expiry, strike, opt_type) in meta.items():
@@ -462,13 +500,16 @@ class Recorder:
                 continue
             self._last_emitted[key] = content
             row = ws_row(feed)
-            row.update(ts_ist=ts, symbol=name, spot=spots[name], vix=spots["INDIAVIX"])
-            if opt_type:
+            row.update(ts_ist=ts, symbol=name, spot=spots.get(name, row["ltp"]), vix=spots["INDIAVIX"])
+            if opt_type in ("CE", "PE"):
                 bid, ask = row["bid_px"], row["ask_px"]
                 price = (bid + ask) / 2.0 if bid and ask and ask >= bid else row["ltp"]
                 iv = implied_vol(price, spots[name], strike, years_to_expiry(expiry, now), opt_type)
                 row.update(expiry=expiry, strike=strike, opt_type=opt_type,
                            dte=(date.fromisoformat(expiry) - now.date()).days, iv_bs=_round(iv))
+            elif opt_type == "FUT":
+                row.update(expiry=expiry, opt_type=opt_type,
+                           dte=(date.fromisoformat(expiry) - now.date()).days)
             rows.append(row)
         self.ws_buffer.extend(rows)
         return rows
