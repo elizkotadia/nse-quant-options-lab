@@ -1,5 +1,5 @@
 {
-  "last_updated_ist": "2026-12-30 10:37 IST",
+  "last_updated_ist": "2026-12-30 11:04 IST",
   "last_market_date": "2026-12-24",
   "portfolios": {
     "plan_opt4_1m": {
@@ -15,7 +15,7 @@
       "win_trades": 2,
       "open_swing": null,
       "last_processed_date": "2026-12-29",
-      "status_note": "GCP LIVE (10:37 IST \u00b7 NIFTY 25,387.6 \u00b7 SENSEX 82,620.3 \u00b7 VIX 12.66) \u2014 0 hedged leg(s) open (MTM \u20b9+0) | 15m sync + instant trade publish.",
+      "status_note": "GCP LIVE (11:04 IST \u00b7 NIFTY 25,325.8 \u00b7 SENSEX 82,410.9 \u00b7 VIX 12.82) \u2014 0 hedged leg(s) open (MTM \u20b9+0) | 15m sync + instant trade publish.",
       "holdings": {},
       "journal": [
         {
@@ -314,7 +314,7 @@
           "realized_pnl": -1579.0,
           "total_charges": 330.0,
           "return_pct": -0.73,
-          "nifty_pct": 0.22
+          "nifty_pct": -0.03
         }
       ],
       "daily_audit": {
@@ -415,7 +415,7 @@
       "total_trades": 0,
       "win_trades": 0,
       "last_processed_date": "2026-12-29",
-      "status_note": "WAITING (VIX 12.66) \u2014 Scans daily at 15:05 IST for NIFTY VIX-Crush (+8% 3d surge) or BN PutWall (VIX >= 14.5 & >10D High). Idle cash earns 5.5% LiquidBees.",
+      "status_note": "WAITING (VIX 12.82) \u2014 Scans daily at 15:05 IST for NIFTY VIX-Crush (+8% 3d surge) or BN PutWall (VIX >= 14.5 & >10D High). Idle cash earns 5.5% LiquidBees.",
       "holdings": {},
       "open_swings": [],
       "journal": [],
@@ -470,7 +470,7 @@
           "realized_pnl": 0.0,
           "total_charges": 0.0,
           "return_pct": 0.04,
-          "nifty_pct": 0.22
+          "nifty_pct": -0.03
         }
       ],
       "updated_ts": 1798602270.473,
@@ -930,10 +930,10 @@
     }
   },
   "live_market": {
-    "nifty": 25387.6,
-    "sensex": 82620.3,
-    "vix": 12.66,
-    "updated_ist": "2026-12-30 10:37 IST"
+    "nifty": 25325.8,
+    "sensex": 82410.9,
+    "vix": 12.82,
+    "updated_ist": "2026-12-30 11:04 IST"
   },
   "strategy_version": "FORTRESS-SEBI-v2.2",
   "git_commit": "unknown"
