@@ -1,5 +1,5 @@
 {
-  "last_updated_ist": "2026-12-30 15:01 IST",
+  "last_updated_ist": "2026-12-30 15:18 IST",
   "last_market_date": "2026-12-24",
   "portfolios": {
     "plan_opt4_1m": {
@@ -15,7 +15,7 @@
       "win_trades": 2,
       "open_swing": null,
       "last_processed_date": "2026-12-29",
-      "status_note": "GCP LIVE (15:01 IST \u00b7 NIFTY 25,036.5 \u00b7 SENSEX 81,489.6 \u00b7 VIX 13.45) \u2014 0 hedged leg(s) open (MTM \u20b9+0) | 15m sync + instant trade publish.",
+      "status_note": "GCP LIVE (15:18 IST \u00b7 NIFTY 25,093.2 \u00b7 SENSEX 81,696.0 \u00b7 VIX 13.40) \u2014 0 hedged leg(s) open (MTM \u20b9+0) | 15m sync + instant trade publish.",
       "holdings": {},
       "journal": [
         {
@@ -314,7 +314,7 @@
           "realized_pnl": -1579.0,
           "total_charges": 330.0,
           "return_pct": -0.73,
-          "nifty_pct": -1.17
+          "nifty_pct": -0.94
         }
       ],
       "daily_audit": {
@@ -400,7 +400,7 @@
           }
         ]
       },
-      "updated_ts": 1798602270.473,
+      "updated_ts": 1798623304.282,
       "liquid_yield_total": 78.7
     },
     "plan_swing": {
@@ -415,7 +415,7 @@
       "total_trades": 0,
       "win_trades": 0,
       "last_processed_date": "2026-12-29",
-      "status_note": "WAITING (VIX 13.45) \u2014 Scans daily at 15:05 IST for NIFTY VIX-Crush (+8% 3d surge) or BN PutWall (VIX >= 14.5 & >10D High). Idle cash earns 5.5% LiquidBees.",
+      "status_note": "WAITING (VIX 13.40) \u2014 Scans daily at 15:05 IST for NIFTY VIX-Crush (+8% 3d surge) or BN PutWall (VIX >= 14.5 & >10D High). Idle cash earns 5.5% LiquidBees.",
       "holdings": {},
       "open_swings": [],
       "journal": [],
@@ -470,10 +470,10 @@
           "realized_pnl": 0.0,
           "total_charges": 0.0,
           "return_pct": 0.04,
-          "nifty_pct": -1.17
+          "nifty_pct": -0.94
         }
       ],
-      "updated_ts": 1798602270.473,
+      "updated_ts": 1798623304.282,
       "liquid_yield_total": 78.58
     },
     "plan_s4": {
@@ -930,10 +930,10 @@
     }
   },
   "live_market": {
-    "nifty": 25036.5,
-    "sensex": 81489.6,
-    "vix": 13.45,
-    "updated_ist": "2026-12-30 15:01 IST"
+    "nifty": 25093.2,
+    "sensex": 81696.0,
+    "vix": 13.4,
+    "updated_ist": "2026-12-30 15:18 IST"
   },
   "strategy_version": "FORTRESS-SEBI-v2.2",
   "git_commit": "unknown"
