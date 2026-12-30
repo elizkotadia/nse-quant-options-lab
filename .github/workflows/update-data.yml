@@ -2,8 +2,9 @@ name: Monthly Equity Rebalance & Signal Refresh
 
 on:
   schedule:
-    # POSIX cron: day-of-month AND day-of-week is OR — so restrict to days 1–7 only and check weekday in job!
-    # GCP `algo-bot` owns all daily weekday live options, swing options, and EOD equity MTM!
+    # Run month-end evenings (28-31) at 20:30 IST so finalized next-month picks are live BEFORE 09:15 IST on the 1st,
+    # plus days 1-7 for the monthly paper rebalance check.
+    - cron: '0 15 28-31 * *'
     - cron: '0 15 1-7 * *'
   workflow_dispatch:
 

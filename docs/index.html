@@ -787,9 +787,13 @@
         <button class="seg-btn" id="ord-fip5" onclick="selectPlan('fip5')">Plan B: Quiet-Accum (Top 5)</button>
       </div>
 
-      <div class="field-inline">
+      <div class="field-inline" style="flex-wrap:wrap;gap:6px">
         <label for="cap-input">Capital (₹)</label>
-        <input type="number" class="quiet-input" id="cap-input" value="300000" step="25000" min="50000" oninput="this.dataset.user=1; renderToday()" />
+        <input type="number" class="quiet-input" id="cap-input" value="100000" step="10000" min="25000" oninput="this.dataset.user=1; try{localStorage.setItem('t2_cap', this.value)}catch(_){}; renderToday()" />
+        <button type="button" class="icon-btn" style="padding:4px 8px;font-size:0.75rem" onclick="setCapPreset(100000)">₹1L</button>
+        <button type="button" class="icon-btn" style="padding:4px 8px;font-size:0.75rem" onclick="setCapPreset(200000)">₹2L</button>
+        <button type="button" class="icon-btn" style="padding:4px 8px;font-size:0.75rem" onclick="setCapPreset(300000)">₹3L</button>
+        <button type="button" class="icon-btn" style="padding:4px 8px;font-size:0.75rem" onclick="setCapPreset(500000)">₹5L</button>
       </div>
     </div>
 
@@ -1063,6 +1067,11 @@ async function bootstrap() {
     } catch (_) {}
   }
   if (!DATA) return;
+  try {
+    const savedCap = localStorage.getItem('t2_cap');
+    const capEl = document.getElementById('cap-input');
+    if (savedCap && capEl && Number(savedCap) >= 25000) capEl.value = savedCap;
+  } catch (_) {}
   updateTicker();
   renderPaperTracker();
   renderToday();
@@ -1672,6 +1681,25 @@ function renderToday() {
     <p style="margin-top:14px;font-size:0.82rem;color:var(--secondary)"><b>Hold Buffer:</b> Keep any existing holding ranked #${sig.top_n + 1}–#${sig.exit_rank} (${sig.buffer.map(b => b.ticker).join(', ')}) to avoid unnecessary taxes and brokerage.</p>`;
 }
 
+function setCapPreset(val) {
+  const el = document.getElementById('cap-input');
+  if (!el) return;
+  el.value = val;
+  el.dataset.user = 1;
+  try { localStorage.setItem('t2_cap', String(val)); } catch (_) {}
+  renderToday();
+}
+
+function copyBasketOrders(btn, text) {
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(text).then(() => {
+      const orig = btn.textContent;
+      btn.textContent = 'Copied!';
+      setTimeout(() => { btn.textContent = orig; }, 1500);
+    }).catch(() => {});
+  }
+}
+
 function renderSectorLeader(cap, vBox, body) {
   const sl = DATA.live.sector_leader;
   const dateEl = document.getElementById('today-date');
@@ -1687,37 +1715,52 @@ function renderSectorLeader(cap, vBox, body) {
   dateEl.textContent = `Signal close: ${sl.as_of} · Prices: ${sl.price_date}`;
   vBox.className = g.bull ? 'notice' : 'notice warn';
   vBox.innerHTML = `<b>${g.bull ? 'Bullish' : 'Defensive'} Regime (Nifty ${g.nifty} ${g.bull ? '&gt;' : '&le;'} 200-DMA ${g.nifty_200}):</b> ${g.bull
-    ? `Allocate 12.5% of ₹${inr(cap)} (~₹${inr(cap / sl.top_n)}) to each pick.`
-    : `Hold 100% in <b>LIQUIDBEES</b>.`} ${sl.rebalance_signal ? '' : '<i>Provisional: final picks use the month-end close.</i>'}<br><b>Top-3 Leading Sectors:</b> ${sl.leaders.map(l => `${l.sector} (${l.score_pct >= 0 ? '+' : ''}${l.score_pct}%)`).join(' · ')}`;
+    ? `Allocate ₹${inr(cap)} evenly across these <b>${sl.picks.length} stocks</b> (~₹${inr(cap / sl.top_n)} each) at <b>09:15–09:20 IST</b> on the 1st trading day of the month (CNC Limit orders).`
+    : `Hold 100% in <b>LIQUIDBEES</b> (zero GoldBees) until Nifty closes above ${g.nifty_200}.`} ${sl.rebalance_signal ? '' : '<i>Provisional preview — finalized on month-end close.</i>'}<br><b>Top-3 Leading Sectors:</b> ${sl.leaders.map(l => `${l.sector} (${l.score_pct >= 0 ? '+' : ''}${l.score_pct}%)`).join(' · ')}`;
 
-  let tot = 0;
-  const rows = sl.picks.map(p => {
-    const qty = Math.floor(cap * p.weight / p.price);
-    const amt = qty * p.price;
-    tot += amt;
+  // Smart whole-share allocator: first floor(cap * weight / price); if a top pick gets 0 shares
+  // because 1 share slightly exceeds cap/8 (e.g. ₹12,954 on ₹1L), allocate 1 share if cash allows (<=16% cap).
+  const alloc = sl.picks.map(p => ({ ...p, qty: Math.floor((cap * p.weight) / p.price) }));
+  let tot = alloc.reduce((s, p) => s + p.qty * p.price, 0);
+  let rem = cap - tot;
+  for (const p of alloc) {
+    if (p.qty === 0 && p.price <= rem && p.price <= cap * 0.16) {
+      p.qty = 1;
+      tot += p.price;
+      rem -= p.price;
+    }
+  }
+
+  const copyText = alloc.filter(p => p.qty > 0).map(p => `${p.ticker} x ${p.qty} @ ~Rs ${p.price}`).join('\\n');
+  const rows = alloc.map(p => {
+    const amt = p.qty * p.price;
     return `
       <tr>
         <td class="left"><b>${p.ticker}</b></td>
         <td class="left muted">${p.sector}</td>
         <td class="num">${p.ret6m === null ? '—' : (p.ret6m >= 0 ? '+' : '') + p.ret6m + '%'}</td>
         <td class="num">₹${Number(p.price).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-        <td class="num"><b>${qty}</b></td>
+        <td class="num"><b>${p.qty}</b></td>
         <td class="num">₹${inr(amt)}</td>
       </tr>`;
   }).join('');
 
   body.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px">
+      <span style="font-size:0.82rem;color:var(--secondary)"><b>Monthly Rebalance:</b> Picks finalize on month-end evening → SELL any holding outside Top ${sl.exit_rank}, BUY new picks next morning 09:15–09:20 IST.</span>
+      <button type="button" class="icon-btn" onclick="copyBasketOrders(this, \`${copyText}\`)">Copy Order List</button>
+    </div>
     <div class="table-wrap"><table>
       <thead><tr><th class="left">Symbol</th><th class="left">Sector</th><th>6m Momentum</th><th>LTP</th><th>Qty</th><th>Amount</th></tr></thead>
       <tbody>
         ${rows}
         <tr class="summary-row">
-          <td colspan="5" class="left">Total Invested · Cash Left: ₹${inr(cap - tot)}</td>
+          <td colspan="5" class="left">Total Invested (${alloc.filter(p => p.qty > 0).length}/${alloc.length} stocks) · Cash Left: ₹${inr(cap - tot)}</td>
           <td class="num">₹${inr(tot)}</td>
         </tr>
       </tbody>
     </table></div>
-    <p style="margin-top:14px;font-size:0.82rem;color:var(--secondary)"><b>Hold Buffer:</b> Keep an existing holding while it ranks within the top ${sl.exit_rank}${sl.buffer.length ? ` (also: ${sl.buffer.map(b => b.ticker).join(', ')})` : ''}. 6m momentum skips the last 5 trading days.</p>`;
+    <p style="margin-top:14px;font-size:0.82rem;color:var(--secondary)"><b>Hold Buffer (Don't Sell):</b> Keep any existing holding still ranked within Top ${sl.exit_rank}${sl.buffer.length ? ` (currently also: ${sl.buffer.map(b => b.ticker).join(', ')})` : ''}. Sell only holdings that drop below Rank #${sl.exit_rank}.</p>`;
 }
 
 /* ── View 3: Growth Chart & Deep Proof ── */
