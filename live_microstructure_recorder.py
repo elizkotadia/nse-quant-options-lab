@@ -2,12 +2,17 @@
 """
 Standalone read-only NSE/BSE microstructure recorder (no orders, no shared state with the trading daemon).
 
-Every 15s: one batched Upstox /v2/market-quote/quotes call for NIFTY 50, SENSEX, BANKNIFTY, India VIX and
-nearest-expiry NIFTY/SENSEX ATM +/- 3 CE/PE. Appends to tick_data/YYYY-MM-DD.csv.gz every 2 minutes.
+Universe: NIFTY 50, SENSEX, BANKNIFTY, India VIX and nearest-expiry NIFTY/BANKNIFTY/SENSEX ATM +/- 3 CE/PE.
+
+WebSocket (Upstox Market Data Feed V3): samples 5-level depth, greeks and OI once a second into
+tick_data/YYYY-MM-DD_1s.csv.gz (only instruments that changed since their previous row).
+REST (fallback): one batched /v2/market-quote/quotes call every 15s into tick_data/YYYY-MM-DD.csv.gz.
+Both append every 2 minutes.
 
 Usage:
-  python live_microstructure_recorder.py          # weekdays 09:14-15:31 IST, exits on holidays
-  python live_microstructure_recorder.py --once   # one snapshot now -> tick_data/smoke.csv.gz
+  python live_microstructure_recorder.py             # weekdays 09:14-15:31 IST, exits on holidays
+  python live_microstructure_recorder.py --mode M    # auto (default: WebSocket, REST while it is down) | ws | rest
+  python live_microstructure_recorder.py --once      # short sample now -> tick_data/smoke_1s.csv.gz (or smoke.csv.gz)
 
 Deliberately does not import gcp_fortress_live_daemon (which pulls in pandas/numpy/Kite) to stay small.
 """
@@ -31,6 +36,8 @@ from datetime import date, datetime, timedelta, timezone
 import requests
 import urllib3
 
+import upstox_feed_v3
+
 ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(ROOT_DIR, "tick_data")
 
@@ -40,7 +47,11 @@ BANKNIFTY_KEY = "NSE_INDEX|Nifty Bank"
 SENSEX_KEY = "BSE_INDEX|SENSEX"
 VIX_KEY = "NSE_INDEX|India VIX"
 INDEX_KEYS = {NIFTY_KEY: "NIFTY", SENSEX_KEY: "SENSEX", BANKNIFTY_KEY: "BANKNIFTY", VIX_KEY: "INDIAVIX"}
-OPTION_UNDERLYINGS = {"NIFTY": (NIFTY_KEY, 50), "SENSEX": (SENSEX_KEY, 100)}  # (key, strike step)
+OPTION_UNDERLYINGS = {
+    "NIFTY": (NIFTY_KEY, 50),
+    "BANKNIFTY": (BANKNIFTY_KEY, 100),
+    "SENSEX": (SENSEX_KEY, 100),
+}  # (key, strike step)
 STRIKES_EACH_SIDE = 3
 RECENTER_STEPS = 2
 
@@ -60,6 +71,17 @@ FIELDS = [
     "bid_px", "bid_qty", "ask_px", "ask_qty", "spread_pts", "spread_pct",
     "oi", "volume", "avg_price", "iv_bs",
 ]
+
+# 1-second WebSocket file: the REST columns first, then depth and greeks
+WS_FIELDS = FIELDS + [
+    "feed_ts", "ltt", "prev_close",
+    "total_bid_qty_5", "total_ask_qty_5", "depth_imbalance_5", "bid_2_5", "ask_2_5",
+    "total_buy_qty", "total_sell_qty", "iv_exch", "delta", "theta", "gamma", "vega", "rho",
+]
+WS_MAX_DISK_BYTES = 1536 * 1024 * 1024
+WS_MAX_BUFFER_ROWS = 6_000
+CHAIN_RETRY_SECS = 15
+ONCE_SAMPLE_SECS = 5
 
 # Mirrors gcp_fortress_live_daemon.NSE_HOLIDAYS_FALLBACK (a test fails if they drift apart)
 NSE_HOLIDAYS_FALLBACK = {
@@ -176,6 +198,44 @@ def next_center(center, spot, step):
     return center
 
 
+def depth_stats(levels: list) -> dict:
+    """levels: [(bid_px, bid_qty, ask_px, ask_qty)] best first. A side with no price counts as zero size."""
+    bids = [(px, qty) for px, qty, _, _ in levels[:5] if px > 0]
+    asks = [(px, qty) for _, _, px, qty in levels[:5] if px > 0]
+    b5, a5 = sum(q for _, q in bids), sum(q for _, q in asks)
+    top_bid = bids[0] if bids else (None, None)
+    top_ask = asks[0] if asks else (None, None)
+    spread_pts = spread_pct = None
+    if bids and asks:
+        spread_pts = round(top_ask[0] - top_bid[0], 4)
+        spread_pct = round(100.0 * spread_pts / ((top_ask[0] + top_bid[0]) / 2.0), 4)
+    return {
+        "bid_px": top_bid[0], "bid_qty": top_bid[1], "ask_px": top_ask[0], "ask_qty": top_ask[1],
+        "spread_pts": spread_pts, "spread_pct": spread_pct,
+        "total_bid_qty_5": b5 if levels else None,
+        "total_ask_qty_5": a5 if levels else None,
+        "depth_imbalance_5": round((b5 - a5) / (b5 + a5), 4) if b5 + a5 else None,
+        "bid_2_5": "|".join(f"{px:g}:{q}" for px, q in bids[1:]) or None,
+        "ask_2_5": "|".join(f"{px:g}:{q}" for px, q in asks[1:]) or None,
+    }
+
+
+def _round(x, n=6):
+    return None if x is None else round(x, n)
+
+
+def ws_row(feed: dict) -> dict:
+    """Instrument-independent columns of one 1s row."""
+    row = depth_stats(feed.get("levels") or [])
+    row.update(
+        ltp=feed.get("ltp") or None, ltt=feed.get("ltt"), prev_close=feed.get("cp"), feed_ts=feed.get("feed_ts"),
+        oi=feed.get("oi"), volume=feed.get("vtt"), avg_price=feed.get("atp"),
+        total_buy_qty=feed.get("tbq"), total_sell_qty=feed.get("tsq"), iv_exch=_round(feed.get("iv") or None),
+        **{g: _round(feed.get(g)) for g in ("delta", "theta", "gamma", "vega", "rho")},
+    )
+    return row
+
+
 # ------------------------------------------------------------------------------
 # Upstox client (read-only)
 # ------------------------------------------------------------------------------
@@ -254,12 +314,12 @@ def repair_gzip(path: str):
         os.truncate(path, good)
 
 
-def append_rows(path: str, rows: list):
+def append_rows(path: str, rows: list, fields: list = FIELDS):
     """Append rows as one complete gzip member; rolls the file back if the write fails."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
     size = os.path.getsize(path) if os.path.exists(path) else 0
     buf = io.StringIO()
-    w = csv.DictWriter(buf, fieldnames=FIELDS, lineterminator="\n")
+    w = csv.DictWriter(buf, fieldnames=fields, lineterminator="\n")
     if size == 0:
         w.writeheader()
     w.writerows(rows)
@@ -275,11 +335,11 @@ def append_rows(path: str, rows: list):
         raise
 
 
-def enforce_retention(data_dir: str, today: date, max_bytes: int = MAX_DISK_BYTES):
+def enforce_retention(data_dir: str, today: date, max_bytes: int = MAX_DISK_BYTES, suffix: str = ".csv.gz"):
     """Delete daily files older than RETENTION_DAYS, then oldest-first until under max_bytes. Keeps today's."""
     if not os.path.isdir(data_dir):
         return
-    days = sorted(n for n in os.listdir(data_dir) if re.fullmatch(r"\d{4}-\d{2}-\d{2}\.csv\.gz", n))
+    days = sorted(n for n in os.listdir(data_dir) if re.fullmatch(r"\d{4}-\d{2}-\d{2}" + re.escape(suffix), n))
     cutoff = (today - timedelta(days=RETENTION_DAYS)).isoformat()
     total = sum(os.path.getsize(os.path.join(data_dir, n)) for n in days)
     for name in days:
@@ -303,7 +363,11 @@ class Recorder:
         self.chains = {}   # name -> (expiry, {(strike, opt_type): key})
         self.centers = {}  # name -> ATM strike the window is built around
         self.buffer = []
+        self.ws_buffer = []
         self._checked_files = set()
+        self._last_emitted = {}  # instrument key -> feed dict already written
+        self._last_second = None
+        self._next_chain_try = 0.0
 
     def _load_chains(self, today: str):
         for name in self.underlyings:
@@ -368,21 +432,77 @@ class Recorder:
         self.buffer.extend(rows)
         return rows
 
-    def flush(self, today: date, filename: str = None) -> bool:
-        if not self.buffer:
-            return True
-        path = os.path.join(self.data_dir, filename or f"{today.isoformat()}.csv.gz")
+    def instruments(self, state: dict) -> dict:
+        """Keys to subscribe: the indices plus the option window around the latest streamed spot."""
+        if any(n not in self.chains for n in self.underlyings) and time.monotonic() >= self._next_chain_try:
+            self._next_chain_try = time.monotonic() + CHAIN_RETRY_SECS
+            self._load_chains(now_ist().date().isoformat())
+        self._recenter({k: {"last_price": v.get("ltp")} for k, v in state.items()})
+        return {**INDEX_KEYS, **self._option_keys()}
+
+    def sample(self, state: dict, now: datetime) -> list:
+        """At most one row per instrument per wall-clock second, and only if it changed."""
+        second = int(now.timestamp())
+        if second == self._last_second:
+            return []
+        self._last_second = second
+
+        spots = {name: (state.get(k) or {}).get("ltp") for k, name in INDEX_KEYS.items()}
+        meta = {k: (name, None, None, None) for k, name in INDEX_KEYS.items()}
+        meta.update(self._option_keys())
+        ts = now.isoformat(timespec="seconds")
+        rows = []
+        for key, (name, expiry, strike, opt_type) in meta.items():
+            feed = state.get(key)
+            if feed is None:
+                continue
+            # feed_ts is the message time, so it alone does not make a row new
+            content = {k: v for k, v in feed.items() if k != "feed_ts"}
+            if self._last_emitted.get(key) == content:
+                continue
+            self._last_emitted[key] = content
+            row = ws_row(feed)
+            row.update(ts_ist=ts, symbol=name, spot=spots[name], vix=spots["INDIAVIX"])
+            if opt_type:
+                bid, ask = row["bid_px"], row["ask_px"]
+                price = (bid + ask) / 2.0 if bid and ask and ask >= bid else row["ltp"]
+                iv = implied_vol(price, spots[name], strike, years_to_expiry(expiry, now), opt_type)
+                row.update(expiry=expiry, strike=strike, opt_type=opt_type,
+                           dte=(date.fromisoformat(expiry) - now.date()).days, iv_bs=_round(iv))
+            rows.append(row)
+        self.ws_buffer.extend(rows)
+        return rows
+
+    def _write(self, path: str, rows: list, fields: list) -> bool:
         try:
             if path not in self._checked_files:
                 if os.path.exists(path):
                     repair_gzip(path)
                 self._checked_files.add(path)
-            append_rows(path, self.buffer)
+            append_rows(path, rows, fields)
         except OSError as e:
             log(f"Flush failed, will retry: {e}")
+            return False
+        return True
+
+    def flush(self, today: date, filename: str = None) -> bool:
+        if not self.buffer:
+            return True
+        path = os.path.join(self.data_dir, filename or f"{today.isoformat()}.csv.gz")
+        if not self._write(path, self.buffer, FIELDS):
             del self.buffer[:-MAX_BUFFER_ROWS]
             return False
         self.buffer = []
+        return True
+
+    def flush_ws(self, today: date, filename: str = None) -> bool:
+        if not self.ws_buffer:
+            return True
+        path = os.path.join(self.data_dir, filename or f"{today.isoformat()}_1s.csv.gz")
+        if not self._write(path, self.ws_buffer, WS_FIELDS):
+            del self.ws_buffer[:-WS_MAX_BUFFER_ROWS]
+            return False
+        self.ws_buffer = []
         return True
 
 
@@ -410,9 +530,91 @@ def run_session(rec: Recorder, stop: threading.Event, clock=now_ist):
         rec.flush(today)
 
 
+def run_ws_session(rec: Recorder, feed, stop: threading.Event, rest_fallback: bool, clock=now_ist):
+    """Sample the feed every second. In auto mode, poll REST every 15s while the feed is not delivering."""
+    start = clock().replace(hour=SESSION_START[0], minute=SESSION_START[1], second=0, microsecond=0)
+    end = start.replace(hour=SESSION_END[0], minute=SESSION_END[1])
+    today = start.date()
+    if clock() < start:
+        stop.wait((start - clock()).total_seconds())
+    if stop.is_set():
+        return
+    feed.set_instruments(INDEX_KEYS)
+    feed.start()
+    last_flush = time.monotonic()
+    next_rest = time.monotonic() + upstox_feed_v3.STALE_SECS  # give the socket time to connect
+    degraded = False
+    try:
+        while not stop.is_set() and clock() < end:
+            try:
+                if feed.auth_error and not rest_fallback:
+                    raise AuthError(str(feed.auth_error))
+                state = feed.snapshot()
+                feed.set_instruments(rec.instruments(state))
+                if feed.healthy():
+                    if degraded:
+                        log("WebSocket feed recovered.")
+                        degraded = False
+                    rec.sample(state, clock())
+                    next_rest = time.monotonic()
+                elif rest_fallback and time.monotonic() >= next_rest:
+                    if not degraded:
+                        log(f"WebSocket feed unavailable — REST polling every {POLL_SECS}s.")
+                        degraded = True
+                    next_rest = time.monotonic() + POLL_SECS
+                    rec.poll(clock())
+            except AuthError:
+                raise
+            except Exception as e:  # one malformed response must not end the day's recording
+                log(f"Sample error: {type(e).__name__}: {e}")
+            if time.monotonic() - last_flush >= FLUSH_SECS:
+                rec.flush(today)
+                rec.flush_ws(today)
+                last_flush = time.monotonic()
+            stop.wait(1.0 - time.time() % 1.0)
+    finally:
+        feed.stop()
+        rec.flush(today)
+        rec.flush_ws(today)
+
+
+def smoke_ws(rec: Recorder, feed, today: date) -> int:
+    """Sample for ONCE_SAMPLE_SECS once option depth arrives (15s cap). Returns the number of rows written."""
+    feed.set_instruments(INDEX_KEYS)
+    feed.start()
+    deadline = time.monotonic() + 15
+    until = None
+    rows = []
+    try:
+        while time.monotonic() < (until or deadline) and not feed.auth_error:
+            state = feed.snapshot()
+            feed.set_instruments(rec.instruments(state))
+            if feed.healthy():
+                new = rec.sample(state, now_ist())
+                rows += new
+                if until is None and any(r.get("opt_type") for r in new):
+                    until = time.monotonic() + ONCE_SAMPLE_SECS
+            time.sleep(1.0 - time.time() % 1.0)
+    finally:
+        feed.stop()
+    path = os.path.join(rec.data_dir, "smoke_1s.csv.gz")
+    if os.path.exists(path):
+        os.remove(path)
+    if not rows or not rec.flush_ws(today, "smoke_1s.csv.gz"):
+        return 0
+    options = [r for r in rows if r.get("opt_type")]
+    log(f"Smoke test: {len(rows)} 1s rows ({len(options)} option rows), "
+        f"{os.path.getsize(path)} bytes -> {path}")
+    for r in rows[:2] + options[:3]:
+        print({k: v for k, v in r.items() if v is not None})
+    return len(rows)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Read-only NSE/BSE microstructure recorder")
     ap.add_argument("--once", action="store_true", help="take one snapshot now (ignores market hours) and exit")
+    ap.add_argument("--mode", choices=("auto", "ws", "rest"), default="auto",
+                    help="auto: WebSocket with REST fallback (default)")
     args = ap.parse_args(argv)
 
     today = now_ist()
@@ -437,6 +639,12 @@ def main(argv=None) -> int:
     os.makedirs(DATA_DIR, exist_ok=True)
     try:
         if args.once:
+            if args.mode != "rest":
+                if smoke_ws(Recorder(client), upstox_feed_v3.MarketFeed(token, log), today.date()):
+                    return 0
+                log("WebSocket smoke test FAILED: no rows.")
+                if args.mode == "ws":
+                    return 1
             rec = Recorder(client)
             rows = rec.poll(now_ist())
             if not rows:
@@ -468,12 +676,20 @@ def main(argv=None) -> int:
         if not (nse_open or bse_open):
             log("Exchange holiday — exiting.")
             return 0
-        underlyings = [n for n, is_open in (("NIFTY", nse_open), ("SENSEX", bse_open)) if is_open]
+        underlyings = [n for n, is_open in (("NIFTY", nse_open), ("BANKNIFTY", nse_open), ("SENSEX", bse_open)) if is_open]
 
-        enforce_retention(DATA_DIR, today.date())
-        log("Recorder started.")
-        run_session(Recorder(client, underlyings=underlyings), stop)
-        enforce_retention(DATA_DIR, today.date())
+        def retain():
+            enforce_retention(DATA_DIR, today.date())
+            enforce_retention(DATA_DIR, today.date(), WS_MAX_DISK_BYTES, "_1s.csv.gz")
+
+        retain()
+        log(f"Recorder started (mode={args.mode}).")
+        rec = Recorder(client, underlyings=underlyings)
+        if args.mode == "rest":
+            run_session(rec, stop)
+        else:
+            run_ws_session(rec, upstox_feed_v3.MarketFeed(token, log), stop, rest_fallback=args.mode == "auto")
+        retain()
         log("Recorder stopped.")
         return 0
     except AuthError as e:

@@ -4,6 +4,7 @@ import ast
 import csv
 import gzip
 import os
+import struct
 import sys
 import tempfile
 import threading
@@ -15,6 +16,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 import live_microstructure_recorder as mr  # noqa: E402
+import upstox_feed_v3 as f3  # noqa: E402
 
 NOW = datetime(2026, 12, 30, 10, 0, tzinfo=mr.IST)
 
@@ -104,7 +106,7 @@ class TestRecentering(unittest.TestCase):
         rows = rec.poll(NOW)
         self.assertEqual(len(rows), 4 + 14 + 14)
         self.assertEqual(len(client.calls), 2)  # bootstrap + batch
-        self.assertEqual(rec.centers, {"NIFTY": 24000, "SENSEX": 79000})
+        self.assertEqual(rec.centers, {"NIFTY": 24000, "BANKNIFTY": 52000, "SENSEX": 79000})
 
         client.spots[mr.NIFTY_KEY] = 24120.0
         rec.poll(NOW)
@@ -179,6 +181,183 @@ class TestStorage(unittest.TestCase):
         self.assertEqual(sorted(os.listdir(self.dir)), [newer, cur])
         mr.enforce_retention(self.dir, today, max_bytes=1)
         self.assertEqual(os.listdir(self.dir), [cur])  # today is never deleted
+
+
+# ------------------------------------------------------------------------------
+# Protobuf encoding helpers (mirror of MarketDataFeed.proto, for tests only)
+# ------------------------------------------------------------------------------
+def varint(n):
+    n &= (1 << 64) - 1
+    out = bytearray()
+    while True:
+        b, n = n & 0x7F, n >> 7
+        out.append(b | (0x80 if n else 0))
+        if not n:
+            return bytes(out)
+
+
+def pint(field, n):
+    return varint(field << 3) + varint(n)
+
+
+def pdbl(field, x):
+    return varint(field << 3 | 1) + struct.pack("<d", x)
+
+
+def pmsg(field, *parts):
+    body = b"".join(parts)
+    return varint(field << 3 | 2) + varint(len(body)) + body
+
+
+def ltpc(ltp, ltt=1798605081000, cp=90.0):
+    return pmsg(1, pdbl(1, ltp), pint(2, ltt), pint(3, 75), pdbl(4, cp))
+
+
+LEVELS = [(100.0 - i * 0.05, 10 * (i + 1), 100.1 + i * 0.05, 5 * (i + 1)) for i in range(5)]
+
+
+def option_feed(ltp=100.05, levels=LEVELS):
+    quotes = [pmsg(1, pint(1, bq), pdbl(2, bp), pint(3, aq), pdbl(4, ap)) for bp, bq, ap, aq in levels]
+    market_ff = pmsg(1, ltpc(ltp), pmsg(2, *quotes), pmsg(3, pdbl(1, 0.5), pdbl(2, -12.0), pdbl(3, 0.001), pdbl(4, 11.0)),
+                     pmsg(4, pmsg(1, pmsg(1, b"1d"))), pdbl(5, 99.0), pint(6, 12345), pdbl(7, 5000.0),
+                     pdbl(8, 0.12), pdbl(9, 800.0), pdbl(10, 700.0), pint(16, 1))
+    return pmsg(2, market_ff) + pint(4, 1)
+
+
+def index_feed(ltp):
+    return pmsg(2, pmsg(2, ltpc(ltp)))
+
+
+def response(feeds, ts=1798605082000):
+    entries = [pmsg(2, pmsg(1, k.encode()), pmsg(2, v)) for k, v in feeds.items()]
+    return pint(1, 1) + b"".join(entries) + pint(3, ts)
+
+
+class TestProtobufDecoder(unittest.TestCase):
+    def test_full_market_and_index_feed(self):
+        d = f3.decode_feed_response(response({"NSE_FO|1": option_feed(), mr.NIFTY_KEY: index_feed(24012.0)}))
+        self.assertEqual((d["type"], d["current_ts"]), (1, 1798605082000))
+        opt = d["feeds"]["NSE_FO|1"]
+        self.assertEqual((opt["ltp"], opt["ltt"], opt["cp"]), (100.05, 1798605081000, 90.0))
+        self.assertEqual(opt["levels"], LEVELS)
+        self.assertEqual((opt["delta"], opt["theta"], opt["gamma"], opt["vega"], opt["rho"]),
+                         (0.5, -12.0, 0.001, 11.0, 0.0))  # absent rho is proto3 zero
+        self.assertEqual((opt["atp"], opt["vtt"], opt["oi"], opt["iv"], opt["tbq"], opt["tsq"]),
+                         (99.0, 12345, 5000.0, 0.12, 800.0, 700.0))
+        self.assertEqual(d["feeds"][mr.NIFTY_KEY], {"ltp": 24012.0, "ltt": 1798605081000, "cp": 90.0})
+
+    def test_market_info_negative_int_and_truncation(self):
+        info = pint(1, 2) + pmsg(4, pmsg(1, pmsg(1, b"NSE_FO"), pint(2, 2)))
+        self.assertEqual(f3.decode_feed_response(info)["feeds"], {})
+        self.assertEqual(list(f3.iter_fields(pint(1, -5))), [(1, -5)])
+        whole = response({"NSE_FO|1": option_feed()})
+        with self.assertRaises(ValueError):
+            f3.decode_feed_response(whole[:40])
+
+
+class TestDepth(unittest.TestCase):
+    def test_imbalance_and_compact_levels(self):
+        d = mr.depth_stats(LEVELS)
+        self.assertEqual((d["total_bid_qty_5"], d["total_ask_qty_5"]), (150, 75))
+        self.assertEqual(d["depth_imbalance_5"], round(75 / 225, 4))
+        self.assertEqual((d["bid_px"], d["bid_qty"], d["ask_px"], d["ask_qty"]), (100.0, 10, 100.1, 5))
+        self.assertEqual(d["bid_2_5"], "99.95:20|99.9:30|99.85:40|99.8:50")
+        self.assertEqual(len(d["ask_2_5"].split("|")), 4)
+
+    def test_one_sided_and_empty_book(self):
+        d = mr.depth_stats([(5.0, 75, 0.0, 0)])
+        self.assertEqual(d["depth_imbalance_5"], 1.0)
+        self.assertIsNone(d["ask_px"])
+        self.assertIsNone(d["spread_pts"])
+        empty = mr.depth_stats([])
+        self.assertIsNone(empty["depth_imbalance_5"])
+        self.assertIsNone(empty["total_bid_qty_5"])
+
+
+class TestOneSecondSampling(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = tmp.name
+        self.rec = mr.Recorder(FakeClient(), data_dir=self.dir)
+        self.feed = f3.MarketFeed("x", log=lambda *_: None)
+        self.feed.apply(response({mr.NIFTY_KEY: index_feed(24012.0)}))
+        keys = self.rec.instruments(self.feed.snapshot())
+        self.key = next(k for k, v in self.rec._option_keys().items() if v[2:] == (24000, "CE"))
+        self.assertIn(self.key, keys)
+        self.feed.apply(response({self.key: option_feed()}))
+
+    def test_one_row_per_instrument_per_second_and_only_on_change(self):
+        rows = self.rec.sample(self.feed.snapshot(), NOW)
+        self.assertEqual([r["symbol"] for r in rows], ["NIFTY", "NIFTY"])
+        self.feed.apply(response({self.key: option_feed(101.0)}))
+        self.assertEqual(self.rec.sample(self.feed.snapshot(), NOW + timedelta(milliseconds=900)), [])
+        later = self.rec.sample(self.feed.snapshot(), NOW + timedelta(seconds=1))
+        self.assertEqual([r["ltp"] for r in later], [101.0])  # latest state; unchanged index skipped
+        self.feed.apply(response({self.key: option_feed(101.0)}, ts=1798605099000))  # same content, new message
+        self.assertEqual(self.rec.sample(self.feed.snapshot(), NOW + timedelta(seconds=2)), [])
+
+    def test_1s_file_is_separate_with_compatible_header(self):
+        self.rec.sample(self.feed.snapshot(), NOW)
+        self.assertTrue(self.rec.flush_ws(NOW.date()))
+        self.assertEqual(os.listdir(self.dir), ["2026-12-30_1s.csv.gz"])
+        with gzip.open(os.path.join(self.dir, "2026-12-30_1s.csv.gz"), "rt") as f:
+            reader = csv.DictReader(f)
+            rows = list(reader)
+        self.assertEqual(reader.fieldnames[:len(mr.FIELDS)], mr.FIELDS)
+        opt = rows[1]
+        self.assertEqual((opt["strike"], opt["opt_type"], opt["iv_exch"], opt["delta"]), ("24000", "CE", "0.12", "0.5"))
+
+    def test_retention_treats_1s_files_separately(self):
+        for name in ("2026-10-01.csv.gz", "2026-10-01_1s.csv.gz"):
+            open(os.path.join(self.dir, name), "wb").close()
+        mr.enforce_retention(self.dir, NOW.date())
+        self.assertEqual(os.listdir(self.dir), ["2026-10-01_1s.csv.gz"])
+        mr.enforce_retention(self.dir, NOW.date(), suffix="_1s.csv.gz")
+        self.assertEqual(os.listdir(self.dir), [])
+
+
+class FakeFeed:
+    def __init__(self, healthy, stop):
+        self.auth_error = None
+        self._healthy, self._stop = healthy, stop
+        self.stopped = False
+
+    def set_instruments(self, keys):
+        pass
+
+    def start(self):
+        pass
+
+    def stop(self):
+        self.stopped = True
+
+    def snapshot(self):
+        return {}
+
+    def healthy(self):
+        self._stop.set()  # one loop iteration
+        return self._healthy
+
+
+class TestFallback(unittest.TestCase):
+    def run_once(self, rest_fallback):
+        stop = threading.Event()
+        feed = FakeFeed(False, stop)
+        rec = mr.Recorder(FakeClient(), data_dir=tempfile.mkdtemp(dir=self.dir))
+        with mock.patch.object(f3, "STALE_SECS", 0):
+            mr.run_ws_session(rec, feed, stop, rest_fallback, clock=lambda: NOW)
+        self.assertTrue(feed.stopped)
+        return os.listdir(rec.data_dir)
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = tmp.name
+
+    def test_auto_polls_rest_when_feed_is_down_but_ws_does_not(self):
+        self.assertEqual(self.run_once(True), ["2026-12-30.csv.gz"])
+        self.assertEqual(self.run_once(False), [])
 
 
 class TestSession(unittest.TestCase):
