@@ -78,6 +78,9 @@
 
   * { box-sizing: border-box; margin: 0; padding: 0; }
 
+  html, body {
+    overflow-x: hidden;
+  }
   body {
     font-family: var(--sans);
     background: var(--bg);
@@ -628,15 +631,52 @@
     color: var(--secondary);
   }
 
+  .orders-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .cap-presets {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .nav-tabs::-webkit-scrollbar,
+  .seg-group::-webkit-scrollbar { display: none; }
+
   @media (max-width: 760px) {
-    .topbar-inner { padding: 10px 16px; }
-    .brand-nav { width: 100%; justify-content: space-between; gap: 12px; }
-    .nav-tab { padding: 8px 8px; font-size: 0.82rem; }
-    .top-right { width: 100%; justify-content: space-between; padding-bottom: 6px; }
-    .wrap { padding: 24px 16px 60px; }
-    .metrics-strip { grid-template-columns: repeat(2, 1fr); gap: 16px; }
-    .panel { padding: 18px; }
-    .page-title { font-size: 1.6rem; }
+    .topbar-inner { padding: 8px 14px; gap: 6px; min-height: auto; }
+    .brand-nav { width: 100%; flex-direction: column; align-items: stretch; gap: 4px; }
+    .brand { font-size: 1.05rem; }
+    .nav-tabs { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; gap: 2px; border-top: 1px solid var(--border); }
+    .nav-tab { padding: 10px 8px 8px; font-size: 0.8rem; flex: 1; text-align: center; }
+    .top-right { width: 100%; justify-content: space-between; gap: 8px; padding-bottom: 4px; flex-wrap: wrap; }
+    .market-strip { gap: 8px; font-size: 0.74rem; flex-wrap: wrap; }
+    .wrap { padding: 18px 12px 56px; }
+    .page-header { margin-bottom: 18px; gap: 10px; }
+    .page-header > div:last-child { text-align: left !important; }
+    .page-title { font-size: 1.45rem; }
+    .page-sub { font-size: 0.84rem; }
+    .selector-bar { flex-direction: column; align-items: stretch; gap: 10px; margin-bottom: 16px; }
+    .seg-group { display: flex; width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; flex-wrap: nowrap; }
+    .seg-btn { flex: 0 0 auto; padding: 8px 11px; font-size: 0.79rem; min-height: 36px; white-space: nowrap; }
+    .field-inline { width: 100%; gap: 6px; }
+    input.quiet-input { flex: 1 1 120px; min-width: 110px; height: 38px; font-size: 0.9rem; }
+    .icon-btn { min-height: 34px; padding: 0 10px; }
+    .metrics-strip { grid-template-columns: repeat(2, 1fr); gap: 14px; padding-bottom: 16px; margin-bottom: 16px; }
+    .metric-val { font-size: 1.15rem; }
+    .panel { padding: 14px; margin-bottom: 16px; border-radius: 8px; }
+    .notice { padding: 10px 12px; font-size: 0.81rem; margin-bottom: 14px; }
+    table { font-size: 0.77rem; }
+    th, td { padding: 8px 5px; }
+    .hide-sm { display: none; }
+    .orders-bar { flex-direction: column; align-items: stretch; }
+    .orders-bar .icon-btn { width: 100%; justify-content: center; height: 38px; font-size: 0.84rem; font-weight: 600; }
+    .step-item { gap: 10px; }
   }
 </style>
 </head>
@@ -1718,44 +1758,62 @@ function renderSectorLeader(cap, vBox, body) {
     ? `Allocate ₹${inr(cap)} evenly across these <b>${sl.picks.length} stocks</b> (~₹${inr(cap / sl.top_n)} each) at <b>09:15–09:20 IST</b> on the 1st trading day of the month (CNC Limit orders).`
     : `Hold 100% in <b>LIQUIDBEES</b> (zero GoldBees) until Nifty closes above ${g.nifty_200}.`} ${sl.rebalance_signal ? '' : '<i>Provisional preview — finalized on month-end close.</i>'}<br><b>Top-3 Leading Sectors:</b> ${sl.leaders.map(l => `${l.sector} (${l.score_pct >= 0 ? '+' : ''}${l.score_pct}%)`).join(' · ')}`;
 
-  // Smart whole-share allocator: first floor(cap * weight / price); if a top pick gets 0 shares
-  // because 1 share slightly exceeds cap/8 (e.g. ₹12,954 on ₹1L), allocate 1 share if cash allows (<=16% cap).
+  // 2-Pass Greedy Whole-Share Allocator (maximizes cash deployment while keeping weights balanced):
+  // Pass 1: floor(cap * weight / price) for each pick.
+  // Pass 2: repeatedly add +1 share to the currently most underweight eligible pick until no more shares fit
+  // within the per-stock concentration cap (19% for small accounts < Rs 3L, 15.5% for larger accounts).
   const alloc = sl.picks.map(p => ({ ...p, qty: Math.floor((cap * p.weight) / p.price) }));
   let tot = alloc.reduce((s, p) => s + p.qty * p.price, 0);
   let rem = cap - tot;
-  for (const p of alloc) {
-    if (p.qty === 0 && p.price <= rem && p.price <= cap * 0.16) {
-      p.qty = 1;
-      tot += p.price;
-      rem -= p.price;
+  const maxSingleWt = cap < 300000 ? 0.19 : 0.155;
+  for (let guard = 0; guard < 200; guard++) {
+    let best = null;
+    let bestWt = Infinity;
+    for (const p of alloc) {
+      if (p.price > rem) continue;
+      const nextWt = ((p.qty + 1) * p.price) / cap;
+      const allowed = (p.qty === 0 && p.price <= cap * 0.20) || nextWt <= maxSingleWt;
+      if (!allowed) continue;
+      const curWt = (p.qty * p.price) / cap;
+      if (curWt < bestWt - 1e-9) {
+        bestWt = curWt;
+        best = p;
+      }
     }
+    if (!best) break;
+    best.qty += 1;
+    tot += best.price;
+    rem = cap - tot;
   }
 
+  const deployedPct = cap > 0 ? ((tot / cap) * 100).toFixed(1) : '0.0';
   const copyText = alloc.filter(p => p.qty > 0).map(p => `${p.ticker} x ${p.qty} @ ~Rs ${p.price}`).join('\\n');
   const rows = alloc.map(p => {
     const amt = p.qty * p.price;
+    const wt = cap > 0 ? ((amt / cap) * 100).toFixed(1) : '0.0';
     return `
       <tr>
         <td class="left"><b>${p.ticker}</b></td>
         <td class="left muted">${p.sector}</td>
-        <td class="num">${p.ret6m === null ? '—' : (p.ret6m >= 0 ? '+' : '') + p.ret6m + '%'}</td>
+        <td class="num hide-sm">${p.ret6m === null ? '—' : (p.ret6m >= 0 ? '+' : '') + p.ret6m + '%'}</td>
         <td class="num">₹${Number(p.price).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
         <td class="num"><b>${p.qty}</b></td>
-        <td class="num">₹${inr(amt)}</td>
+        <td class="num">₹${inr(amt)} <span class="muted hide-sm" style="font-size:0.72rem">(${wt}%)</span></td>
       </tr>`;
   }).join('');
 
   body.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px">
+    <div class="orders-bar">
       <span style="font-size:0.82rem;color:var(--secondary)"><b>Monthly Rebalance:</b> Picks finalize on month-end evening → SELL any holding outside Top ${sl.exit_rank}, BUY new picks next morning 09:15–09:20 IST.</span>
       <button type="button" class="icon-btn" onclick="copyBasketOrders(this, \`${copyText}\`)">Copy Order List</button>
     </div>
     <div class="table-wrap"><table>
-      <thead><tr><th class="left">Symbol</th><th class="left">Sector</th><th>6m Momentum</th><th>LTP</th><th>Qty</th><th>Amount</th></tr></thead>
+      <thead><tr><th class="left">Symbol</th><th class="left">Sector</th><th class="hide-sm">6m Momentum</th><th>LTP</th><th>Qty</th><th>Amount</th></tr></thead>
       <tbody>
         ${rows}
         <tr class="summary-row">
-          <td colspan="5" class="left">Total Invested (${alloc.filter(p => p.qty > 0).length}/${alloc.length} stocks) · Cash Left: ₹${inr(cap - tot)}</td>
+          <td colspan="4" class="left">Invested (${alloc.filter(p => p.qty > 0).length}/${alloc.length} stocks · ${deployedPct}% deployed) · Cash Left: ₹${inr(cap - tot)}</td>
+          <td class="hide-sm"></td>
           <td class="num">₹${inr(tot)}</td>
         </tr>
       </tbody>
