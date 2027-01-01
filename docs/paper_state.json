@@ -1,5 +1,5 @@
 {
-  "last_updated_ist": "2027-01-01 12:14 IST",
+  "last_updated_ist": "2027-01-01 12:30 IST",
   "last_market_date": "2027-01-01",
   "portfolios": {
     "plan_opt4_1m": {
@@ -15,7 +15,7 @@
       "win_trades": 3,
       "open_swing": null,
       "last_processed_date": "2026-12-31",
-      "status_note": "GCP LIVE (12:14 IST \u00b7 NIFTY 25,303.7 \u00b7 SENSEX 82,276.1 \u00b7 VIX 13.35) \u2014 0 hedged leg(s) open (MTM \u20b9+0) | 15m sync + instant trade publish.",
+      "status_note": "GCP LIVE (12:29 IST \u00b7 NIFTY 25,307.2 \u00b7 SENSEX 82,300.6 \u00b7 VIX 13.37) \u2014 0 hedged leg(s) open (MTM \u20b9+0) | 15m sync + instant trade publish.",
       "holdings": {},
       "journal": [
         {
@@ -476,7 +476,7 @@
           "realized_pnl": -2435.0,
           "total_charges": 496.0,
           "return_pct": -1.12,
-          "nifty_pct": -0.11
+          "nifty_pct": -0.1
         }
       ],
       "daily_audit": {
@@ -577,7 +577,7 @@
       "total_trades": 0,
       "win_trades": 0,
       "last_processed_date": "2026-12-31",
-      "status_note": "WAITING (VIX 13.35) \u2014 Scans daily at 15:05 IST for NIFTY VIX-Crush (+8% 3d surge) or BN PutWall (VIX >= 14.5 & >10D High). Idle cash earns 5.5% LiquidBees.",
+      "status_note": "WAITING (VIX 13.37) \u2014 Scans daily at 15:05 IST for NIFTY VIX-Crush (+8% 3d surge) or BN PutWall (VIX >= 14.5 & >10D High). Idle cash earns 5.5% LiquidBees.",
       "holdings": {},
       "open_swings": [],
       "journal": [],
@@ -658,7 +658,7 @@
           "realized_pnl": 0.0,
           "total_charges": 0.0,
           "return_pct": 0.08,
-          "nifty_pct": -0.11
+          "nifty_pct": -0.1
         }
       ],
       "updated_ts": 1798775056.655,
@@ -684,10 +684,10 @@
           "side": "BUY",
           "qty": 8,
           "avg_price": 2656.41,
-          "last_price": 2713.1,
-          "market_value": 21704.8,
-          "unrealized_pnl": 453.52,
-          "unrealized_pct": 2.13,
+          "last_price": 2713.6,
+          "market_value": 21708.8,
+          "unrealized_pnl": 457.52,
+          "unrealized_pct": 2.15,
           "sleeve": "T2 Pharma/Healthcare",
           "rank": 1
         },
@@ -695,10 +695,10 @@
           "side": "BUY",
           "qty": 2,
           "avg_price": 13120.0,
-          "last_price": 13100.0,
-          "market_value": 26200.0,
-          "unrealized_pnl": -40.0,
-          "unrealized_pct": -0.15,
+          "last_price": 13111.0,
+          "market_value": 26222.0,
+          "unrealized_pnl": -18.0,
+          "unrealized_pct": -0.07,
           "sleeve": "T2 Pharma/Healthcare",
           "rank": 2
         },
@@ -706,10 +706,10 @@
           "side": "BUY",
           "qty": 22,
           "avg_price": 1025.69,
-          "last_price": 1028.6,
-          "market_value": 22629.2,
-          "unrealized_pnl": 64.02,
-          "unrealized_pct": 0.28,
+          "last_price": 1034.9,
+          "market_value": 22767.8,
+          "unrealized_pnl": 202.62,
+          "unrealized_pct": 0.9,
           "sleeve": "T2 Auto",
           "rank": 3
         },
@@ -717,10 +717,10 @@
           "side": "BUY",
           "qty": 6,
           "avg_price": 3326.4,
-          "last_price": 3332.8,
-          "market_value": 19996.8,
-          "unrealized_pnl": 38.4,
-          "unrealized_pct": 0.19,
+          "last_price": 3350.0,
+          "market_value": 20100.0,
+          "unrealized_pnl": 141.6,
+          "unrealized_pct": 0.71,
           "sleeve": "T2 Pharma/Healthcare",
           "rank": 4
         },
@@ -728,10 +728,10 @@
           "side": "BUY",
           "qty": 2,
           "avg_price": 13885.0,
-          "last_price": 14067.0,
-          "market_value": 28134.0,
-          "unrealized_pnl": 364.0,
-          "unrealized_pct": 1.31,
+          "last_price": 14044.0,
+          "market_value": 28088.0,
+          "unrealized_pnl": 318.0,
+          "unrealized_pct": 1.15,
           "sleeve": "T2 Auto",
           "rank": 5
         },
@@ -739,10 +739,10 @@
           "side": "BUY",
           "qty": 16,
           "avg_price": 1412.8,
-          "last_price": 1410.1,
-          "market_value": 22561.6,
-          "unrealized_pnl": -43.2,
-          "unrealized_pct": -0.19,
+          "last_price": 1409.9,
+          "market_value": 22558.4,
+          "unrealized_pnl": -46.4,
+          "unrealized_pct": -0.21,
           "sleeve": "T2 IT",
           "rank": 6
         },
@@ -750,10 +750,10 @@
           "side": "BUY",
           "qty": 10,
           "avg_price": 2279.7,
-          "last_price": 2271.0,
-          "market_value": 22710.0,
-          "unrealized_pnl": -87.0,
-          "unrealized_pct": -0.38,
+          "last_price": 2282.2,
+          "market_value": 22822.0,
+          "unrealized_pnl": 25.0,
+          "unrealized_pct": 0.11,
           "sleeve": "T2 IT",
           "rank": 7
         },
@@ -761,10 +761,10 @@
           "side": "BUY",
           "qty": 8,
           "avg_price": 2812.9,
-          "last_price": 2804.2,
-          "market_value": 22433.6,
-          "unrealized_pnl": -69.6,
-          "unrealized_pct": -0.31,
+          "last_price": 2805.8,
+          "market_value": 22446.4,
+          "unrealized_pnl": -56.8,
+          "unrealized_pct": -0.25,
           "sleeve": "T2 Auto",
           "rank": 8
         }
@@ -896,23 +896,23 @@
       "equity_history": [
         {
           "date": "2027-01-01",
-          "equity": 186370.0,
+          "equity": 186713.0,
           "cash": 0.0,
-          "invested": 186370.0,
-          "unrealized_pnl": 680.0,
+          "invested": 186713.0,
+          "unrealized_pnl": 1024.0,
           "realized_pnl": 0.0,
           "total_charges": 214.0,
-          "return_pct": 0.25,
-          "nifty_pct": 0.11
+          "return_pct": 0.44,
+          "nifty_pct": 0.12
         }
       ]
     }
   },
   "live_market": {
-    "nifty": 25303.7,
-    "sensex": 82276.1,
-    "vix": 13.35,
-    "updated_ist": "2027-01-01 12:14 IST"
+    "nifty": 25307.2,
+    "sensex": 82300.6,
+    "vix": 13.37,
+    "updated_ist": "2027-01-01 12:30 IST"
   },
   "strategy_version": "FORTRESS-SEBI-v2.2",
   "git_commit": "unknown"
