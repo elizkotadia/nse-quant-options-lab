@@ -1,5 +1,5 @@
 {
-  "last_updated_ist": "2027-01-01 10:44 IST",
+  "last_updated_ist": "2027-01-01 10:51 IST",
   "last_market_date": "2027-01-01",
   "portfolios": {
     "plan_opt4_1m": {
@@ -668,11 +668,11 @@
       "id": "plan_s4",
       "name": "T2 Sector-Leader Top-8 Monthly (Zero Gold)",
       "start_date": "2027-01-01",
-      "nifty_start": 25290.6,
-      "initial_capital": 200000.0,
-      "cash": 174.26,
+      "nifty_start": 25276.0,
+      "initial_capital": 185903.42,
+      "cash": 0.0,
       "realized_pnl": 0.0,
-      "total_charges": 229.54,
+      "total_charges": 213.56,
       "total_trades": 0,
       "win_trades": 0,
       "last_rebal_month": "2027-01",
@@ -682,91 +682,91 @@
       "holdings": {
         "LAURUSLABS": {
           "side": "BUY",
-          "qty": 9,
-          "avg_price": 2663.6,
+          "qty": 8,
+          "avg_price": 2656.41,
           "last_price": 2684.1,
-          "market_value": 24156.9,
-          "unrealized_pnl": 184.5,
-          "unrealized_pct": 0.77,
+          "market_value": 21472.8,
+          "unrealized_pnl": 221.52,
+          "unrealized_pct": 1.04,
           "sleeve": "T2 Pharma/Healthcare",
           "rank": 1
         },
         "DIVISLAB": {
           "side": "BUY",
           "qty": 2,
-          "avg_price": 13138.0,
+          "avg_price": 13120.0,
           "last_price": 13164.0,
           "market_value": 26328.0,
-          "unrealized_pnl": 52.0,
-          "unrealized_pct": 0.2,
+          "unrealized_pnl": 88.0,
+          "unrealized_pct": 0.34,
           "sleeve": "T2 Pharma/Healthcare",
           "rank": 2
         },
         "SONACOMS": {
           "side": "BUY",
-          "qty": 24,
-          "avg_price": 1026.1,
+          "qty": 22,
+          "avg_price": 1025.69,
           "last_price": 1027.3,
-          "market_value": 24655.2,
-          "unrealized_pnl": 28.8,
-          "unrealized_pct": 0.12,
+          "market_value": 22600.6,
+          "unrealized_pnl": 35.42,
+          "unrealized_pct": 0.16,
           "sleeve": "T2 Auto",
           "rank": 3
         },
         "GLENMARK": {
           "side": "BUY",
-          "qty": 7,
-          "avg_price": 3325.0,
+          "qty": 6,
+          "avg_price": 3326.4,
           "last_price": 3329.0,
-          "market_value": 23303.0,
-          "unrealized_pnl": 28.0,
-          "unrealized_pct": 0.12,
+          "market_value": 19974.0,
+          "unrealized_pnl": 15.6,
+          "unrealized_pct": 0.08,
           "sleeve": "T2 Pharma/Healthcare",
           "rank": 4
         },
         "CRAFTSMAN": {
           "side": "BUY",
           "qty": 2,
-          "avg_price": 13915.0,
+          "avg_price": 13885.0,
           "last_price": 13909.0,
           "market_value": 27818.0,
-          "unrealized_pnl": -12.0,
-          "unrealized_pct": -0.04,
+          "unrealized_pnl": 48.0,
+          "unrealized_pct": 0.17,
           "sleeve": "T2 Auto",
-          "rank": 6
+          "rank": 5
         },
         "CYIENT": {
           "side": "BUY",
-          "qty": 18,
-          "avg_price": 1413.0,
+          "qty": 16,
+          "avg_price": 1412.8,
           "last_price": 1413.2,
-          "market_value": 25437.6,
-          "unrealized_pnl": 3.6,
-          "unrealized_pct": 0.01,
+          "market_value": 22611.2,
+          "unrealized_pnl": 6.4,
+          "unrealized_pct": 0.03,
           "sleeve": "T2 IT",
-          "rank": 7
+          "rank": 6
         },
         "COFORGE": {
           "side": "BUY",
           "qty": 10,
-          "avg_price": 2282.4,
+          "avg_price": 2279.7,
           "last_price": 2280.6,
           "market_value": 22806.0,
-          "unrealized_pnl": -18.0,
-          "unrealized_pct": -0.08,
+          "unrealized_pnl": 9.0,
+          "unrealized_pct": 0.04,
           "sleeve": "T2 IT",
-          "rank": 10
+          "rank": 7
         },
         "BOSCHLTD": {
           "side": "BUY",
-          "qty": 9,
-          "avg_price": 2817.6,
+          "qty": 8,
+          "avg_price": 2812.9,
           "last_price": 2807.0,
-          "market_value": 25263.0,
-          "unrealized_pnl": -95.4,
-          "unrealized_pct": -0.38,
+          "market_value": 22456.0,
+          "unrealized_pnl": -47.2,
+          "unrealized_pct": -0.21,
           "sleeve": "T2 Auto",
-          "rank": 13
+          "rank": 8
         }
       },
       "journal": [
@@ -776,14 +776,14 @@
           "action": "BUY",
           "ticker": "LAURUSLABS",
           "sleeve": "T2 Pharma/Healthcare",
-          "qty": 9,
-          "fill_price": 2663.6,
-          "gross_value": 23972.4,
-          "charges": 27.57,
+          "qty": 8,
+          "fill_price": 2656.41,
+          "gross_value": 21251.28,
+          "charges": 24.44,
           "realized_pnl": null,
           "hold_days": 0,
           "tax_bucket": "Equity Delivery",
-          "reason": "T2 Sector-Leader Top-8 (Jan 1 Start, Rank #1, Pharma/Healthcare)"
+          "reason": "Zerodha CNC Live Fill (10:31:45 IST, Rank #1, Pharma/Healthcare)"
         },
         {
           "date": "2027-01-01",
@@ -792,13 +792,13 @@
           "ticker": "DIVISLAB",
           "sleeve": "T2 Pharma/Healthcare",
           "qty": 2,
-          "fill_price": 13138.0,
-          "gross_value": 26276.0,
-          "charges": 30.22,
+          "fill_price": 13120.0,
+          "gross_value": 26240.0,
+          "charges": 30.18,
           "realized_pnl": null,
           "hold_days": 0,
           "tax_bucket": "Equity Delivery",
-          "reason": "T2 Sector-Leader Top-8 (Jan 1 Start, Rank #2, Pharma/Healthcare)"
+          "reason": "Zerodha CNC Live Fill (10:31:45 IST, Rank #2, Pharma/Healthcare)"
         },
         {
           "date": "2027-01-01",
@@ -806,14 +806,14 @@
           "action": "BUY",
           "ticker": "SONACOMS",
           "sleeve": "T2 Auto",
-          "qty": 24,
-          "fill_price": 1026.1,
-          "gross_value": 24626.4,
-          "charges": 28.32,
+          "qty": 22,
+          "fill_price": 1025.69,
+          "gross_value": 22565.18,
+          "charges": 25.95,
           "realized_pnl": null,
           "hold_days": 0,
           "tax_bucket": "Equity Delivery",
-          "reason": "T2 Sector-Leader Top-8 (Jan 1 Start, Rank #3, Auto)"
+          "reason": "Zerodha CNC Live Fill (10:31:46 IST, Rank #3, Auto)"
         },
         {
           "date": "2027-01-01",
@@ -821,14 +821,14 @@
           "action": "BUY",
           "ticker": "GLENMARK",
           "sleeve": "T2 Pharma/Healthcare",
-          "qty": 7,
-          "fill_price": 3325.0,
-          "gross_value": 23275.0,
-          "charges": 26.77,
+          "qty": 6,
+          "fill_price": 3326.4,
+          "gross_value": 19958.4,
+          "charges": 22.95,
           "realized_pnl": null,
           "hold_days": 0,
           "tax_bucket": "Equity Delivery",
-          "reason": "T2 Sector-Leader Top-8 (Jan 1 Start, Rank #4, Pharma/Healthcare)"
+          "reason": "Zerodha CNC Live Fill (10:31:46 IST, Rank #4, Pharma/Healthcare)"
         },
         {
           "date": "2027-01-01",
@@ -837,13 +837,13 @@
           "ticker": "CRAFTSMAN",
           "sleeve": "T2 Auto",
           "qty": 2,
-          "fill_price": 13915.0,
-          "gross_value": 27830.0,
-          "charges": 32.0,
+          "fill_price": 13885.0,
+          "gross_value": 27770.0,
+          "charges": 31.94,
           "realized_pnl": null,
           "hold_days": 0,
           "tax_bucket": "Equity Delivery",
-          "reason": "T2 Sector-Leader Top-8 (Jan 1 Start, Rank #6, Auto)"
+          "reason": "Zerodha CNC Live Fill (10:31:46 IST, Rank #5, Auto)"
         },
         {
           "date": "2027-01-01",
@@ -851,14 +851,14 @@
           "action": "BUY",
           "ticker": "CYIENT",
           "sleeve": "T2 IT",
-          "qty": 18,
-          "fill_price": 1413.0,
-          "gross_value": 25434.0,
-          "charges": 29.25,
+          "qty": 16,
+          "fill_price": 1412.8,
+          "gross_value": 22604.8,
+          "charges": 26.0,
           "realized_pnl": null,
           "hold_days": 0,
           "tax_bucket": "Equity Delivery",
-          "reason": "T2 Sector-Leader Top-8 (Jan 1 Start, Rank #7, IT)"
+          "reason": "Zerodha CNC Live Fill (10:31:46 IST, Rank #6, IT)"
         },
         {
           "date": "2027-01-01",
@@ -867,13 +867,13 @@
           "ticker": "COFORGE",
           "sleeve": "T2 IT",
           "qty": 10,
-          "fill_price": 2282.4,
-          "gross_value": 22824.0,
-          "charges": 26.25,
+          "fill_price": 2279.7,
+          "gross_value": 22797.0,
+          "charges": 26.22,
           "realized_pnl": null,
           "hold_days": 0,
           "tax_bucket": "Equity Delivery",
-          "reason": "T2 Sector-Leader Top-8 (Jan 1 Start, Rank #10, IT)"
+          "reason": "Zerodha CNC Live Fill (10:31:46 IST, Rank #7, IT)"
         },
         {
           "date": "2027-01-01",
@@ -881,44 +881,31 @@
           "action": "BUY",
           "ticker": "BOSCHLTD",
           "sleeve": "T2 Auto",
-          "qty": 9,
-          "fill_price": 2817.6,
-          "gross_value": 25358.4,
-          "charges": 29.16,
+          "qty": 8,
+          "fill_price": 2812.9,
+          "gross_value": 22503.2,
+          "charges": 25.88,
           "realized_pnl": null,
           "hold_days": 0,
           "tax_bucket": "Equity Delivery",
-          "reason": "T2 Sector-Leader Top-8 (Jan 1 Start, Rank #13, Auto)"
+          "reason": "Zerodha CNC Live Fill (10:31:46 IST, Rank #8, Auto)"
         }
       ],
       "equity_curve": [
         {
           "date": "2027-01-01",
-          "equity": 199770,
-          "cash": 174,
-          "invested": 199596,
-          "unrealized_pnl": 0.0,
+          "equity": 186067,
+          "cash": 0,
+          "invested": 186067,
+          "unrealized_pnl": 377,
           "realized_pnl": 0.0,
-          "total_charges": 230,
-          "return_pct": -0.11,
+          "total_charges": 214,
+          "return_pct": 0.09,
           "nifty_pct": 0.0
         }
       ],
       "last_processed_date": "2027-01-01",
-      "status_note": "T2 Sector-Leader Top-8 (Zero Gold) \u2014 Jan 1, 2027 fresh start (8 stocks in Top-3 sectors: Pharma/Healthcare, Auto, IT); zero GoldBees.",
-      "equity_history": [
-        {
-          "date": "2027-01-01",
-          "equity": 199942.0,
-          "cash": 174.0,
-          "invested": 199768.0,
-          "unrealized_pnl": 172.0,
-          "realized_pnl": 0.0,
-          "total_charges": 230.0,
-          "return_pct": -0.03,
-          "nifty_pct": -0.06
-        }
-      ]
+      "status_note": "T2 Sector-Leader Top-8 (Zero Gold) \u2014 Jan 1, 2027 Live Zerodha CNC Fills (8 stocks, \u20b9185,689.86 deployed across Pharma/Healthcare, Auto, IT)."
     }
   },
   "live_market": {
