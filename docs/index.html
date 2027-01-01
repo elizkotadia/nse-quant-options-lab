@@ -1320,7 +1320,7 @@ const PRIMARY_PAPER_TABS = ['plan_opt4_1m', 'plan_swing', 'plan_s4'];
 const PAPER_DESCS = {
   plan_opt4_1m: 'FORTRESS-SEBI v2.2 Pure Index Options on GCP (13:00 SENSEX ±400pt Hero-Zero + PM Breakout Buyers; 09:20 ATM straddles retired after realistic 1m audit). 100% wing-hedged, 15:15 exit.',
   plan_swing:   'Ultra-Safe Swing Options (NIFTY VIX-Crush + BANKNIFTY PutWall TP60). 1–2 hedged spreads/month, 60% early profit-take, idle cash earns 5.5% LiquidBees.',
-  plan_s4:      'Core Equity: T2 Sector-Leader Top-8 Monthly, Zero Gold (Top-3 sectors, max 3 stocks per sector, exit rank > 16, LiquidBees 200-DMA shield). Takes over at the 1 Jan 2027 rebalance; positions dated before that are the old S4 basket.',
+  plan_s4:      'Core Equity: T2 Sector-Leader Top-8 Monthly, Zero Gold (Top-3 sectors, max 3 stocks/sector, exit rank > 16, LiquidBees 200-DMA shield). Tracking exact Jan 1, 2027 Zerodha CNC live fills.',
 };
 
 function setPaperPlan(pid) {
@@ -1335,7 +1335,8 @@ function setPaperPlan(pid) {
 function renderPaperTracker() {
   if (!PAPER?.portfolios?.[currentPaperPlan]) return;
   const pf = PAPER.portfolios[currentPaperPlan];
-  const snap = pf.equity_history[pf.equity_history.length - 1];
+  const hist = pf.equity_history || pf.equity_curve || [];
+  const snap = hist[hist.length - 1] || { equity: pf.initial_capital || 0, cash: pf.cash || 0, unrealized_pnl: 0, realized_pnl: 0, return_pct: 0, nifty_pct: 0 };
   const totalPnl = snap.equity - pf.initial_capital;
 
   document.getElementById('paper-subtitle').textContent = PAPER_DESCS[currentPaperPlan] || pf.name;

@@ -891,7 +891,9 @@
           "reason": "Zerodha CNC Live Fill (10:31:46 IST, Rank #8, Auto)"
         }
       ],
-      "equity_curve": [
+      "last_processed_date": "2027-01-01",
+      "status_note": "T2 Sector-Leader Top-8 (Zero Gold) \u2014 Jan 1, 2027 Live Zerodha CNC Fills (8 stocks, \u20b9185,689.86 deployed across Pharma/Healthcare, Auto, IT).",
+      "equity_history": [
         {
           "date": "2027-01-01",
           "equity": 186067,
@@ -903,9 +905,7 @@
           "return_pct": 0.09,
           "nifty_pct": 0.0
         }
-      ],
-      "last_processed_date": "2027-01-01",
-      "status_note": "T2 Sector-Leader Top-8 (Zero Gold) \u2014 Jan 1, 2027 Live Zerodha CNC Fills (8 stocks, \u20b9185,689.86 deployed across Pharma/Healthcare, Auto, IT)."
+      ]
     }
   },
   "live_market": {
