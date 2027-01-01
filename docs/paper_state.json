@@ -1,5 +1,5 @@
 {
-  "last_updated_ist": "2027-01-01 15:26 IST",
+  "last_updated_ist": "2027-01-02 03:06 IST",
   "last_market_date": "2027-01-01",
   "portfolios": {
     "plan_opt4_1m": {
@@ -684,10 +684,10 @@
           "side": "BUY",
           "qty": 8,
           "avg_price": 2656.41,
-          "last_price": 2714.0,
-          "market_value": 21712.0,
-          "unrealized_pnl": 460.72,
-          "unrealized_pct": 2.17,
+          "last_price": 2687.0,
+          "market_value": 21496.0,
+          "unrealized_pnl": 245.0,
+          "unrealized_pct": 1.15,
           "sleeve": "T2 Pharma/Healthcare",
           "rank": 1
         },
@@ -695,10 +695,10 @@
           "side": "BUY",
           "qty": 2,
           "avg_price": 13120.0,
-          "last_price": 13106.0,
-          "market_value": 26212.0,
-          "unrealized_pnl": -28.0,
-          "unrealized_pct": -0.11,
+          "last_price": 13080.0,
+          "market_value": 26160.0,
+          "unrealized_pnl": -80.0,
+          "unrealized_pct": -0.3,
           "sleeve": "T2 Pharma/Healthcare",
           "rank": 2
         },
@@ -706,10 +706,10 @@
           "side": "BUY",
           "qty": 22,
           "avg_price": 1025.69,
-          "last_price": 1022.9,
-          "market_value": 22503.8,
-          "unrealized_pnl": -61.38,
-          "unrealized_pct": -0.27,
+          "last_price": 1034.0,
+          "market_value": 22748.0,
+          "unrealized_pnl": 183.0,
+          "unrealized_pct": 0.81,
           "sleeve": "T2 Auto",
           "rank": 3
         },
@@ -717,10 +717,10 @@
           "side": "BUY",
           "qty": 6,
           "avg_price": 3326.4,
-          "last_price": 3374.0,
-          "market_value": 20244.0,
-          "unrealized_pnl": 285.6,
-          "unrealized_pct": 1.43,
+          "last_price": 3361.3,
+          "market_value": 20168.0,
+          "unrealized_pnl": 209.0,
+          "unrealized_pct": 1.05,
           "sleeve": "T2 Pharma/Healthcare",
           "rank": 4
         },
@@ -728,10 +728,10 @@
           "side": "BUY",
           "qty": 2,
           "avg_price": 13885.0,
-          "last_price": 13719.0,
-          "market_value": 27438.0,
-          "unrealized_pnl": -332.0,
-          "unrealized_pct": -1.2,
+          "last_price": 14001.0,
+          "market_value": 28002.0,
+          "unrealized_pnl": 232.0,
+          "unrealized_pct": 0.84,
           "sleeve": "T2 Auto",
           "rank": 5
         },
@@ -739,10 +739,10 @@
           "side": "BUY",
           "qty": 16,
           "avg_price": 1412.8,
-          "last_price": 1432.2,
-          "market_value": 22915.2,
-          "unrealized_pnl": 310.4,
-          "unrealized_pct": 1.37,
+          "last_price": 1433.9,
+          "market_value": 22942.0,
+          "unrealized_pnl": 338.0,
+          "unrealized_pct": 1.49,
           "sleeve": "T2 IT",
           "rank": 6
         },
@@ -750,10 +750,10 @@
           "side": "BUY",
           "qty": 10,
           "avg_price": 2279.7,
-          "last_price": 2279.3,
-          "market_value": 22793.0,
-          "unrealized_pnl": -4.0,
-          "unrealized_pct": -0.02,
+          "last_price": 2290.0,
+          "market_value": 22900.0,
+          "unrealized_pnl": 103.0,
+          "unrealized_pct": 0.45,
           "sleeve": "T2 IT",
           "rank": 7
         },
@@ -761,10 +761,10 @@
           "side": "BUY",
           "qty": 8,
           "avg_price": 2812.9,
-          "last_price": 2888.0,
-          "market_value": 23104.0,
-          "unrealized_pnl": 600.8,
-          "unrealized_pct": 2.67,
+          "last_price": 2855.0,
+          "market_value": 22840.0,
+          "unrealized_pnl": 337.0,
+          "unrealized_pct": 1.5,
           "sleeve": "T2 Auto",
           "rank": 8
         }
@@ -896,14 +896,14 @@
       "equity_history": [
         {
           "date": "2027-01-01",
-          "equity": 186922.0,
+          "equity": 187256.0,
           "cash": 0.0,
-          "invested": 186922.0,
-          "unrealized_pnl": 1232.0,
+          "invested": 187256.0,
+          "unrealized_pnl": 1566.0,
           "realized_pnl": 0.0,
           "total_charges": 214.0,
-          "return_pct": 0.55,
-          "nifty_pct": 0.1
+          "return_pct": 0.73,
+          "nifty_pct": 0.13
         }
       ]
     }
